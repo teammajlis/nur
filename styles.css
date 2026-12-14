@@ -859,3 +859,72 @@ body[data-moment="matin"] { --sky1: #FFF4DC; --sky2: #F6F7FB; }
 .palsel .chip { flex: none; text-decoration: none; border-radius: 999px; padding: .35rem .9rem; border: 1px solid var(--hair); background: rgba(255,255,255,.7); color: var(--ink); font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; }
 .palsel .chip.on { background: linear-gradient(135deg, #3A4BB0, #1C2566); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(28,37,102,.25); }
 ol.plainol { margin: .4rem 0 .8rem 1.2rem; color: var(--muted); }
+
+/* ================================================================ v2.10 : navigation sous le doigt */
+/* défilement rendu au téléphone : calage doux et natif des écrans, sans script qui retient le pouce */
+html.snap { scroll-snap-type: y proximity !important; scroll-behavior: auto; }
+html.snap .scr { scroll-snap-stop: normal; }
+/* glissement entre onglets : l'onglet voisin apparaît sous le doigt */
+#main.peek { position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; pointer-events: none; will-change: transform; }
+#main.peek, #main.peek * { animation: none !important; transition: none !important; }
+#main.peek > *, #main.peek .scr { opacity: 1 !important; }
+html.swiping, html.swiping body { overflow-x: hidden; }
+.tabs a[aria-current="page"]::after { transform: translateX(calc(var(--sw, 0) * var(--tw, 0px))); }
+.tabs.swGo a[aria-current="page"]::after { transition: transform var(--swd, .25s) cubic-bezier(.2,.8,.2,1); }
+/* transitions liées (API View Transitions) : l'ancienne page sort pendant que la nouvelle entre */
+#main.fromP { animation: pgP .34s cubic-bezier(.2,.8,.2,1); } #main.fromQ { animation: pgQ .34s cubic-bezier(.2,.8,.2,1); }
+@keyframes pgP { from { opacity: 0; transform: translateX(36%); } to { opacity: 1; transform: none; } }
+@keyframes pgQ { from { opacity: 0; transform: translateX(-24%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #main:not(.peek) { view-transition-name: page; }
+  .top { view-transition-name: topbar; }
+  .tabs { view-transition-name: dock; }
+}
+::view-transition-group(page) { z-index: 1; animation: none; }
+::view-transition-group(topbar), ::view-transition-group(dock) { z-index: 3; }
+::view-transition-old(dock), ::view-transition-new(dock) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+::view-transition-old(page) { animation: vtOut .2s ease-in both; }
+::view-transition-new(page) { animation: vtIn .3s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="tabR"]::view-transition-old(page) { animation: vtOutL .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="tabR"]::view-transition-new(page) { animation: vtInR .34s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="tabL"]::view-transition-old(page) { animation: vtOutR .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="tabL"]::view-transition-new(page) { animation: vtInL .34s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="push"]::view-transition-old(page) { animation: vtOutPush .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="push"]::view-transition-new(page) { animation: vtInPush .36s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="pop"]::view-transition-old(page) { animation: vtOutPop .28s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="pop"]::view-transition-new(page) { animation: vtInPop .34s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vtOut { from { transform: translateY(var(--vtdy, 0px)); } to { opacity: 0; transform: translateY(var(--vtdy, 0px)); } }
+@keyframes vtIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes vtOutL { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(-30%, var(--vtdy, 0px)); } }
+@keyframes vtOutR { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(30%, var(--vtdy, 0px)); } }
+@keyframes vtInR { from { opacity: 0; transform: translateX(30%); } to { opacity: 1; transform: none; } }
+@keyframes vtInL { from { opacity: 0; transform: translateX(-30%); } to { opacity: 1; transform: none; } }
+@keyframes vtOutPush { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(-14%, var(--vtdy, 0px)); } }
+@keyframes vtInPush { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: none; } }
+@keyframes vtOutPop { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(40%, var(--vtdy, 0px)); } }
+@keyframes vtInPop { from { opacity: 0; transform: translateX(-14%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } #main.fromP, #main.fromQ { animation: none !important; } }
+
+/* ================================================================ v2.11 : finitions de vraie application */
+/* toucher natif : pas de flash au toucher, pas de menu d'aperçu, pas de sélection parasite, pas d'actualisation en tirant vers le bas */
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+body { overscroll-behavior-y: contain; }
+a, button, img, svg, .tabs, .top { -webkit-touch-callout: none; }
+.tabs, .top, button, .btn, .chip, .pill, .hchip, .iconbtn, .gico, .pq, .ocell, .t2, .lcardM, .tcard, .swipeHint, .scrNum, #sdots, #momline, .astro { -webkit-user-select: none; user-select: none; }
+/* fenêtres intégrées (confirmation, code parental) */
+.askw { align-items: center; padding: 1.2rem; background: rgba(14,20,56,.42); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: askBg .2s ease both; z-index: 60; }
+.msheet.ask { border-radius: 22px; max-width: 360px; padding: 1.3rem 1.2rem 1.1rem; border: 1px solid rgba(201,162,75,.45); box-shadow: 0 24px 60px rgba(14,20,56,.35); animation: askIn .26s cubic-bezier(.2,.8,.2,1) both; text-align: center; }
+.msheet.ask h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.msheet.ask p { margin: 0 0 .9rem; color: var(--muted); }
+.msheet.ask input { width: 100%; font: inherit; font-size: 1.4rem; letter-spacing: .4em; text-align: center; padding: .55rem; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); margin-bottom: .9rem; }
+.askb { display: flex; gap: .6rem; } .askb .btn { flex: 1; }
+.btn.askd { background: var(--danger); color: var(--bg); }
+.askw.out { animation: askBg .18s ease reverse both; } .askw.out .msheet.ask { animation: askOut .18s ease both; }
+@keyframes askBg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes askIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes askOut { to { opacity: 0; transform: scale(.97); } }
+/* nouvelle version prête */
+#upd { position: fixed; z-index: 45; left: 12px; right: 12px; max-width: 456px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; align-items: center; gap: .5rem; padding: .5rem .5rem .5rem .9rem; border-radius: 16px; background: #1C2566; color: #F3F1FF; border: 1px solid rgba(233,196,106,.55); box-shadow: 0 14px 34px rgba(14,20,56,.3); font-size: .9rem; animation: askIn .3s cubic-bezier(.2,.8,.2,1) both; }
+#upd span { flex: 1; } #upd .btn { min-height: 38px; padding: .3rem .9rem; background: linear-gradient(180deg, #E9C46A, #C9A24B); color: #1C2566; } #upd .iconbtn { color: #F3F1FF; border-color: rgba(255,255,255,.25); min-width: 38px; min-height: 38px; }
+@media (prefers-reduced-motion: reduce) { .askw, .msheet.ask, #upd { animation: none !important; } }

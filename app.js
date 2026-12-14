@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.9.0";
+  var VERSION = "2.11.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
 
   /* ------------------------------------------------------------ état persistant */
@@ -66,10 +66,40 @@
   var parentOK = 0;
   function askPin(msg) {
     if (!STORE.pin) return Promise.resolve(true);
-    var c = prompt(msg || "Code parental");
-    if (c == null) return Promise.resolve(false);
-    return pinHash(c).then(function (h) { if (h === STORE.pin) return true; toast("Code incorrect."); return false; });
+    return ask({ title: msg || "Code parental", input: true, yes: "Valider" }).then(function (c) {
+      if (c == null || c === "") return false;
+      return pinHash(c).then(function (h) { if (h === STORE.pin) return true; toast("Code incorrect."); return false; });
+    });
   }
+  /* v2.11 : fenêtres intégrées à NÛR à la place des boîtes du navigateur (confirmation, code parental) */
+  function ask(o) {
+    return new Promise(function (res) {
+      var old = document.getElementById("nurAsk"); if (old) old.remove();
+      var w = document.createElement("div"); w.className = "mwrap askw"; w.id = "nurAsk";
+      w.innerHTML = '<div class="msheet ask" role="alertdialog" aria-modal="true" aria-labelledby="askT"' + (o.text ? ' aria-describedby="askD"' : '') + '><h3 id="askT">' + esc(o.title) + '</h3>' + (o.text ? '<p id="askD">' + esc(o.text) + '</p>' : '') +
+        (o.input ? '<input id="askI" type="password" inputmode="numeric" autocomplete="off" aria-labelledby="askT">' : '') +
+        '<div class="askb"><button type="button" class="btn alt" id="askN">' + esc(o.no || "Annuler") + '</button><button type="button" class="btn' + (o.danger ? ' askd' : '') + '" id="askY">' + esc(o.yes || "Confirmer") + '</button></div></div>';
+      document.body.appendChild(w); i18n(w);
+      var prev = document.activeElement, inp = $("#askI", w), yes = $("#askY", w), no = $("#askN", w), over = false;
+      function done(v) {
+        if (over) return; over = true; document.removeEventListener("keydown", key, true);
+        w.classList.add("out"); setTimeout(function () { w.remove(); }, 200);
+        try { if (prev && prev.focus) prev.focus({ preventScroll: true }); } catch (e) {}
+        res(v);
+      }
+      function ok() { done(o.input ? inp.value : true); }
+      function ko() { done(o.input ? null : false); }
+      function key(e) {
+        if (e.key === "Escape") { e.preventDefault(); ko(); }
+        else if (e.key === "Enter" && e.target !== no) { e.preventDefault(); ok(); }
+        else if (e.key === "Tab") { var f = [inp, no, yes].filter(Boolean), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      }
+      document.addEventListener("keydown", key, true);
+      yes.onclick = ok; no.onclick = ko; w.addEventListener("click", function (e) { if (e.target === w) ko(); });
+      setTimeout(function () { (inp || (o.danger ? no : yes)).focus({ preventScroll: true }); }, 60);
+    });
+  }
+  function askOk(text) { return ask({ title: text, yes: /Supprimer|Effacer/.test(text) ? (/Supprimer/.test(text) ? "Supprimer" : "Effacer") : "Confirmer", danger: /Supprimer|Effacer|zéro/.test(text) }); }
   function guardParent(fn) {
     if (!(isChild() && STORE.pin && Date.now() > parentOK)) return fn();
     return askPin("Code parental (page réservée à l'adulte)").then(function (ok) {
@@ -649,7 +679,7 @@
       $$("[data-ft]", r).forEach(function (b) { b.onclick = function () { f.type = b.dataset.ft; save(); render(); }; });
       var g = $("#fgo", r); if (g) g.onclick = function () { f.pause = true; f.debut = t; save(); toast("Pause commencée."); render(); };
       var e = $("#fend", r); if (e) e.onclick = function () { f.hist = f.hist || []; f.hist.push({ d1: f.debut || t, d2: t, t: f.type }); f.pause = false; f.debut = null; save(); toast("Pause terminée : pense au grand lavage avant de reprendre la prière."); render(); };
-      var c = $("#fclr", r); if (c) c.onclick = function () { if (!confirm(tr("Effacer l'historique des pauses ?"))) return; f.hist = []; save(); render(); };
+      var c = $("#fclr", r); if (c) c.onclick = async function () { if (!(await askOk(tr("Effacer l'historique des pauses ?")))) return; f.hist = []; save(); render(); };
     } };
   });
 
@@ -782,7 +812,7 @@
             '<li>Ouvre le menu du navigateur (les trois points).</li><li>Choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</li><li>Confirme : NÛR rejoint tes applications.</li>') + '</ol></div>') +
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
-      document.body.appendChild(el); document.body.classList.add("seuil-on"); i18n(el);
+      document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#131A4A"); i18n(el);
       loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
       function p2(n) { return String(n).padStart(2, "0"); }
       function tick() {
@@ -795,7 +825,7 @@
       function go() {
         if (done) return; done = true; clearInterval(iv);
         if (STORE.onboarded && location.hash !== "#/" && location.hash !== "") location.hash = "#/";
-        el.classList.add("out"); document.body.classList.remove("seuil-on"); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 850);
+        el.classList.add("out"); document.body.classList.remove("seuil-on"); barFromTop(); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 850);
       }
       var ib = el.querySelector(".s-inst"), how = el.querySelector(".s-how");
       if (ib) ib.onclick = function (ev) {
@@ -1078,34 +1108,27 @@
     S2.forEach(function (x, i) { var t = document.createElement("div"); t.className = "scrNum"; t.textContent = (i + 1) + " / " + S2.length; x.insertBefore(t, x.firstChild); });
     if (S2.length > 1 && !STORE.swipeSeen) { var hint = document.createElement("button"); hint.className = "swipeHint"; hint.setAttribute("aria-label", "Écran suivant"); hint.innerHTML = '<span>Glisse vers le haut</span><b aria-hidden="true">⌃</b>'; hint.onclick = function () { S2[1].scrollIntoView({ behavior: "smooth" }); }; S2[0].appendChild(hint); }
     D2.forEach(function (d, i) { d.onclick = function () { S2[i].scrollIntoView({ behavior: "smooth" }); }; });
-    var tops = function () { var o = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scrTop")) || 82; return S2.map(function (x) { return x.getBoundingClientRect().top + scrollY - o - 6; }); };
-    var pIdx = 0, lock = false, endT;
-    window.onscroll = function () {
-      if (lock || !document.documentElement.classList.contains("snap")) return;
-      clearTimeout(endT); endT = setTimeout(function () {
-        var T = tops(), y = scrollY, i = pIdx, h = S2[i] ? S2[i].offsetHeight : 0, tall = h > innerHeight * .95;
-        if (tall && y > T[i] && y < T[i] + h - innerHeight * .6) return;
-        var t = i;
-        if (y > T[i] + 30 && i < S2.length - 1) t = i + 1; else if (y < T[i] - 30 && i > 0) t = i - 1;
-        for (var k = 0; k < T.length; k++) if (Math.abs(T[k] - y) < Math.abs(T[t] - y) - innerHeight * .6) t = k;
-        pIdx = t; lock = true; scrollTo({ top: Math.max(0, T[t]), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        setTimeout(function () { lock = false; }, 520);
-      }, 90);
-    };
     if ("IntersectionObserver" in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { var i = S2.indexOf(e.target); e.target.classList.add("in"); D2.forEach(function (d, j) { d.classList.toggle("on", j === i); }); if (i !== cur0) { cur0 = i; if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} if (i > 0 && !STORE.swipeSeen) { STORE.swipeSeen = true; save(); var hh = $(".swipeHint"); if (hh) hh.remove(); } } } else e.target.classList.remove("in"); }); }, { threshold: .55 }); S2.forEach(function (x) { io.observe(x); }); }
   }
   var snapT; addEventListener("resize", function () { clearTimeout(snapT); snapT = setTimeout(function () { var m = $("#main"); if (!m) return; $$(".scr", m).forEach(function (w) { while (w.firstChild) m.insertBefore(w.firstChild, w); w.remove(); }); snapPack(); }, 250); });
   /* ---------------------------------------------------------------- QUOTIDIEN (accueil) */
+  /* v2.10 : chaque minute, seul le compte à rebours change ; la page n'est reconstruite que si la prière, le moment ou le jour changent. */
+  var HOMESIG = "";
+  function homeSig() { var L = loc(), np = nextPrayer(), T = timesFor(L, ymd(Date.now(), L.tz)); return JSON.stringify(ymd(Date.now(), L.tz)) + moment(T) + (np ? np.k + np.ts : "") + (isChild() ? "k" : ""); }
+  function homeTick() {
+    if (homeSig() !== HOMESIG || !$("#main .cdn")) { render(); return; }
+    var np = nextPrayer(), c = $("#main .cdn"); if (np && c) c.textContent = "dans " + countdown(np.ts);
+  }
   route(/^\/?$/, function () {
     return loadOpt().then(function (opt) {
       var st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
       var html = '<div class="qhead"><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="muted lieu" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>';
       var track = !fPause() && (isChild() ? !!st.prayerTrack : !st.prayerOff), n5 = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n5++; });
-      var mo = moment(T), M = MOM[mo], kidP = isChild(), sc = M[4], js = jourSpecial(L);
+      var mo = moment(T), M = MOM[mo], kidP = isChild(), sc = M[4], js = jourSpecial(L); HOMESIG = homeSig();
       html += '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
       html += '<div class="hero heroQ"><div class="hqx"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div>' +
-        '<div class="ht">' + (np ? fmtT(np.ts, np.tz) : "") + ' <small>dans ' + (np ? countdown(np.ts) : "—") + '</small></div></div><img class="hscene" src="img/' + sc + '.svg" alt=""></div>' +
+        '<div class="ht">' + (np ? fmtT(np.ts, np.tz) : "") + ' <small class="cdn">dans ' + (np ? countdown(np.ts) : "—") + '</small></div></div><img class="hscene" src="img/' + sc + '.svg" alt=""></div>' +
         '<div class="hl" style="margin-top:.6rem">Mes prières du jour' + (track ? ' · ' + n5 + ' / 5 <button class="hhelp" id="phelp" aria-label="Aide">?</button>' : '') + '</div>' +
         '<div class="pchipsQ">' + ORDER.map(function (o) {
           var tm = '<span>' + o[1] + '</span><b>' + fmtT(T[o[0]], L.tz) + '</b>';
@@ -1225,7 +1248,7 @@
       });
     } };
   });
-  route(/^\/prieres$/, function () { location.hash = "#/priere"; return { title: "Prière", html: "" }; });
+  route(/^\/prieres$/, function () { navReplace("#/priere"); return { title: "Prière", html: "" }; });
 
   /* après la prière : invocations et Âyat al-Koursî */
   var aCount = {};
@@ -1360,8 +1383,8 @@
     }
     function bind(w) {
       $$("[data-st]", w).forEach(function (b) { b.onclick = function () { setTab = b.dataset.st; $(".msheet", w).lastChild.remove(); refresh(w); }; });
-      var kr = $("#kraz", w); if (kr) kr.onclick = function () {
-        if (!confirm("Remettre la progression du khatm à zéro ? Les points acquis sont conservés.")) return;
+      var kr = $("#kraz", w); if (kr) kr.onclick = async function () {
+        if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
         (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Progression remise à zéro."); closeSheet(); render(); });
       };
       var la = $("#lar", w), lp = $("#lph", w);
@@ -1606,7 +1629,7 @@
   });
 
   /* ---------------------------------------------------------------- ancien lien du scanner, redirigé vers Plus */
-  route(/^\/scanner$/, function () { location.hash = "#/plus"; return { title: "Plus", html: "" };
+  route(/^\/scanner$/, function () { navReplace("#/plus"); return { title: "Plus", html: "" };
   });
   
 
@@ -2309,7 +2332,7 @@
         $$("[data-c]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.c; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = (S.tidj.log[today][id] || 0) + 1; prune(); save(); if (navigator.vibrate) navigator.vibrate(15); draw(); }; });
         $$("[data-u]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.u; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = Math.max(0, (S.tidj.log[today][id] || 0) - 1); save(); draw(); }; });
         $$("[data-z]", r).forEach(function (b) { b.onclick = function () { S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][b.dataset.z] = 0; save(); draw(); }; });
-        $$("[data-d]", r).forEach(function (b) { b.onclick = function () { if (confirm("Supprimer ce compteur ?")) { S.tidj.items = S.tidj.items.filter(function (x) { return String(x.id) !== b.dataset.d; }); save(); draw(); } }; });
+        $$("[data-d]", r).forEach(function (b) { b.onclick = async function () { if ((await askOk("Supprimer ce compteur ?"))) { S.tidj.items = S.tidj.items.filter(function (x) { return String(x.id) !== b.dataset.d; }); save(); draw(); } }; });
       }
       function prune() { var keys = Object.keys(S.tidj.log).sort(); while (keys.length > 7) delete S.tidj.log[keys.shift()]; }
       $("#ta", r).onclick = function () {
@@ -2386,7 +2409,7 @@
         fr.onload = function () { try { var j = JSON.parse(fr.result); if (j && j.store && j.store.data) { localStorage.setItem(KEY2, JSON.stringify(j.store)); STORE = loadStore(); S = curData(); } else S = merge(DEF(), j); save(); applyTheme(); toast("Données importées."); render(); } catch (x) { toast("Fichier invalide."); } };
         fr.readAsText(f);
       };
-      $("#rst", r).onclick = function () { if (confirm("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?")) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
+      $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
       var off = $("#offl", r);
       if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
@@ -2571,8 +2594,8 @@
       html += '<p class="muted">Quitter un profil enfant, ouvrir ses réglages ou valider ses paliers demande le code parental.</p>';
       return { title: "Profils", html: html, back: "#/plus", bind: function (r) {
         $$("[data-use]", r).forEach(function (b) { b.onclick = function () { switchProfile(b.dataset.use); toast("Profil changé."); location.hash = "#/"; }; });
-        $$("[data-del]", r).forEach(function (b) { b.onclick = function () {
-          if (!confirm("Supprimer ce profil et toutes ses données ?")) return;
+        $$("[data-del]", r).forEach(function (b) { b.onclick = async function () {
+          if (!(await askOk("Supprimer ce profil et toutes ses données ?"))) return;
           askPin("Code parental").then(function (ok) {
             if (!ok) return;
             var id = b.dataset.del;
@@ -2681,8 +2704,8 @@
       return { title: "Khatm", html: html, back: "#/plus", tab: "#/reciter", bind: function (r) {
         $("#kd", r).onchange = function (ev) { S.settings.dose = +ev.target.value; save(); toast("Réglage enregistré."); };
         $("#km", r).onchange = function (ev) { S.settings.lecture = ev.target.value; save(); toast("Réglage enregistré."); };
-        $("#kr", r).onclick = function () {
-          if (!confirm("Remettre la progression du khatm à zéro ? Les points acquis sont conservés.")) return;
+        $("#kr", r).onclick = async function () {
+          if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
           (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Khatm remis à zéro."); render(); });
         };
       } };
@@ -2854,7 +2877,7 @@
       return { title: "Étape " + et.n, html: html, back: "#/parcours", tab: "#/apprendre" };
     });
   });
-  route(/^\/offres$/, function () { location.hash = "#/parcours"; return { title: "NÛR", html: "" }; });
+  route(/^\/offres$/, function () { navReplace("#/parcours"); return { title: "NÛR", html: "" }; });
 
   /* ------------------------------------------------------------ routeur */
   var deferredPrompt = null;
@@ -2870,40 +2893,228 @@
       el.hidden = false;
     }).catch(function () { el.hidden = true; });
   }
+  /* ================================================================ v2.10 : glisser au doigt entre les cinq onglets.
+     La page suit le pouce, l'onglet voisin apparaît dessous ; le changement se décide à la distance ou à la vitesse, sinon retour élastique.
+     Les bords de l'écran restent au geste « retour » du téléphone ; les zones qui défilent déjà horizontalement sont exclues. */
+  var TABCACHE = {}, preT = null;
+  function routeFor(h) { var p = h.replace(/^#/, "") || "/"; for (var i = 0; i < routes.length; i++) if (routes[i][0].exec(p)) return routes[i][1]; return null; }
+  function idlePrerender(h) {
+    clearTimeout(preT);
+    preT = setTimeout(function () {
+      var i = tabIdx(h);
+      [TABS[i - 1], TABS[i + 1]].forEach(function (t) {
+        if (!t || TABCACHE[t[0]] || kidLocked()) return;
+        var fn = routeFor(t[0]); if (!fn) return;
+        var go = function () { try { Promise.resolve(fn([], {})).then(function (v) { if (v && v.html && !TABCACHE[t[0]]) TABCACHE[t[0]] = v.html; }).catch(function () {}); } catch (e) {} };
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else go();
+      });
+    }, 1200);
+  }
+  (function swipeTabs() {
+    var on = false, lock = null, sx = 0, sy = 0, dx = 0, W = 0, i0 = -1, side = 0, peek = null, main = null, tabsEl = null, pts = [], busy = false;
+    function scrollsX(n) {
+      for (; n && n.id !== "main"; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 2) { var ox = getComputedStyle(n).overflowX; if (ox === "auto" || ox === "scroll") return true; }
+      }
+      return false;
+    }
+    function eligible(e) {
+      if (busy || innerWidth >= 900 || e.touches.length !== 1) return false;
+      if (document.body.classList.contains("seuil-on") || document.getElementById("mwrap") || document.getElementById("nurAsk")) return false;
+      var tb = $("#tabs"); if (!tb || tb.hidden || kidLocked() || !isTabRoot(curH())) return false;
+      var x = e.touches[0].clientX; if (x < 24 || x > innerWidth - 24) return false;
+      var t = e.target; if (!t || !t.closest || !t.closest("#main")) return false;
+      if (t.closest("input,textarea,select,[contenteditable],[data-noswipe],audio,video")) return false;
+      return !scrollsX(t);
+    }
+    function preview(dir) {
+      if (peek) { peek.remove(); peek = null; }
+      side = dir; var t = TABS[i0 + dir]; if (!t) return;
+      var html = TABCACHE[t[0]]; if (html == null) return;
+      peek = document.createElement("div"); peek.id = "main"; peek.className = "peek"; peek.setAttribute("aria-hidden", "true"); peek.inert = true;
+      peek.innerHTML = html; $$("[id]", peek).forEach(function (n) { n.removeAttribute("id"); });
+      var top = main.getBoundingClientRect().top + scrollY, y = NAV.mem[t[0]] || 0;
+      peek.style.top = (top - y) + "px";
+      main.parentNode.insertBefore(peek, main.nextSibling);
+      i18n(peek);
+    }
+    function move(x) {
+      var nb = TABS[i0 + side], d = nb ? x : x * .22;
+      main.style.transform = "translate3d(" + d + "px,0,0)";
+      if (peek) peek.style.transform = "translate3d(" + (d + (side > 0 ? W : -W)) + "px,0,0)";
+      if (tabsEl && nb) tabsEl.style.setProperty("--sw", (-d / W).toFixed(4));
+    }
+    function begin() {
+      main = $("#main"); tabsEl = $("#tabs"); W = innerWidth; i0 = tabIdx(curH());
+      TABCACHE[curH()] = main.innerHTML;
+      var cur = tabsEl.querySelector('[aria-current="page"]'); if (cur) tabsEl.style.setProperty("--tw", cur.offsetWidth + "px");
+      main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");
+      main.style.transition = "none"; main.style.willChange = "transform"; document.documentElement.classList.add("swiping");
+    }
+    function reset() {
+      if (peek) { peek.remove(); peek = null; }
+      if (main) { main.style.transform = ""; main.style.transition = ""; main.style.willChange = ""; }
+      if (tabsEl) { tabsEl.style.removeProperty("--sw"); tabsEl.classList.remove("swGo"); }
+      document.documentElement.classList.remove("swiping"); busy = false; lock = null; on = false;
+    }
+    function finish() {
+      var now = performance.now(), old = pts.filter(function (p) { return now - p[1] < 110; })[0] || pts[0] || [dx, now], dt = Math.max(16, now - old[1]);
+      var v = (dx - old[0]) / dt, nb = TABS[i0 + side], go = !!nb && (Math.abs(dx) > W * .3 || (Math.abs(v) > .3 && v * dx > 0 && Math.abs(dx) > 24)) && (dx < 0) === (side > 0);
+      var end = go ? (side > 0 ? -W : W) : 0, rest = Math.abs(end - (nb ? dx : dx * .22));
+      var dur = reduced() ? 0 : Math.round(go ? Math.min(320, Math.max(150, rest / Math.max(Math.abs(v), 1.3))) : 240);
+      busy = true;
+      var ease = "transform " + dur + "ms cubic-bezier(.2,.8,.2,1)";
+      main.style.transition = ease; if (peek) peek.style.transition = ease;
+      if (tabsEl) { tabsEl.classList.add("swGo"); tabsEl.style.setProperty("--swd", dur + "ms"); }
+      requestAnimationFrame(function () {
+        main.style.transform = "translate3d(" + end + "px,0,0)";
+        if (peek) peek.style.transform = "translate3d(" + (end + (side > 0 ? W : -W)) + "px,0,0)";
+        if (tabsEl) tabsEl.style.setProperty("--sw", go ? String(side) : "0");
+      });
+      setTimeout(function () {
+        if (!go) { reset(); return; }
+        if (navigator.vibrate) try { navigator.vibrate(6); } catch (e) {}
+        var pk = peek; peek = null;
+        main.style.visibility = "hidden";
+        NAV.still = true;
+        NAV.after.push(function () {
+          main.style.visibility = ""; reset();
+          requestAnimationFrame(function () { requestAnimationFrame(function () { if (pk) pk.remove(); }); });
+        });
+        navTab(nb[0]);
+      }, dur + 30);
+    }
+    document.addEventListener("touchstart", function (e) {
+      if (!eligible(e)) { on = false; return; }
+      on = true; lock = null; dx = 0; sx = e.touches[0].clientX; sy = e.touches[0].clientY; pts = [[0, performance.now()]];
+    }, { passive: true });
+    document.addEventListener("touchmove", function (e) {
+      if (!on) return;
+      var x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+      if (lock === null) {
+        if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+        if (Math.abs(x) > Math.abs(y) * 1.2) { lock = "x"; begin(); } else { on = false; return; }
+      }
+      if (e.cancelable) e.preventDefault();
+      dx = x; var dir = dx < 0 ? 1 : -1; if (dir !== side || (!peek && TABS[i0 + dir] && TABCACHE[TABS[i0 + dir][0]] != null)) preview(dir);
+      pts.push([dx, performance.now()]); if (pts.length > 8) pts.shift();
+      move(dx);
+    }, { passive: false });
+    function end() { if (!on) return; on = false; if (lock === "x") finish(); lock = null; }
+    document.addEventListener("touchend", end, { passive: true });
+    document.addEventListener("touchcancel", function () { if (on && lock === "x") { dx = 0; finish(); } on = false; lock = null; }, { passive: true });
+  })();
   function drawTabs(active) {
     $("#tabs").innerHTML = TABS.map(function (t) { return '<a href="' + t[0] + '"' + (t[0] === active ? ' aria-current="page"' : "") + '><span class="g" aria-hidden="true">' + ic(t[2], 22) + '</span>' + t[1] + '</a>'; }).join("");
+    $$("#tabs a").forEach(function (a) { a.onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); navTab(a.getAttribute("href")); }; });
   }
+  /* ================================================================ v2.10 : historique juste (la flèche Retour et le geste du téléphone font la même chose),
+     sens de navigation pour les transitions, mémoire de la position de chaque page */
+  var NAV = { idx: 0, stack: [], replacing: false, mem: {}, still: false, after: [] };
+  try { var nav0 = JSON.parse(sessionStorage.getItem("nur:nav") || "null"); if (nav0 && nav0.stack) { NAV.stack = nav0.stack; NAV.mem = nav0.mem || {}; } } catch (e) {}
+  function curH() { var h = location.hash; return !h || h === "#" ? "#/" : h; }
+  function isTabRoot(h) { return TABS.some(function (t) { return t[0] === h; }); }
+  function tabIdx(h) { return TABS.map(function (t) { return t[0]; }).indexOf(h); }
+  function navSave() { try { sessionStorage.setItem("nur:nav", JSON.stringify({ stack: NAV.stack.slice(0, NAV.idx + 1), mem: NAV.mem })); } catch (e) {} }
+  /* Situe la page affichée dans l'historique et en déduit le sens : avant, arrière, remplacement ou simple rafraîchissement. */
+  function navSync(first) {
+    var h = curH(), st = history.state, prev = NAV.idx, idx, kind;
+    if (st && typeof st.nurIdx === "number") idx = st.nurIdx;
+    else if (first) { idx = 0; NAV.stack = []; }
+    else idx = NAV.replacing ? prev : prev + 1;
+    NAV.replacing = false;
+    if (!st || st.nurIdx !== idx) try { history.replaceState({ nurIdx: idx }, ""); } catch (e) {}
+    if (first) kind = "first";
+    else if (idx < prev) kind = "back";
+    else if (idx > prev) kind = "fwd";
+    else kind = NAV.stack[idx] === h ? "same" : "replace";
+    if (kind === "fwd" && (!st || typeof st.nurIdx !== "number")) NAV.stack.length = idx;
+    NAV.stack[idx] = h; NAV.idx = idx; navSave();
+    return kind;
+  }
+  function navReplace(h) { if (curH() === h) { render(); return; } NAV.replacing = true; location.replace(h); }
+  /* Flèche Retour : on remonte jusqu'à la page parente si elle est dans l'historique, sinon on revient d'où l'on vient ;
+     à défaut d'historique (lien ouvert directement), on remplace la page courante par la page parente. */
+  function navBack(target) {
+    for (var j = NAV.idx - 1; j >= 0; j--) if (NAV.stack[j] === target) { history.go(j - NAV.idx); return; }
+    if (NAV.idx > 0 && NAV.stack[NAV.idx - 1]) { history.back(); return; }
+    navReplace(target);
+  }
+  /* Onglets : comme une application, l'historique ne garde que le Quotidien et l'onglet ouvert ; retoucher l'onglet courant remonte en haut. */
+  function navTab(h) {
+    var cur = curH();
+    if (h === cur) { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+    if (!isTabRoot(cur)) { location.hash = h; return; }
+    if (h === "#/" && NAV.idx > 0 && NAV.stack[NAV.idx - 1] === "#/") { history.back(); return; }
+    if (cur === "#/") location.hash = h; else navReplace(h);
+  }
+  function anim(kind, from, to) {
+    var a = tabIdx(from), b = tabIdx(to);
+    if (kind === "same" || kind === "first") return "none";
+    if (a >= 0 && b >= 0 && a !== b) return b > a ? "tabR" : "tabL";
+    if (kind === "fwd") return b >= 0 ? "fade" : "push";
+    if (kind === "back") return "pop";
+    return "fade";
+  }
+  var VT = typeof document.startViewTransition === "function";
+  function reduced() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
   var rendering = 0, prevHash = null;
   function render() {
-    var token = ++rendering, keepScroll = prevHash === location.hash, y0 = window.scrollY || 0;
+    var first = prevHash === null, kind = navSync(first), from = prevHash, to = curH();
+    var token = ++rendering, keepScroll = kind === "same", y0 = window.scrollY || 0;
+    if (from && kind !== "same") { NAV.mem[from] = y0; navSave(); }
     prevHash = location.hash;
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
+    var mv = anim(kind, from, to), still = NAV.still; NAV.still = false;
+    var restore = (kind === "back" || mv === "tabR" || mv === "tabL") && NAV.mem[to] != null ? NAV.mem[to] : null;
+    if (kind === "fwd" && !isTabRoot(to)) delete NAV.mem[to];
     var raw = location.hash.replace(/^#/, "") || "/", qi = raw.indexOf("?"), path = qi >= 0 ? raw.slice(0, qi) : raw, params = {};
     if (qi >= 0) raw.slice(qi + 1).split("&").forEach(function (kv) { var p = kv.split("="); params[p[0]] = decodeURIComponent(p[1] || ""); });
-    if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} location.hash = "#/bienvenue"; return; }
+    if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} navReplace("#/bienvenue"); return; }
     var found = null;
     if (kidLocked() && path !== "/profils" && path !== "/profils/nouveau") found = [kidLockView, []];
     else for (var i = 0; i < routes.length; i++) { var m = routes[i][0].exec(path); if (m) { found = [routes[i][1], m]; break; } }
     if (!found) { found = [function () { return { title: "NÛR", html: '<p>Page introuvable. <a href="#/">Retour à l\'accueil</a></p>' }; }, []]; }
     loadDict().then(function () { return found[0](found[1], params); }).then(function (v) {
       if (token !== rendering) return;
-      var main = $("#main"); main.innerHTML = v.html;
+      var useVT = VT && !still && !reduced() && mv !== "none" && document.visibilityState === "visible";
+      function apply() {
+      var main = $("#main"); if (from && isTabRoot(from) && kind !== "same") TABCACHE[from] = main.innerHTML;
+      main.innerHTML = v.html;
       document.title = (v.title && v.title !== "NÛR" ? tr(v.title) + " — " : "") + "NÛR";
       $("#title").innerHTML = v.title === "NÛR" ? '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
       var back = $("#back"); back.hidden = !v.back; back.onclick = function () {
-        if (v.kid && STORE.pin) { var c = prompt("Code parental"); if (c == null) return; pinHash(c).then(function (h) { if (h === STORE.pin) location.hash = v.back; else toast("Code incorrect."); }); }
-        else if (v.back === "#/plus" && v.title === "Espace enfant" && STORE.pin) { var c2 = prompt("Code parental"); if (c2 == null) return; pinHash(c2).then(function (h) { if (h === STORE.pin) location.hash = v.back; else toast("Code incorrect."); }); }
-        else location.hash = v.back;
+        if (v.kid && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
+        else if (v.back === "#/plus" && v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
+        else navBack(v.back);
       };
-      drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare);
+      drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
       $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); skyFx(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
       if (v.bind) v.bind(main);
       $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>';
-      sayBtn(); i18n(main); setTimeout(snapPack, 60);
-      var ti = TABS.map(function (t) { return t[0]; }).indexOf(v.tab), pv = window.__nurTab; main.classList.remove("fromL", "fromR", "fromB"); void main.offsetWidth;
-      main.classList.add(ti >= 0 && pv >= 0 && ti !== pv ? (ti > pv ? "fromR" : "fromL") : "fromB"); window.__nurTab = ti; if (ti >= 0 || !v.back) scrollTo(0, 0); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
-      if (keepScroll) window.scrollTo(0, y0); else if (!params.a) window.scrollTo(0, 0);
+      sayBtn(); i18n(main); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
+      main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");
+      var calm = still || useVT || mv === "none";
+      if (!calm) { void main.offsetWidth; main.classList.add({ tabR: "fromR", tabL: "fromL", push: "fromP", pop: "fromQ" }[mv] || "fromB"); }
+      window.__nurTab = tabIdx(v.tab);
+      if (!keepScroll && !params.a) window.scrollTo(0, 0);
+      var place = function () {
+        if (keepScroll) window.scrollTo(0, y0); else if (restore != null) window.scrollTo(0, restore);
+        if (calm) $$("#main > *, #main .scr.in > *").forEach(function (el) { el.style.animation = "none"; });
+      };
+      if (document.fonts && document.fonts.status !== "loaded") setTimeout(function () { snapPack(); place(); }, 60);
+      else { snapPack(); place(); }
       main.focus({ preventScroll: true });
+      NAV.after.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
+      if (isTabRoot(to)) idlePrerender(to);
+      }
+      if (useVT) {
+        var oldTop = $("#main").getBoundingClientRect().top;
+        NAV.after.push(function () { document.documentElement.style.setProperty("--vtdy", Math.round(oldTop - $("#main").getBoundingClientRect().top) + "px"); });
+        document.documentElement.dataset.vt = mv;
+        try { var t = document.startViewTransition(apply); t.finished.finally(function () { delete document.documentElement.dataset.vt; }); }
+        catch (e) { delete document.documentElement.dataset.vt; apply(); }
+      } else apply();
     }).catch(function (e) {
       if (token !== rendering) return;
       $("#main").innerHTML = '<div class="callout warn">Impossible de charger le contenu (' + esc(e && e.message || "erreur") + '). Vérifie la connexion pour le premier chargement, puis <a href="#/" id="rld2">réessaie</a>.</div>'; var r2 = $("#rld2"); if (r2) r2.onclick = function (ev) { ev.preventDefault(); location.reload(); };
@@ -2948,6 +3159,22 @@
       });
     });
   }
+  function showUpdate() {
+    if (document.getElementById("upd")) return;
+    var u = document.createElement("div"); u.id = "upd"; u.setAttribute("role", "status");
+    u.innerHTML = '<span>Nouvelle version de NÛR prête.</span><button type="button" class="btn" id="updGo">Ouvrir</button><button type="button" class="iconbtn" id="updX" aria-label="Plus tard">&#215;</button>';
+    document.body.appendChild(u); i18n(u);
+    $("#updGo", u).onclick = function () { location.reload(); };
+    $("#updX", u).onclick = function () { u.remove(); };
+  }
+  /* v2.11 : la barre d'état du téléphone prend la couleur de l'en-tête (ou de l'écran d'accueil) */
+  function setBar(c) { var m = document.querySelector('meta[name="theme-color"]'); if (m && c && m.content !== c) m.content = c; }
+  var barCx = null;
+  function hexOf(c) {
+    try { barCx = barCx || document.createElement("canvas").getContext("2d", { willReadFrequently: true }); barCx.clearRect(0, 0, 1, 1); barCx.fillStyle = "#fff"; barCx.fillRect(0, 0, 1, 1); barCx.fillStyle = c; barCx.fillRect(0, 0, 1, 1);
+      var d = barCx.getImageData(0, 0, 1, 1).data; return "#" + [d[0], d[1], d[2]].map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); } catch (e) { return null; }
+  }
+  function barFromTop() { if (document.body.classList.contains("seuil-on")) return; var t = $("#top"); if (t) setBar(hexOf(getComputedStyle(t).backgroundColor)); }
   function netState() { var n = $("#net"); n.textContent = navigator.onLine ? "" : "Hors ligne"; }
   window.addEventListener("online", netState); window.addEventListener("offline", netState);
 
@@ -2955,11 +3182,13 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { autoLocate(); scheduleNotifs(); } });
   setInterval(function () {
     if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; if (isChild()) { kidUsed(); S.kidDay.s += 60; } save(); if (kidLocked() && location.hash.indexOf("#/profils") !== 0) render(); }
-    if (location.hash === "" || location.hash === "#/") render();
+    if (location.hash === "" || location.hash === "#/") homeTick();
   }, 60000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
+    var hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl) showUpdate(); });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-update") showUpdate(); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
       reg.update();
       document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") reg.update(); });
