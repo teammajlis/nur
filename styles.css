@@ -905,3 +905,26 @@ html[data-vt="pop"]::view-transition-new(page) { animation: vtInPop .34s cubic-b
 @keyframes vtOutPop { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(40%, var(--vtdy, 0px)); } }
 @keyframes vtInPop { from { opacity: 0; transform: translateX(-14%); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } #main.fromP, #main.fromQ { animation: none !important; } }
+
+/* ================================================================ v2.11 : finitions de vraie application */
+/* toucher natif : pas de flash au toucher, pas de menu d'aperçu, pas de sélection parasite, pas d'actualisation en tirant vers le bas */
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+body { overscroll-behavior-y: contain; }
+a, button, img, svg, .tabs, .top { -webkit-touch-callout: none; }
+.tabs, .top, button, .btn, .chip, .pill, .hchip, .iconbtn, .gico, .pq, .ocell, .t2, .lcardM, .tcard, .swipeHint, .scrNum, #sdots, #momline, .astro { -webkit-user-select: none; user-select: none; }
+/* fenêtres intégrées (confirmation, code parental) */
+.askw { align-items: center; padding: 1.2rem; background: rgba(14,20,56,.42); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: askBg .2s ease both; z-index: 60; }
+.msheet.ask { border-radius: 22px; max-width: 360px; padding: 1.3rem 1.2rem 1.1rem; border: 1px solid rgba(201,162,75,.45); box-shadow: 0 24px 60px rgba(14,20,56,.35); animation: askIn .26s cubic-bezier(.2,.8,.2,1) both; text-align: center; }
+.msheet.ask h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.msheet.ask p { margin: 0 0 .9rem; color: var(--muted); }
+.msheet.ask input { width: 100%; font: inherit; font-size: 1.4rem; letter-spacing: .4em; text-align: center; padding: .55rem; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); margin-bottom: .9rem; }
+.askb { display: flex; gap: .6rem; } .askb .btn { flex: 1; }
+.btn.askd { background: var(--danger); color: var(--bg); }
+.askw.out { animation: askBg .18s ease reverse both; } .askw.out .msheet.ask { animation: askOut .18s ease both; }
+@keyframes askBg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes askIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes askOut { to { opacity: 0; transform: scale(.97); } }
+/* nouvelle version prête */
+#upd { position: fixed; z-index: 45; left: 12px; right: 12px; max-width: 456px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; align-items: center; gap: .5rem; padding: .5rem .5rem .5rem .9rem; border-radius: 16px; background: #1C2566; color: #F3F1FF; border: 1px solid rgba(233,196,106,.55); box-shadow: 0 14px 34px rgba(14,20,56,.3); font-size: .9rem; animation: askIn .3s cubic-bezier(.2,.8,.2,1) both; }
+#upd span { flex: 1; } #upd .btn { min-height: 38px; padding: .3rem .9rem; background: linear-gradient(180deg, #E9C46A, #C9A24B); color: #1C2566; } #upd .iconbtn { color: #F3F1FF; border-color: rgba(255,255,255,.25); min-width: 38px; min-height: 38px; }
+@media (prefers-reduced-motion: reduce) { .askw, .msheet.ask, #upd { animation: none !important; } }

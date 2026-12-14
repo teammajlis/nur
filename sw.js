@@ -1,5 +1,5 @@
 /* NÛR — service worker : fonctionnement hors ligne (cache de l'application, du texte et de la police). */
-const VERSION = "nur-v2.10.0";
+const VERSION = "nur-v2.11.0";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./prayer.js", "./translit.js", "./contenus.js", "./presence.js", "./seuil.js", "./seuil.css", "./fonts/marcellus.woff2", "./fonts/manrope.woff2", "./fonts/manrope-ext.woff2", "./manifest.webmanifest",
   "./quran.json", "./phonetique.json", "./parcours.json", "./quotidien.json", "./config.json", "./traduction-fr.json", "./KFGQPC-Warsh-Uthmanic.ttf", "./icon-192.png", "./logo.svg", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./img/ill-calendrier.svg", "./img/ill-cartes.svg", "./img/ill-dhikr.svg", "./img/ill-enfant.svg", "./img/ill-femme.svg", "./img/ill-jeune.svg", "./img/ill-kaaba.svg", "./img/ill-lanterne.svg", "./img/ill-mediter.svg", "./img/ill-nouveau.svg", "./img/ill-parcours.svg", "./img/ill-quran.svg", "./img/ill-tafsir.svg", "./img/ill-tidjaniya.svg", "./img/ill-wudu.svg", "./img/ill-zakat.svg", "./img/logo-light.svg", "./img/pattern-gold.svg", "./img/pattern-light.svg", "./img/scene-day.svg", "./img/scene-fajr.svg", "./img/scene-isha.svg", "./img/scene-maghrib.svg"
@@ -28,19 +28,47 @@ self.addEventListener("activate", (e) => {
       .then(() => self.clients.claim())
   );
 });
-/* Fichiers lourds et stables (texte du Coran, police, icônes) : lus d'abord dans le cache.
-   Application et contenus : réseau d'abord, pour que chaque mise à jour publiée s'affiche aussitôt ; cache si hors ligne. */
+/* Fichiers lourds et stables (texte du Coran, police, icônes) : lus dans le cache.
+   v2.11 : application et contenus servis aussitôt depuis le cache, puis rafraîchis en arrière-plan ; si un fichier a changé,
+   la page reçoit le message « nur-update » et propose d'ouvrir la nouvelle version (plus d'attente du réseau au lancement). */
 const STABLE = /\/(quran\.json|KFGQPC-Warsh-Uthmanic\.ttf|icon-[^/]*\.png|apple-touch-icon\.png)$/;
+const APP = /(\/|\.html|\.js|\.css|\.json|\.webmanifest)$/;
+function sig(r) { return r && (r.headers.get("etag") || r.headers.get("last-modified") || ""); }
+let told = 0;
+async function tell() {
+  if (Date.now() - told < 10000) return; told = Date.now();
+  for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "nur-update" });
+}
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
-  const put = (res) => { if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); } return res; };
-  const fallback = () => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()));
+  if (url.pathname.endsWith("/sw.js")) return;
   if (STABLE.test(url.pathname)) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then(put)));
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(req, cp)); } return res; })));
     return;
   }
-  e.respondWith(fetch(req, { cache: "no-cache" }).then(put).catch(fallback));
+  const nav = req.mode === "navigate";
+  const key = nav ? new Request(url.origin + url.pathname) : req;
+  const fresh = () => fetch(nav ? url.origin + url.pathname : req, { cache: "no-cache", credentials: "same-origin" });
+  e.respondWith((async () => {
+    const hit = await caches.match(key, { ignoreSearch: true });
+    if (hit) {
+      e.waitUntil(fresh().then(async (res) => {
+        if (!res || !res.ok || res.type === "opaque") return;
+        const a = sig(hit), b = sig(res);
+        await (await caches.open(VERSION)).put(key, res);
+        if (a && b && a !== b && APP.test(url.pathname)) await tell();
+      }).catch(() => {}));
+      return hit;
+    }
+    try {
+      const res = await fresh();
+      if (res && res.ok) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(key, cp)); }
+      return res;
+    } catch (err) {
+      return (nav && (await caches.match("./index.html"))) || Response.error();
+    }
+  })());
 });
 self.addEventListener("message", (e) => { if (e.data === "skipWaiting") self.skipWaiting(); });
 self.addEventListener("notificationclick", (e) => {

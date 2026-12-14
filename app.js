@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.10.0";
+  var VERSION = "2.11.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
 
   /* ------------------------------------------------------------ état persistant */
@@ -66,10 +66,40 @@
   var parentOK = 0;
   function askPin(msg) {
     if (!STORE.pin) return Promise.resolve(true);
-    var c = prompt(msg || "Code parental");
-    if (c == null) return Promise.resolve(false);
-    return pinHash(c).then(function (h) { if (h === STORE.pin) return true; toast("Code incorrect."); return false; });
+    return ask({ title: msg || "Code parental", input: true, yes: "Valider" }).then(function (c) {
+      if (c == null || c === "") return false;
+      return pinHash(c).then(function (h) { if (h === STORE.pin) return true; toast("Code incorrect."); return false; });
+    });
   }
+  /* v2.11 : fenêtres intégrées à NÛR à la place des boîtes du navigateur (confirmation, code parental) */
+  function ask(o) {
+    return new Promise(function (res) {
+      var old = document.getElementById("nurAsk"); if (old) old.remove();
+      var w = document.createElement("div"); w.className = "mwrap askw"; w.id = "nurAsk";
+      w.innerHTML = '<div class="msheet ask" role="alertdialog" aria-modal="true" aria-labelledby="askT"' + (o.text ? ' aria-describedby="askD"' : '') + '><h3 id="askT">' + esc(o.title) + '</h3>' + (o.text ? '<p id="askD">' + esc(o.text) + '</p>' : '') +
+        (o.input ? '<input id="askI" type="password" inputmode="numeric" autocomplete="off" aria-labelledby="askT">' : '') +
+        '<div class="askb"><button type="button" class="btn alt" id="askN">' + esc(o.no || "Annuler") + '</button><button type="button" class="btn' + (o.danger ? ' askd' : '') + '" id="askY">' + esc(o.yes || "Confirmer") + '</button></div></div>';
+      document.body.appendChild(w); i18n(w);
+      var prev = document.activeElement, inp = $("#askI", w), yes = $("#askY", w), no = $("#askN", w), over = false;
+      function done(v) {
+        if (over) return; over = true; document.removeEventListener("keydown", key, true);
+        w.classList.add("out"); setTimeout(function () { w.remove(); }, 200);
+        try { if (prev && prev.focus) prev.focus({ preventScroll: true }); } catch (e) {}
+        res(v);
+      }
+      function ok() { done(o.input ? inp.value : true); }
+      function ko() { done(o.input ? null : false); }
+      function key(e) {
+        if (e.key === "Escape") { e.preventDefault(); ko(); }
+        else if (e.key === "Enter" && e.target !== no) { e.preventDefault(); ok(); }
+        else if (e.key === "Tab") { var f = [inp, no, yes].filter(Boolean), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      }
+      document.addEventListener("keydown", key, true);
+      yes.onclick = ok; no.onclick = ko; w.addEventListener("click", function (e) { if (e.target === w) ko(); });
+      setTimeout(function () { (inp || (o.danger ? no : yes)).focus({ preventScroll: true }); }, 60);
+    });
+  }
+  function askOk(text) { return ask({ title: text, yes: /Supprimer|Effacer/.test(text) ? (/Supprimer/.test(text) ? "Supprimer" : "Effacer") : "Confirmer", danger: /Supprimer|Effacer|zéro/.test(text) }); }
   function guardParent(fn) {
     if (!(isChild() && STORE.pin && Date.now() > parentOK)) return fn();
     return askPin("Code parental (page réservée à l'adulte)").then(function (ok) {
@@ -649,7 +679,7 @@
       $$("[data-ft]", r).forEach(function (b) { b.onclick = function () { f.type = b.dataset.ft; save(); render(); }; });
       var g = $("#fgo", r); if (g) g.onclick = function () { f.pause = true; f.debut = t; save(); toast("Pause commencée."); render(); };
       var e = $("#fend", r); if (e) e.onclick = function () { f.hist = f.hist || []; f.hist.push({ d1: f.debut || t, d2: t, t: f.type }); f.pause = false; f.debut = null; save(); toast("Pause terminée : pense au grand lavage avant de reprendre la prière."); render(); };
-      var c = $("#fclr", r); if (c) c.onclick = function () { if (!confirm(tr("Effacer l'historique des pauses ?"))) return; f.hist = []; save(); render(); };
+      var c = $("#fclr", r); if (c) c.onclick = async function () { if (!(await askOk(tr("Effacer l'historique des pauses ?")))) return; f.hist = []; save(); render(); };
     } };
   });
 
@@ -782,7 +812,7 @@
             '<li>Ouvre le menu du navigateur (les trois points).</li><li>Choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</li><li>Confirme : NÛR rejoint tes applications.</li>') + '</ol></div>') +
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
-      document.body.appendChild(el); document.body.classList.add("seuil-on"); i18n(el);
+      document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#131A4A"); i18n(el);
       loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
       function p2(n) { return String(n).padStart(2, "0"); }
       function tick() {
@@ -795,7 +825,7 @@
       function go() {
         if (done) return; done = true; clearInterval(iv);
         if (STORE.onboarded && location.hash !== "#/" && location.hash !== "") location.hash = "#/";
-        el.classList.add("out"); document.body.classList.remove("seuil-on"); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 850);
+        el.classList.add("out"); document.body.classList.remove("seuil-on"); barFromTop(); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 850);
       }
       var ib = el.querySelector(".s-inst"), how = el.querySelector(".s-how");
       if (ib) ib.onclick = function (ev) {
@@ -1353,8 +1383,8 @@
     }
     function bind(w) {
       $$("[data-st]", w).forEach(function (b) { b.onclick = function () { setTab = b.dataset.st; $(".msheet", w).lastChild.remove(); refresh(w); }; });
-      var kr = $("#kraz", w); if (kr) kr.onclick = function () {
-        if (!confirm("Remettre la progression du khatm à zéro ? Les points acquis sont conservés.")) return;
+      var kr = $("#kraz", w); if (kr) kr.onclick = async function () {
+        if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
         (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Progression remise à zéro."); closeSheet(); render(); });
       };
       var la = $("#lar", w), lp = $("#lph", w);
@@ -2302,7 +2332,7 @@
         $$("[data-c]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.c; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = (S.tidj.log[today][id] || 0) + 1; prune(); save(); if (navigator.vibrate) navigator.vibrate(15); draw(); }; });
         $$("[data-u]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.u; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = Math.max(0, (S.tidj.log[today][id] || 0) - 1); save(); draw(); }; });
         $$("[data-z]", r).forEach(function (b) { b.onclick = function () { S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][b.dataset.z] = 0; save(); draw(); }; });
-        $$("[data-d]", r).forEach(function (b) { b.onclick = function () { if (confirm("Supprimer ce compteur ?")) { S.tidj.items = S.tidj.items.filter(function (x) { return String(x.id) !== b.dataset.d; }); save(); draw(); } }; });
+        $$("[data-d]", r).forEach(function (b) { b.onclick = async function () { if ((await askOk("Supprimer ce compteur ?"))) { S.tidj.items = S.tidj.items.filter(function (x) { return String(x.id) !== b.dataset.d; }); save(); draw(); } }; });
       }
       function prune() { var keys = Object.keys(S.tidj.log).sort(); while (keys.length > 7) delete S.tidj.log[keys.shift()]; }
       $("#ta", r).onclick = function () {
@@ -2379,7 +2409,7 @@
         fr.onload = function () { try { var j = JSON.parse(fr.result); if (j && j.store && j.store.data) { localStorage.setItem(KEY2, JSON.stringify(j.store)); STORE = loadStore(); S = curData(); } else S = merge(DEF(), j); save(); applyTheme(); toast("Données importées."); render(); } catch (x) { toast("Fichier invalide."); } };
         fr.readAsText(f);
       };
-      $("#rst", r).onclick = function () { if (confirm("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?")) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
+      $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
       var off = $("#offl", r);
       if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
@@ -2564,8 +2594,8 @@
       html += '<p class="muted">Quitter un profil enfant, ouvrir ses réglages ou valider ses paliers demande le code parental.</p>';
       return { title: "Profils", html: html, back: "#/plus", bind: function (r) {
         $$("[data-use]", r).forEach(function (b) { b.onclick = function () { switchProfile(b.dataset.use); toast("Profil changé."); location.hash = "#/"; }; });
-        $$("[data-del]", r).forEach(function (b) { b.onclick = function () {
-          if (!confirm("Supprimer ce profil et toutes ses données ?")) return;
+        $$("[data-del]", r).forEach(function (b) { b.onclick = async function () {
+          if (!(await askOk("Supprimer ce profil et toutes ses données ?"))) return;
           askPin("Code parental").then(function (ok) {
             if (!ok) return;
             var id = b.dataset.del;
@@ -2674,8 +2704,8 @@
       return { title: "Khatm", html: html, back: "#/plus", tab: "#/reciter", bind: function (r) {
         $("#kd", r).onchange = function (ev) { S.settings.dose = +ev.target.value; save(); toast("Réglage enregistré."); };
         $("#km", r).onchange = function (ev) { S.settings.lecture = ev.target.value; save(); toast("Réglage enregistré."); };
-        $("#kr", r).onclick = function () {
-          if (!confirm("Remettre la progression du khatm à zéro ? Les points acquis sont conservés.")) return;
+        $("#kr", r).onclick = async function () {
+          if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
           (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Khatm remis à zéro."); render(); });
         };
       } };
@@ -3058,7 +3088,7 @@
         else if (v.back === "#/plus" && v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
         else navBack(v.back);
       };
-      drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare);
+      drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
       $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); skyFx(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
       if (v.bind) v.bind(main);
       $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>';
@@ -3129,6 +3159,22 @@
       });
     });
   }
+  function showUpdate() {
+    if (document.getElementById("upd")) return;
+    var u = document.createElement("div"); u.id = "upd"; u.setAttribute("role", "status");
+    u.innerHTML = '<span>Nouvelle version de NÛR prête.</span><button type="button" class="btn" id="updGo">Ouvrir</button><button type="button" class="iconbtn" id="updX" aria-label="Plus tard">&#215;</button>';
+    document.body.appendChild(u); i18n(u);
+    $("#updGo", u).onclick = function () { location.reload(); };
+    $("#updX", u).onclick = function () { u.remove(); };
+  }
+  /* v2.11 : la barre d'état du téléphone prend la couleur de l'en-tête (ou de l'écran d'accueil) */
+  function setBar(c) { var m = document.querySelector('meta[name="theme-color"]'); if (m && c && m.content !== c) m.content = c; }
+  var barCx = null;
+  function hexOf(c) {
+    try { barCx = barCx || document.createElement("canvas").getContext("2d", { willReadFrequently: true }); barCx.clearRect(0, 0, 1, 1); barCx.fillStyle = "#fff"; barCx.fillRect(0, 0, 1, 1); barCx.fillStyle = c; barCx.fillRect(0, 0, 1, 1);
+      var d = barCx.getImageData(0, 0, 1, 1).data; return "#" + [d[0], d[1], d[2]].map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); } catch (e) { return null; }
+  }
+  function barFromTop() { if (document.body.classList.contains("seuil-on")) return; var t = $("#top"); if (t) setBar(hexOf(getComputedStyle(t).backgroundColor)); }
   function netState() { var n = $("#net"); n.textContent = navigator.onLine ? "" : "Hors ligne"; }
   window.addEventListener("online", netState); window.addEventListener("offline", netState);
 
@@ -3139,8 +3185,10 @@
     if (location.hash === "" || location.hash === "#/") homeTick();
   }, 60000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
+    var hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl) showUpdate(); });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-update") showUpdate(); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
       reg.update();
       document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") reg.update(); });
