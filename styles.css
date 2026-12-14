@@ -859,3 +859,49 @@ body[data-moment="matin"] { --sky1: #FFF4DC; --sky2: #F6F7FB; }
 .palsel .chip { flex: none; text-decoration: none; border-radius: 999px; padding: .35rem .9rem; border: 1px solid var(--hair); background: rgba(255,255,255,.7); color: var(--ink); font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; }
 .palsel .chip.on { background: linear-gradient(135deg, #3A4BB0, #1C2566); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(28,37,102,.25); }
 ol.plainol { margin: .4rem 0 .8rem 1.2rem; color: var(--muted); }
+
+/* ================================================================ v2.10 : navigation sous le doigt */
+/* défilement rendu au téléphone : calage doux et natif des écrans, sans script qui retient le pouce */
+html.snap { scroll-snap-type: y proximity !important; scroll-behavior: auto; }
+html.snap .scr { scroll-snap-stop: normal; }
+/* glissement entre onglets : l'onglet voisin apparaît sous le doigt */
+#main.peek { position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; pointer-events: none; will-change: transform; }
+#main.peek, #main.peek * { animation: none !important; transition: none !important; }
+#main.peek > *, #main.peek .scr { opacity: 1 !important; }
+html.swiping, html.swiping body { overflow-x: hidden; }
+.tabs a[aria-current="page"]::after { transform: translateX(calc(var(--sw, 0) * var(--tw, 0px))); }
+.tabs.swGo a[aria-current="page"]::after { transition: transform var(--swd, .25s) cubic-bezier(.2,.8,.2,1); }
+/* transitions liées (API View Transitions) : l'ancienne page sort pendant que la nouvelle entre */
+#main.fromP { animation: pgP .34s cubic-bezier(.2,.8,.2,1); } #main.fromQ { animation: pgQ .34s cubic-bezier(.2,.8,.2,1); }
+@keyframes pgP { from { opacity: 0; transform: translateX(36%); } to { opacity: 1; transform: none; } }
+@keyframes pgQ { from { opacity: 0; transform: translateX(-24%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #main:not(.peek) { view-transition-name: page; }
+  .top { view-transition-name: topbar; }
+  .tabs { view-transition-name: dock; }
+}
+::view-transition-group(page) { z-index: 1; animation: none; }
+::view-transition-group(topbar), ::view-transition-group(dock) { z-index: 3; }
+::view-transition-old(dock), ::view-transition-new(dock) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+::view-transition-old(page) { animation: vtOut .2s ease-in both; }
+::view-transition-new(page) { animation: vtIn .3s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="tabR"]::view-transition-old(page) { animation: vtOutL .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="tabR"]::view-transition-new(page) { animation: vtInR .34s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="tabL"]::view-transition-old(page) { animation: vtOutR .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="tabL"]::view-transition-new(page) { animation: vtInL .34s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="push"]::view-transition-old(page) { animation: vtOutPush .3s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="push"]::view-transition-new(page) { animation: vtInPush .36s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="pop"]::view-transition-old(page) { animation: vtOutPop .28s cubic-bezier(.4,0,.2,1) both; }
+html[data-vt="pop"]::view-transition-new(page) { animation: vtInPop .34s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vtOut { from { transform: translateY(var(--vtdy, 0px)); } to { opacity: 0; transform: translateY(var(--vtdy, 0px)); } }
+@keyframes vtIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes vtOutL { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(-30%, var(--vtdy, 0px)); } }
+@keyframes vtOutR { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(30%, var(--vtdy, 0px)); } }
+@keyframes vtInR { from { opacity: 0; transform: translateX(30%); } to { opacity: 1; transform: none; } }
+@keyframes vtInL { from { opacity: 0; transform: translateX(-30%); } to { opacity: 1; transform: none; } }
+@keyframes vtOutPush { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(-14%, var(--vtdy, 0px)); } }
+@keyframes vtInPush { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: none; } }
+@keyframes vtOutPop { from { transform: translate(0, var(--vtdy, 0px)); } to { opacity: 0; transform: translate(40%, var(--vtdy, 0px)); } }
+@keyframes vtInPop { from { opacity: 0; transform: translateX(-14%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } #main.fromP, #main.fromQ { animation: none !important; } }
