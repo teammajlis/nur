@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.13.0";
+  var VERSION = "2.15.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -1108,11 +1108,11 @@
     });
     if (cur.length) secs.push(cur);
     if (secs.length < 2) { document.documentElement.classList.remove("snap"); return; }
-    secs.forEach(function (g, i) { var w = document.createElement("section"); w.className = "scr" + (i ? "" : " in"); w.setAttribute("aria-label", (i + 1) + " / " + secs.length); main.insertBefore(w, g[0]); g.forEach(function (c) { w.appendChild(c); }); });
+    secs.forEach(function (g, i) { var w = document.createElement("section"); w.className = "scr" + (i ? "" : " in vu"); w.setAttribute("aria-label", (i + 1) + " / " + secs.length); main.insertBefore(w, g[0]); g.forEach(function (c) { w.appendChild(c); }); });
     var dots = document.createElement("nav"); dots.id = "sdots"; dots.setAttribute("aria-hidden", "true");
     dots.innerHTML = secs.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join("");
     document.body.appendChild(dots);
-    var S2 = $$(".scr", main), D2 = $$("#sdots i"), cur0 = 0;
+    var S2 = $$(".scr", main), D2 = $$("#sdots i");
     S2.forEach(function (x) {
       x.style.zoom = ""; var target = avail - 6, inner = 0;
       [].slice.call(x.children).forEach(function (c) { var cs = getComputedStyle(c); inner += c.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom); });
@@ -1123,9 +1123,19 @@
     S2.forEach(function (x, i) { var t = document.createElement("div"); t.className = "scrNum"; t.textContent = (i + 1) + " / " + S2.length; x.insertBefore(t, x.firstChild); });
     if (S2.length > 1 && !STORE.swipeSeen) { var hint = document.createElement("button"); hint.className = "swipeHint"; hint.setAttribute("aria-label", "Écran suivant"); hint.innerHTML = '<span>Glisse vers le haut</span><b aria-hidden="true">⌃</b>'; hint.onclick = function () { S2[1].scrollIntoView({ behavior: "smooth" }); }; S2[0].appendChild(hint); }
     D2.forEach(function (d, i) { d.onclick = function () { S2[i].scrollIntoView({ behavior: "smooth" }); }; });
-    if ("IntersectionObserver" in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { var i = S2.indexOf(e.target); e.target.classList.add("in"); D2.forEach(function (d, j) { d.classList.toggle("on", j === i); }); if (i !== cur0) { cur0 = i; if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} if (i > 0 && !STORE.swipeSeen) { STORE.swipeSeen = true; save(); var hh = $(".swipeHint"); if (hh) hh.remove(); } } } else e.target.classList.remove("in"); }); }, { threshold: .55 }); S2.forEach(function (x) { io.observe(x); }); }
+    /* v2.14 : l'écran courant est celui qui passe au milieu du téléphone, quelle que soit sa longueur ; chaque écran se dévoile une seule fois et reste net ensuite. */
+    if (!("IntersectionObserver" in window)) { S2.forEach(function (x) { x.classList.add("vu"); }); return; }
+    var seen = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("vu"); seen.unobserve(e.target); } }); });
+    var mid = new IntersectionObserver(function (es) { es.forEach(function (e) {
+      var i = S2.indexOf(e.target); e.target.classList.toggle("in", e.isIntersecting); if (!e.isIntersecting) return;
+      D2.forEach(function (d, j) { d.classList.toggle("on", j === i); });
+      if (i > 0 && !STORE.swipeSeen) { STORE.swipeSeen = true; save(); var hh = $(".swipeHint"); if (hh) hh.remove(); }
+    }); }, { rootMargin: "-50% 0px -50% 0px" });
+    S2.forEach(function (x) { seen.observe(x); mid.observe(x); });
   }
-  var snapT; addEventListener("resize", function () { clearTimeout(snapT); snapT = setTimeout(function () { var m = $("#main"); if (!m) return; $$(".scr", m).forEach(function (w) { while (w.firstChild) m.insertBefore(w.firstChild, w); w.remove(); }); snapPack(); }, 250); });
+  /* v2.14 : au doigt, une hauteur qui change seule vient de la barre d'adresse ou du clavier ; la page n'est pas reconstruite sous le pouce. */
+  var snapT, snapW = innerWidth, snapH = innerHeight;
+  addEventListener("resize", function () { if (innerWidth === snapW && (innerHeight === snapH || matchMedia("(pointer: coarse)").matches)) return; snapW = innerWidth; snapH = innerHeight; clearTimeout(snapT); snapT = setTimeout(function () { var m = $("#main"); if (!m) return; $$(".scr", m).forEach(function (w) { while (w.firstChild) m.insertBefore(w.firstChild, w); w.remove(); }); snapPack(); }, 250); });
   /* ---------------------------------------------------------------- QUOTIDIEN (accueil) */
   /* v2.10 : chaque minute, seul le compte à rebours change ; la page n'est reconstruite que si la prière, le moment ou le jour changent. */
   var HOMESIG = "";
@@ -3001,6 +3011,9 @@
     }, 1200);
   }
   (function swipeTabs() {
+    /* v2.14 : touch-action: pan-y sur #main réserve déjà l'horizontale à ce geste ; l'écoute passive laisse la verticale partir sans attendre le script.
+       Safari peut encore faire glisser la page en diagonale : l'écoute y reste active. */
+    var IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     var on = false, lock = null, sx = 0, sy = 0, dx = 0, W = 0, i0 = -1, side = 0, peek = null, main = null, tabsEl = null, pts = [], busy = false;
     function scrollsX(n) {
       for (; n && n.id !== "main"; n = n.parentElement) {
@@ -3085,11 +3098,11 @@
         if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
         if (Math.abs(x) > Math.abs(y) * 1.2) { lock = "x"; begin(); } else { on = false; return; }
       }
-      if (e.cancelable) e.preventDefault();
+      if (IOS && e.cancelable) e.preventDefault();
       dx = x; var dir = dx < 0 ? 1 : -1; if (dir !== side || (!peek && TABS[i0 + dir] && TABCACHE[TABS[i0 + dir][0]] != null)) preview(dir);
       pts.push([dx, performance.now()]); if (pts.length > 8) pts.shift();
       move(dx);
-    }, { passive: false });
+    }, { passive: !IOS });
     function end() { if (!on) return; on = false; if (lock === "x") finish(); lock = null; }
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", function () { if (on && lock === "x") { dx = 0; finish(); } on = false; lock = null; }, { passive: true });
@@ -3190,7 +3203,7 @@
       if (!keepScroll && !params.a) window.scrollTo(0, 0);
       var place = function () {
         if (keepScroll) window.scrollTo(0, y0); else if (restore != null) window.scrollTo(0, restore);
-        if (calm) $$("#main > *, #main .scr.in > *").forEach(function (el) { el.style.animation = "none"; });
+        if (calm) { $$("#main > *").forEach(function (el) { el.style.animation = "none"; }); $$("#main .scr").forEach(function (el) { el.classList.add("vu"); }); }
       };
       if (document.fonts && document.fonts.status !== "loaded") setTimeout(function () { snapPack(); place(); }, 60);
       else { snapPack(); place(); }
