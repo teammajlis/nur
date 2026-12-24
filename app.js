@@ -6,8 +6,9 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.11.0";
+  var VERSION = "2.12.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
+  var TF = window.NurTransfert, tfReady = false;
 
   /* ------------------------------------------------------------ état persistant */
   function DEF() {
@@ -346,7 +347,7 @@
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   function share(title, text) {
-    var url = location.href.split("#")[0];
+    var url = TF.home;
     if (navigator.share) return navigator.share({ title: title, text: text, url: url }).catch(function () {});
     var all = text + " " + url;
     if (navigator.clipboard) return navigator.clipboard.writeText(all).then(function () { toast("Texte copié."); }, function () { toast("Copie impossible."); });
@@ -1138,14 +1139,15 @@
       if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu, sans perte de points.</div></a>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var pc = Math.min(100, Math.round(d.p * 100 / CAP));
+      if (tfReady && (STORE.moveSnooze || 0) < Date.now()) html += '<div class="card bkp"><strong>NÛR a une nouvelle adresse</strong><p>L\'application s\'ouvre désormais sur nur-app.org. Emporte tes profils et ta progression avec toi.</p><div class="row between"><a class="btn" href="#/transfert">Emporter ma progression</a><button class="lnk" id="mvLater">Plus tard</button></div></div>';
       html += '<div class="card objM"><div class="row between"><div><strong>Objectifs du jour</strong><div class="muted small">Avec une intention sincère, pour Dieu.</div></div><span class="astro" style="--p:' + pc + '" aria-label="' + d.p + ' / ' + CAP + ' pts"><b>' + d.p + '</b><small>/ ' + CAP + '</small></span></div>' +
         '<div class="ogrid">' + A.map(function (s, i) {
           return '<a class="ocell' + (d.f[s[0]] ? " done" : "") + '" href="#/jour?e=' + (i + 1) + '"><span class="oi">' + (d.f[s[0]] ? ic("star", 18) : ic(SI[s[0]] || "doc", 18)) + '</span><span>' + s[1] + '</span></a>';
         }).join("") + '</div><div class="row between" style="margin-top:.5rem"><a class="btn" href="#/jour?e=' + Math.min(fp, A.length + 1) + '">' + (alldone ? "Voir mon bilan" : (fp > 1 ? "Continuer" : "Commencer")) + '</a><a class="lnk" href="#/routine">Personnaliser</a></div></div>';
       var nowD = Date.now(), lastB = STORE.lastBackup || STORE.firstUse || 0; if (!STORE.firstUse) { STORE.firstUse = nowD; save(); }
-      if (!kidP && nowD - lastB > 30 * 864e5 && (STORE.backupSnooze || 0) < nowD) html += '<div class="card bkp"><strong>Sauvegarde du mois</strong><p>Tes données restent sur ce téléphone. Garde-en une copie, au cas où tu changerais d\'appareil.</p><div class="row between"><button class="btn" id="bkNow">Sauvegarder maintenant</button><button class="lnk" id="bkLater">Plus tard</button></div></div>';
+      if (!tfReady && !kidP && nowD - lastB > 30 * 864e5 && (STORE.backupSnooze || 0) < nowD) html += '<div class="card bkp"><strong>Sauvegarde du mois</strong><p>Tes données restent sur ce téléphone. Garde-en une copie, au cas où tu changerais d\'appareil.</p><div class="row between"><button class="btn" id="bkNow">Sauvegarder maintenant</button><button class="lnk" id="bkLater">Plus tard</button></div></div>';
       var standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-      if (!standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
         html += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
       var Qq = quete(), ns = stars().length;
       html += '<a class="card plain-link qcard" href="#/constellation"><div class="row between"><div><strong>' + Qq[0] + '</strong><div class="muted small">' + Qq[1] + '</div></div><span class="pill gold">' + Math.min(Qq[2], Qq[3]) + ' / ' + Qq[3] + '</span></div><div class="bar"><i style="width:' + Math.round(100 * Math.min(Qq[2], Qq[3]) / Qq[3]) + '%"></i></div>' + constSVG(Math.min(ns, 21), false) + '<div class="muted small dots"><span>' + ns + ' étoiles allumées</span><span>Voir ma constellation</span></div></a>';
@@ -1163,6 +1165,7 @@
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
         $$("[data-pr]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); b.classList.add("pop"); setTimeout(render, 260); }; });
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
+        var ml = $("#mvLater", r); if (ml) ml.onclick = function () { STORE.moveSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var bl = $("#bkLater", r); if (bl) bl.onclick = function () { STORE.backupSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var ih = $("#instHide", r); if (ih) ih.onclick = function () { STORE.installHide = true; save(); render(); };
         var inn = $("#instNow", r); if (inn) inn.onclick = function () { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } STORE.installHide = true; save(); render(); };
@@ -1527,7 +1530,7 @@
         '<p class="muted center">Version : ' + VERSION + '</p><p class="muted center appid">Identifiant d\'installation<br><code id="aid">' + esc(appId()) + '</code> <button class="btn alt" id="cpid">Copier</button></p>';
       return { title: "Profil", html: html, back: "#/", tab: null, bind: function (r) {
         bindLang(r); bindLotsSettings(r);
-        function sh(e) { if (e) e.preventDefault(); share("NÛR", tr("NÛR : apprendre le Coran et les bases de la foi, pas à pas. Gratuit, sans publicité.") + " " + location.origin + location.pathname); }
+        function sh(e) { if (e) e.preventDefault(); share("NÛR", tr("NÛR : apprendre le Coran et les bases de la foi, pas à pas. Gratuit, sans publicité.") + " " + TF.home); }
         $("#shapp", r).onclick = sh; $("#shapp2", r).onclick = sh;
         $("#cpid", r).onclick = function () { var t = appId(); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast("Identifiant copié."); }, function () { toast(t); }); else toast(t); };
       } };
@@ -1538,13 +1541,14 @@
     return { title: "Conditions", html: html, back: "#/profil" };
   });
   route(/^\/confidentialite$/, function () {
-    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 22 novembre 2026.</p>' +
+    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 24 décembre 2026.</p>' +
       '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, points, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
       '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Ma position », tes coordonnées (latitude et longitude) sont envoyées à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
       '<li><b>Recherche de ville (Open-Meteo)</b> : le nom que tu tapes est envoyé à geocoding-api.open-meteo.com pour proposer des villes.</li>' +
       '<li><b>Récitations (EveryAyah)</b> : écouter ou télécharger une sourate demande le fichier audio à everyayah.com.</li>' +
       (OPT && OPT.conf && OPT.conf.presence ? '<li><b>Compteur de présence (Supabase)</b> : pour afficher le nombre de personnes connectées, l\'application envoie à un serveur Supabase un identifiant aléatoire de connexion et l\'endroit où tu te trouves (application ou page de présentation), ainsi qu\'un identifiant aléatoire d\'installation compté une seule fois. Aucun prénom, aucune position, aucune donnée de pratique.</li>' : '') +
+      '<li><b>Transfert de ta progression</b> : pour passer d\'une adresse de NÛR à une autre, tes données voyagent dans un lien que tu ouvres ou copies toi-même. Elles y sont placées dans une partie que le navigateur n\'envoie à aucun serveur.</li>' +
       '<li><b>Liens que tu ouvres</b> : Mawaqit et WhatsApp ne sont contactés que si tu touches le lien correspondant.</li></ul>' +
       '<p>Ces services reçoivent, comme tout site, ton adresse IP et la requête. NÛR ne leur transmet ni prénom ni identifiant. Leurs propres politiques s\'appliquent : <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>.</p></div>' +
       '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Supprimer mes données » efface tout sur cet appareil. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>';
@@ -1647,7 +1651,7 @@
     var bar = '<div class="prog"><div class="bar"><i style="width:' + Math.round(e * 100 / N) + '%"></i></div>' + (e > 6 && e < 10 ? '<a class="lnk" href="#/bienvenue?e=' + (e + 1) + '" id="pass">Passer cette étape</a>' : '') + '</div>';
     function slide(t, s, glyph) { return '<div class="obGlyph" aria-hidden="true">' + glyph + '</div><h2>' + t + '</h2><p class="lead">' + s + '</p><p><a class="btn big" href="#/bienvenue?e=' + (e + 1) + '">Suivant</a></p>'; }
     if (e === 1) { autoLang(); html = '<img class="oblogo" src="logo.svg" alt="NÛR"><h2>Ton compagnon pour apprendre le Coran</h2><p class="lead">Apprends, prie et progresse dans la foi, pas à pas.</p>' +
-      '<p><a class="btn big" href="#/bienvenue?e=5">Commencer</a></p><p class="muted small" style="margin:.8rem 0 .2rem">Langue</p>' + langChipsOb() + '<p><a class="lnk" href="#" id="skip">Passer l\'introduction</a></p>'; }
+      '<p><a class="btn big" href="#/bienvenue?e=5">Commencer</a></p><p class="muted small" style="margin:.8rem 0 .2rem">Langue</p>' + langChipsOb() + '<p><a class="lnk" href="#" id="skip">Passer l\'introduction</a></p><p><a class="lnk" href="#/transfert">J\'ai déjà une progression NÛR</a></p>'; }
     else if (e === 2) html = slide("Construis ta routine", "Quelques minutes par jour : un verset, un dhikr, un hadith et ta lecture du Coran.", "☾");
     else if (e === 3) html = slide("Suivi des prières", "Les horaires selon ton lieu, la qibla, et tes prières marquées chaque jour.", "◎");
     else if (e === 4) html = slide("Apprendre pas à pas", "Des leçons courtes, des quiz et des points, de l\'Étincelle à l\'Étoile.", "✦");
@@ -1861,7 +1865,7 @@
     if (sg) { x.font = "italic 40px Georgia, serif"; x.fillText(sg, 540, 960); }
     x.fillStyle = "rgba(245,240,225,.6)"; x.font = "28px Georgia, serif"; x.fillText("NÛR", 540, 1010);
   }
-  function cardLink(f, m, s) { return location.origin + location.pathname + "#/carte?f=" + f + "&m=" + encodeURIComponent(m || "") + "&s=" + encodeURIComponent(s || ""); }
+  function cardLink(f, m, s) { return TF.home + "#/carte?f=" + f + "&m=" + encodeURIComponent(m || "") + "&s=" + encodeURIComponent(s || ""); }
   route(/^\/carte$/, function (m, params) {
     var f = Math.max(0, Math.min(CARTES.length - 1, +params.f || 0)), msg = (params.m || "").slice(0, 160), sg = (params.s || "").slice(0, 40);
     var html = '<h2>Une carte pour toi</h2><canvas id="cvs" width="1080" height="1080" class="cardprev" aria-label="' + esc(CARTES[f][0] + (msg ? ". " + msg : "")) + '"></canvas>' +
@@ -2370,7 +2374,7 @@
       '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Désactivé par défaut. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
       '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["auto", "Automatique"], ["light", "Clair"], ["dark", "Sombre"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
-      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div></div>' +
+      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
       '<div class="card"><h3>Hors ligne</h3><p id="offl" class="muted">Vérification…</p></div>';
     return { title: "Réglages", html: html, back: "#/plus", bind: function (r) {
       function setLoc(l) { S.settings.loc = l; save(); toast("Lieu enregistré : " + l.name); render(); }
@@ -2415,6 +2419,63 @@
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
     } };
   }
+
+  /* ================================================================ v2.12 : transfert de la progression (ancienne adresse, icône iPhone, sauvegarde) */
+  function tfStat(d) {
+    var n = Array.isArray(d.stars) ? d.stars.length : Object.keys(d.days || {}).filter(function (k) { return Object.keys(d.days[k].f).length; }).length;
+    var m = Object.keys(d.hifz || {}).reduce(function (t, k) { return t + d.hifz[k].length; }, 0);
+    return '<span>Étoiles : ' + n + '</span><span>Versets mémorisés : ' + m + '</span>';
+  }
+  route(/^\/transfert$/, function () {
+    return guardParent(function () {
+      if (!TF.old && !STORE.active) autoLang();
+      var raw = TF.old ? null : TF.get(), back = STORE.onboarded ? "#/reglages" : "#/bienvenue";
+      return Promise.all([loadDict(), TF.old ? TF.ready() : false, raw ? TF.decode(raw).then(function (s) { return TF.clean(s, DEF, TYPES); }).catch(function () { return null; }) : null]).then(function (a) {
+        var ok = a[1], inc = a[2], ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), html;
+        if (raw && !inc) TF.drop();
+        if (inc) {
+          html = '<h2>Progression reçue</h2>' + inc.profiles.map(function (p, i) {
+            return '<div class="card"><strong data-noi18n>' + esc(p.nom || tr("Profil " + (i + 1))) + '</strong><div class="muted">' + esc(TYPES[p.type]) + '</div><div class="muted dots">' + tfStat(inc.data[p.id]) + '</div></div>';
+          }).join("") + '<p>Les profils déjà présents sur cet appareil sont conservés. N\'ajoute que ta propre progression.</p>' +
+            '<p class="row"><button class="btn" id="tfOk">Ajouter à cet appareil</button><button class="btn alt" id="tfNo">Ignorer</button></p>' +
+            '<p class="muted small">Les notifications et les récitations téléchargées seront à réactiver ici.</p>';
+        } else if (TF.old && !ok) {
+          html = '<h2>Transférer ma progression</h2><div class="callout">La nouvelle adresse ne répond pas pour le moment. Tes données restent ici : réessaie plus tard.</div>';
+        } else {
+          html = '<h2>Transférer ma progression</h2>';
+          if (raw) html += '<div class="callout warn">Cette progression est illisible. Recommence la copie depuis ton ancienne application.</div>';
+          if (TF.old && !(ios && seuilStandalone())) html += '<div class="card" id="tfGoC"><h3>Continuer sur nur-app.org</h3><p>Tes profils, tes points, ta lecture et ton journal te suivent. Rien n\'est effacé ici.</p><p><a class="btn" id="tfGo" href="' + esc(TF.home) + '">Ouvrir nur-app.org avec ma progression</a></p></div>';
+          if (!TF.old) html += '<div class="card"><h3>Retrouver ma progression</h3><p>Colle ici le lien copié dans ton ancienne application, ou choisis un fichier de sauvegarde NÛR.</p><label class="f" for="tfIn">Lien copié</label><textarea id="tfIn" rows="3" autocomplete="off" spellcheck="false"></textarea>' +
+            '<p class="row"><button class="btn" id="tfRd">Continuer</button><label class="btn alt" for="tfF" style="margin:0">Choisir un fichier</label><input type="file" id="tfF" accept="application/json,.json" hidden></p></div>';
+          if (STORE.profiles.length) html += '<div class="card"><h3>Copier ma progression</h3><p>' + (ios || !TF.old ? 'Sur iPhone, l\'icône de l\'écran d\'accueil garde sa propre mémoire, séparée de Safari.' : 'Utile si NÛR est déjà installée depuis nur-app.org.') + '</p><ol class="plainol">' + (TF.old ? '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre nur-app.org dans ton navigateur et ajoute NÛR à ton écran d\'accueil.</li><li>Ouvre NÛR depuis cette nouvelle icône, touche « J\'ai déjà une progression NÛR » et colle.</li>' : '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre NÛR depuis l\'icône, touche « J\'ai déjà une progression NÛR » et colle.</li>') + '</ol>' +
+            '<p><button class="btn alt" id="tfCp">Copier ma progression</button></p><p class="muted small">Ce lien contient tes données, journal compris : ne l\'envoie à personne.</p></div>';
+        }
+        return { title: "Transfert", html: html, back: back, tab: null, bind: function (r) {
+          function read(t) { try { TF.put(t); } catch (e) { return toast("Contenu trop volumineux pour cet appareil."); } render(); }
+          var link = null, go = $("#tfGo", r), cp = $("#tfCp", r);
+          if (go || cp) { save(); TF.encode(STORE).then(function (c) { link = TF.link(c); if (go) { if (c.length <= TF.maxLink) go.href = link; else $("#tfGoC", r).remove(); } }).catch(function () { if (go) $("#tfGoC", r).remove(); }); }
+          if (go) go.onclick = function (e) { if (!link) { e.preventDefault(); toast("Un instant, ta progression se prépare."); } };
+          if (cp) cp.onclick = function () {
+            if (!link) return toast("Un instant, ta progression se prépare.");
+            if (!navigator.clipboard) return toast("Copie impossible.");
+            navigator.clipboard.writeText(link).then(function () { toast("Progression copiée."); }, function () { toast("Copie impossible."); });
+          };
+          var rd = $("#tfRd", r); if (rd) rd.onclick = function () { var v = $("#tfIn", r).value.trim(); if (!v) return toast("Colle d'abord le lien copié."); read(v); };
+          var fi = $("#tfF", r); if (fi) fi.onchange = function () { var f = fi.files[0]; if (!f) return; if (f.size > 6e6) return toast("Fichier invalide."); f.text().then(read, function () { toast("Fichier invalide."); }); };
+          var no = $("#tfNo", r); if (no) no.onclick = function () { TF.drop(); navReplace(STORE.onboarded ? "#/" : "#/bienvenue"); };
+          var yes = $("#tfOk", r); if (yes) yes.onclick = function () {
+            if (STORE.active) STORE.data[STORE.active] = S;
+            var m = TF.merge(STORE, inc, MAXP);
+            if (m.state === "same") { TF.drop(); toast("Cette progression est déjà sur cet appareil."); return navReplace("#/"); }
+            if (m.state === "full") return toast("Cinq profils au plus par appareil : supprime d'abord un profil.");
+            try { localStorage.setItem(KEY2, JSON.stringify(m.store)); } catch (e) { return toast("Enregistrement local impossible (stockage plein ou désactivé)."); }
+            TF.drop(); STORE = loadStore(); S = curData(); parentOK = 0; OPT = null; TABCACHE = {};
+            applyTheme(); applyLang(); prefetchLang(); scheduleNotifs(); toast("Ta progression est là."); navReplace("#/");
+          };
+        } };
+      });
+    });
+  });
 
   // À propos
   route(/^\/apropos$/, function () {
@@ -3070,7 +3131,7 @@
     if (kind === "fwd" && !isTabRoot(to)) delete NAV.mem[to];
     var raw = location.hash.replace(/^#/, "") || "/", qi = raw.indexOf("?"), path = qi >= 0 ? raw.slice(0, qi) : raw, params = {};
     if (qi >= 0) raw.slice(qi + 1).split("&").forEach(function (kv) { var p = kv.split("="); params[p[0]] = decodeURIComponent(p[1] || ""); });
-    if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} navReplace("#/bienvenue"); return; }
+    if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte" && path !== "/transfert") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} navReplace("#/bienvenue"); return; }
     var found = null;
     if (kidLocked() && path !== "/profils" && path !== "/profils/nouveau") found = [kidLockView, []];
     else for (var i = 0; i < routes.length; i++) { var m = routes[i][0].exec(path); if (m) { found = [routes[i][1], m]; break; } }
@@ -3178,7 +3239,10 @@
   function netState() { var n = $("#net"); n.textContent = navigator.onLine ? "" : "Hors ligne"; }
   window.addEventListener("online", netState); window.addEventListener("offline", netState);
 
-  applyLang(); applyTheme(); netState(); startMO(); seuilBoot(); render(); setTimeout(prefetchLang, 4000); scheduleNotifs(); setTimeout(autoLocate, 1500);
+  applyLang(); applyTheme(); netState(); startMO(); seuilBoot(); render(); setTimeout(prefetchLang, 4000); scheduleNotifs();
+  /* v2.12 : à l'ancienne adresse, l'invitation à partir n'apparaît que si la nouvelle sait recevoir la progression */
+  if (TF.old && STORE.onboarded) TF.ready().then(function (ok) { tfReady = ok; if (ok && curH() === "#/") render(); });
+  setTimeout(autoLocate, 1500);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { autoLocate(); scheduleNotifs(); } });
   setInterval(function () {
     if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; if (isChild()) { kidUsed(); S.kidDay.s += 60; } save(); if (kidLocked() && location.hash.indexOf("#/profils") !== 0) render(); }
