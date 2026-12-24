@@ -69,12 +69,14 @@ La répartition des quinze points quotidiens entre les quatre objectifs (5, 3, 4
 
 ## Publier (GitHub Pages)
 1. Settings > Pages > Deploy from a branch > `main` / `(root)` > Save.
-2. L'adresse est de la forme `https://<compte>.github.io/nur/`.
-3. Toute modification fusionnée dans `main` est publiée automatiquement.
+2. L'ancienne adresse, https://teammajlis.github.io/nur/, est publiée ainsi : toute modification fusionnée dans `main` y paraît automatiquement.
+3. L'adresse officielle est https://nur-app.org/. Elle a son propre hébergement : après une fusion, vérifier que la version affichée (Profil, en bas de page) est la bonne.
+4. L'ancienne adresse doit rester en ligne : la progression de ses utilisateurs est dans leur navigateur, et une redirection les en priverait. Elle les invite à partir seulement quand `img/transfert.svg` existe sur nur-app.org, donc quand cette version sait recevoir leur progression.
 
 ## Contenu du dépôt
 - `index.html`, `styles.css`, `app.js` : application.
 - `prayer.js` : calcul astronomique des prières et de la qibla.
+- `transfert.js`, `passage.html`, `passage.js` : transfert de la progression entre deux adresses, sans serveur.
 - `sw.js`, `manifest.webmanifest` : mode hors ligne et installation.
 - `quran.json` : texte Warsh (KFGQPC, v0.10, 6 214 versets).
 - `translit.js` : phonétique automatique du texte Warsh (ou = « ou » français ; â, î, oû = voyelles longues ; forme de pause en fin de verset).
@@ -113,5 +115,6 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 - **2.3.0** : diagnostic technique. Suppression d'une requête vers un fichier inexistant (audio.json), politique de sécurité du contenu, aperçu de partage (Open Graph), raccourcis d'installation, protection des données contre l'effacement automatique du navigateur, écran de secours en cas d'incident, zones tactiles agrandies.
 - **2.10.0** : navigation sous le doigt. Historique juste (la flèche Retour et le geste retour du téléphone font la même chose ; entre onglets, l'historique ne garde que le Quotidien et l'onglet ouvert), défilement rendu au téléphone (calage doux et natif au lieu du script qui retenait le pouce), accueil qui ne se reconstruit plus chaque minute, position retrouvée en revenant sur une page, glissement au doigt entre les cinq onglets, transitions liées (API View Transitions, repli animé sur les anciens téléphones).
 - **2.11.0** : finitions de vraie application. Toucher natif (pas de flash au toucher, pas de menu d'aperçu, pas de sélection parasite, pas d'actualisation en tirant vers le bas), fenêtres intégrées à NÛR à la place des boîtes du navigateur (confirmations, code parental), lancement instantané depuis le cache et mise à jour en arrière-plan avec le bandeau « Nouvelle version de NÛR prête » au lieu du rechargement forcé, barre d'état du téléphone à la couleur de l'en-tête, écrans de lancement iPhone aux couleurs lapis et or (img/splash), balises og:url et og:image vers teammajlis.github.io/nur.
+- **2.12.0** : nouvelle adresse nur-app.org. Aperçu de partage et liens partagés vers nur-app.org ; transfert de la progression depuis l'ancienne adresse par un lien (données placées après le « # », jamais envoyées à un serveur), par copier-coller (icône de l'écran d'accueil sur iPhone) ou par fichier de sauvegarde ; les données reçues sont filtrées et s'ajoutent sans rien remplacer.
 
 Tests automatiques : `/home/claude/work/scripts` (test_v13 à test_v17, test_offline16, test_pc2, test_palier, diag.py, domcheck.py).
