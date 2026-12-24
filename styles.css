@@ -438,6 +438,7 @@ dl.gloss dd { margin: .2rem 0 0; color: var(--muted); }
 .jd.today { outline: 2px solid var(--gold); outline-offset: 1px; }
 .zres { margin-top: .8rem; }
 .zres .rk, .card .rk { background: var(--soft); }
+.fiche .rk { background: rgba(255,255,255,.12); } /* la fiche garde son fond lapis : ses lignes ne prennent pas le fond clair des cartes */
 .rk.big b { font-size: 1.25rem; }
 .audrow { padding: .55rem .8rem; }
 .audrow small { display: block; }
@@ -948,3 +949,80 @@ body[data-prof="garcon"] .moment::before, body[data-prof="fille"] .moment::befor
 .rose { border: 1px solid rgba(184,137,58,.6); box-shadow: 0 0 0 5px var(--panel), 0 0 0 6px rgba(184,137,58,.35), 0 12px 30px rgba(28,37,102,.12); }
 .rose .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rose .tk i { top: 13px; font-size: .62rem; font-weight: 600; }
+
+/* ================================================================ v2.15 : thèmes sombre et contraste élevé */
+/* La classe « nuit » est posée sur html par applyTheme() pour ces deux thèmes. Le thème clair n'est touché par aucune règle ci-dessous.
+   Toute couleur écrite en dur plus haut pour le thème clair (fond blanc, texte lapis ou brun) doit avoir ici son équivalent. */
+html.nuit { color-scheme: dark; --or: #E9C46A; --bord: rgba(201,162,75,.3); --voile: rgba(22,27,69,.5); --carte: rgba(30,37,89,.72); --barre: #12173C; --tuile: radial-gradient(circle at 30% 25%, #2F3A86, #1E2559 72%);
+  --bouton: linear-gradient(135deg, #F0D48A, #C9A24B); --alerte: #43203A; --trait: #6670B4; --ombre: 0 8px 28px rgba(4,6,20,.35); --hair: rgba(201,162,75,.38); --glass: var(--carte); --em1: var(--accent); --em2: var(--ink); }
+:root[data-theme="contrast"] { --bord: #FFF; --or: #FFD700; --voile: #000; --carte: #000; --barre: #000; --tuile: #000; --bouton: #FFD700; --alerte: #400; --trait: #FFF; --ombre: none; --hair: #FFF; }
+/* fond et ciel du moment */
+html.nuit { background: var(--bg) !important; }
+html.nuit body { --soft: #1E2559; --sky1: #141A45; --sky2: #0E1230; --skyfx: radial-gradient(circle at 50% -10%, rgba(90,108,200,.28), transparent 50%); }
+html.nuit body[data-moment="aube"] { --sky1: #1B1B48; --sky2: #2A1F47; --skyfx: radial-gradient(circle at 50% 110%, rgba(199,123,138,.22), transparent 55%); }
+html.nuit body[data-moment="matin"] { --skyfx: radial-gradient(circle at 85% 0%, rgba(233,196,106,.14), transparent 45%); }
+html.nuit body[data-moment="soir"] { --sky1: #1A173F; --sky2: #2A1A35; --skyfx: radial-gradient(circle at 20% 105%, rgba(196,106,60,.24), transparent 55%); }
+html.nuit body[data-moment="nuit"] { --sky1: #0B0F2C; --sky2: #0E1230; --skyfx: radial-gradient(circle at 80% 5%, rgba(90,108,200,.2), transparent 45%); }
+html.nuit body::after { opacity: .22; }
+html.nuit .skyfx b { background: radial-gradient(circle, rgba(233,196,106,.14), transparent 65%) !important; }
+html.nuit .skyfx .sk-cloud { background: rgba(169,174,200,.1) !important; }
+html.nuit .skyfx .sk-city { fill: #5B6BA8 !important; }
+:root[data-theme="contrast"] body { --soft: #1A1A1A; }
+:root[data-theme="contrast"] body::before { background: #000; }
+:root[data-theme="contrast"] body::after, :root[data-theme="contrast"] .skyfx { display: none; }
+/* barres */
+html.nuit .top { background-color: var(--barre); border-bottom-color: var(--bord); transition: none; }
+html.nuit #momline { background: var(--barre); border-bottom-color: var(--bord); transition: none; }
+html.nuit .tabs { background: var(--barre) !important; border-color: var(--bord); box-shadow: 0 12px 30px rgba(4,6,20,.5); }
+html.nuit #sdots i { background: var(--trait); }
+html.nuit #sdots i.on { background: var(--or); }
+/* écrans, cartes et fenêtres */
+html.nuit .scr { background: var(--voile) !important; border-color: var(--bord) !important; box-shadow: var(--ombre) !important; }
+html.nuit .scrNum { color: var(--or); background: var(--soft); }
+html.nuit .card { background: var(--carte); border-color: var(--bord); box-shadow: var(--ombre); }
+html.nuit .card.soft, html.nuit .card.gold, html.nuit .linkcard, html.nuit .hadp { background: var(--soft); }
+html.nuit .kidbox, html.nuit .jspec, html.nuit .assez, html.nuit .card.bkp, html.nuit .card.inst { background: var(--soft); border-color: var(--or); }
+html.nuit .ecole { background: var(--soft); border-color: var(--bord); color: var(--ink); }
+html.nuit details.evt[open] { border-color: var(--or); }
+html.nuit .fiche { background: var(--soft); border: 1px solid var(--bord); color: var(--ink); }
+html.nuit .fiche .rk { background: var(--panel); }
+html.nuit .mwrap { background: rgba(4,6,20,.66); }
+html.nuit .msheet { border: 1px solid var(--bord); }
+/* titres et textes dorés */
+html.nuit h3, html.nuit #main h3, html.nuit small.cons, html.nuit .srow.done .ck, html.nuit .bell.on, html.nuit .ncard .nar { color: var(--or); }
+html.nuit .astro b, html.nuit .projG b, html.nuit .pill.gold { background: none; color: var(--or); }
+html.nuit .pts, html.nuit .pill.gold { background: var(--soft); border-color: var(--or); color: var(--or); }
+html.nuit .pill.mem.on { background: var(--soft); border-color: var(--or); color: var(--or); }
+/* boutons, choix et champs */
+html.nuit .btn:not(.alt):not(.askd) { background: var(--bouton); color: var(--onaccent); box-shadow: 0 6px 18px rgba(4,6,20,.35); }
+html.nuit .btn.alt { background: transparent; border-color: var(--trait); }
+html.nuit .palsel .chip { background: var(--panel); }
+html.nuit .palsel .chip.on { background: var(--bouton); color: var(--onaccent); box-shadow: none; }
+html.nuit .sord button[aria-pressed="true"], html.nuit .ob .chip.on { color: var(--onaccent); }
+html.nuit .viewtog button[aria-pressed="true"], html.nuit .pbar .ib.big { color: var(--bg); }
+html.nuit .pck.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-8' fill='none' stroke='%230E1230' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+html.nuit .sw:not(:checked) { background: var(--trait); }
+html.nuit .sw:checked::after, :root[data-theme="contrast"] .sw::after { background: var(--onaccent); }
+html.nuit input:not([type=checkbox]):not([type=radio]):not([type=range]), html.nuit select, html.nuit textarea { background-color: var(--bg); color: var(--ink); border: 1px solid var(--trait); border-radius: 8px; }
+html.nuit ::placeholder { color: var(--muted); opacity: 1; }
+html.nuit .btn .arr, html.nuit .cbig .arr, html.nuit .hero .arr { color: inherit; }
+/* tuiles, rangées et jeux */
+html.nuit .gico span, html.nuit .oi { background: var(--tuile); border-color: var(--bord); color: var(--or); --ica: currentColor; box-shadow: var(--ombre); }
+html.nuit .ocell.done .oi { background: #F6E3A6; color: #7F5A0C; }
+html.nuit .srow .badge, html.nuit .etl a:not(.done) .badge { border-color: var(--trait); box-shadow: none; }
+html.nuit .srow, html.nuit .etl a { border-bottom-color: var(--line); }
+html.nuit .astro { background: radial-gradient(closest-side, var(--panel) 72%, transparent 73% 100%), conic-gradient(var(--or) calc(var(--p) * 1%), var(--line) 0); }
+html.nuit .ncard { border-color: var(--bord); box-shadow: none; }
+html.nuit .vo { color: var(--ink); }
+html.nuit .ocell.bad, html.nuit .vo.bad { background: var(--alerte); border-color: var(--danger); }
+/* contenus estompés : assez clairs pour être lus */
+html.nuit .list li.locked a, html.nuit .etl a.locked, html.nuit .ccard.locked, html.nuit .ncard.locked, html.nuit .tcard.soon { opacity: .85; }
+html.nuit .ncard.locked .nar, html.nuit .ncard.locked .nn { color: var(--muted); }
+/* encadré de prière : texte blanc sur lapis, aube et soir assombris */
+html.nuit .hero .chips3 div { color: #FFF; }
+html.nuit body[data-moment="aube"] .hero { background: linear-gradient(160deg, #2B3A67 0%, #5E466B 60%, #8A5560 100%); }
+html.nuit body[data-moment="soir"] .hero { background: linear-gradient(160deg, #4A2340 0%, #7A3B2E 60%, #94502B 100%); }
+:root[data-theme="contrast"] .fiche .rk { border: 1px solid #FFF; }
+:root[data-theme="contrast"] body .hero { background: #000 !important; border: 1px solid #FFF; box-shadow: none; }
+:root[data-theme="contrast"] .heroQ::before, :root[data-theme="contrast"] .heroQ::after { display: none; }
+:root[data-theme="contrast"] .hero .chips3 div, :root[data-theme="contrast"] .hero .two > div, :root[data-theme="contrast"] .pq { background: #1A1A1A; }
