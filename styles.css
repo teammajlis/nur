@@ -942,11 +942,6 @@ body[data-prof="garcon"] .moment::before, body[data-prof="fille"] .moment::befor
 .heroQ::after { border: 1px solid rgba(246,227,166,.28); box-shadow: none; outline: 1px solid rgba(246,227,166,.16); outline-offset: 12px; }
 #main .hhelp { width: 24px; min-width: 24px; height: 24px; min-height: 24px; position: relative; }
 .hhelp::after { content: ""; position: absolute; inset: -7px; }
-/* constellation : seule la septième étoile scintille */
-.constel .tw { animation: nurGlint 5s ease-in-out infinite; }
-.constel .tw:nth-child(even) { animation-delay: 2.2s; }
-@keyframes nurGlint { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
-@media (prefers-reduced-motion: reduce) { .constel .tw { animation: none; } }
 /* boussole : cadran gravé, l'aiguille porte la Kaaba */
 .rose { border: 1px solid rgba(184,137,58,.6); box-shadow: 0 0 0 5px var(--panel), 0 0 0 6px rgba(184,137,58,.35), 0 12px 30px rgba(28,37,102,.12); }
 .rose .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
