@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.12.0";
+  var VERSION = "2.13.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -807,7 +807,7 @@
         '<p class="s-mom" data-noi18n>' + esc(tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1])) + '</p></div>' +
         '<div class="s-bot"><span class="s-hz" aria-hidden="true"></span><div class="s-pr"><div><small>Prochaine prière</small><b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
         '<button class="s-go" type="button"><span>Ouvrir NÛR</span>' + ICO.arrow + '</button>' +
-        (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
+        (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
           '<div class="s-how" hidden><strong>' + (seuilIOS() ? 'Sur iPhone et iPad' : 'Depuis ton navigateur') + '</strong><ol>' + (seuilIOS() ?
             '<li>Touche le bouton Partager, le carré surmonté d\'une flèche.</li><li>Choisis « Sur l\'écran d\'accueil ».</li><li>Touche « Ajouter » : NÛR rejoint tes applications.</li>' :
             '<li>Ouvre le menu du navigateur (les trois points).</li><li>Choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</li><li>Confirme : NÛR rejoint tes applications.</li>') + '</ol></div>') +
@@ -877,49 +877,49 @@
     }
     return STORE.appId;
   }
-  /* jeu d'icônes cohérent (traits 1,8 px, 24 × 24) */
+  /* jeu d'icônes cohérent (24 × 24, traits de 1,5 px) : [trait principal, accent doré]. Aucune figure d'être vivant. */
   var IP = {
-    book: "M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h12v2H6",
-    mosque: "M3 21h18M5 21v-8h14v8M12 3c-2.5 2-4 3.5-4 6h8c0-2.5-1.5-4-4-6zM10 21v-4a2 2 0 0 1 4 0v4M2 21V10M22 21V10",
-    moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
-    quran: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M12 7.5l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2L9 9.8l2-.3z",
-    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
-    coin: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM14.8 9a3 3 0 0 0-2.8-1.5c-1.7 0-2.8.9-2.8 2.1 0 2.8 5.8 1.4 5.8 4.3 0 1.2-1.2 2.1-3 2.1A3.2 3.2 0 0 1 9 14.5M12 6v1.5M12 16.5V18",
-    beads: "M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 17v4",
-    compass: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z",
-    pen: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
-    doc: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",
-    lantern: "M12 2v2M9 6h6l1 2H8zM8 8h8l-1 10H9zM10 18h4v3h-4zM12 11v4",
-    refresh: "M20 11A8 8 0 0 0 5.6 6.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.4 4.5L20 16M20 20v-4h-4",
-    mail: "M3 6h18v12H3zM3 7l9 6 9-6",
-    heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
-    layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
-    cal: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2",
-    star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
-    glossary: "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM9 9h6M9 13h4",
-    audio: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z",
-    path: "M5 20c0-5 4-5 7-8s2-8 7-8M5 20h.01M19 4h.01M10 15h.01",
-    drop: "M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z",
-    flower: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 9V4M12 15v5M9 12H4M15 12h5M9.9 9.9L6.3 6.3M14.1 14.1l3.6 3.6M9.9 14.1l-3.6 3.6M14.1 9.9l3.6-3.6",
-    user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
-    school: "M3 9l9-5 9 5-9 5zM7 11v5c3 2 7 2 10 0v-5M21 9v6",
-    download: "M12 4v11M7 10l5 5 5-5M4 20h16"
+    book: ["M12 6.5C10 5 7 4.5 3.5 4.75v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.75V4.75C17 4.5 14 5 12 6.5z", "M12 6.5V20M6.5 9c1.2 0 2.2.2 3 .6M17.5 9c-1.2 0-2.2.2-3 .6"],
+    mosque: ["M3 20.5h18M5 20.5v-7h14v7M7 13.5C5.8 10 8.5 8.2 12 5.75c3.5 2.45 6.2 4.25 5 7.75", "M12 5.75V3M10 20.5V18a2 2 0 0 1 4 0v2.5"],
+    moon: ["M20.2 14.2A8.5 8.5 0 1 1 9.8 3.8a6.8 6.8 0 0 0 10.4 10.4z", "M17.5 4v4.5M15.25 6.25h4.5"],
+    quran: ["M5 5.5a2 2 0 0 1 2-2h12V17H7a2 2 0 0 0-2 1.75zM5 18.75a1.8 1.8 0 0 0 2 1.75h12V17", "M12.2 6.9L15.5 10.2L12.2 13.5L8.9 10.2ZM14.5 7.9L14.5 12.5L9.9 12.5L9.9 7.9Z"],
+    grid: ["M5 3.8h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1-1.2 1.2h-4.1a1.2 1.2 0 0 1-1.2-1.2v-4.1a1.2 1.2 0 0 1 1.2-1.2zM14.9 3.8h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1-1.2 1.2h-4.1a1.2 1.2 0 0 1-1.2-1.2v-4.1a1.2 1.2 0 0 1 1.2-1.2zM5 13.8h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1-1.2 1.2h-4.1a1.2 1.2 0 0 1-1.2-1.2v-4.1a1.2 1.2 0 0 1 1.2-1.2z", "M17 13l4 4-4 4-4-4z"],
+    coin: ["M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0ZM12 6.25A5.75 5.75 0 0 1 17.75 12", "M12 8.5Q12 12 15.5 12Q12 12 12 15.5Q12 12 8.5 12Q12 12 12 8.5z"],
+    beads: ["M12.6 3.8a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM15.6 6a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM16.8 9.5a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM15.6 13a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM5.9 13a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM4.8 9.5a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM5.9 6a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0ZM8.9 3.8a1.2 1.2 0 1 0 2.5 0a1.2 1.2 0 1 0 -2.5 0Z", "M12 14.5v2.5M10.25 21l.75-4h2l.75 4M12 17v4"],
+    compass: ["M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0ZM12 3.5v1.5M12 19v1.5M3.5 12H5M19 12h1.5", "M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8z"],
+    pen: ["M4 20l1-4.5L16 4.5a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19z", "M14 6.5l3.5 3.5M13 20h7"],
+    doc: ["M7 3.5h7.5L18.5 7.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14.5 3.5v4h4", "M8.75 11.5h6.5M8.75 14.25h6.5M8.75 17h3.5"],
+    lantern: ["M8.5 8h7M9 8l-1.75 4.75L9 18h6l1.75-5.25L15 8M8.5 18h7M10 20.75h4V18h-4zM9 8c.3-2 1.6-3 3-3.5 1.4.5 2.7 1.5 3 3.5M12 4.5V2.75", "M12 10.25c1.4 1.6 1.4 3.2 0 4.75-1.4-1.55-1.4-3.15 0-4.75z"],
+    refresh: ["M19.75 10.5A8 8 0 0 0 5.3 7.5L4 9.25M4.25 13.5A8 8 0 0 0 18.7 16.5L20 14.75", "M4 5v4.25h4.25M20 19v-4.25h-4.25"],
+    mail: ["M5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7A1.5 1.5 0 0 1 5 5.5z", "M4 6.25l8 6.5 8-6.5"],
+    heart: ["M12 20S4 15.3 4 9.4A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 20 9.4C20 15.3 12 20 12 20z", "M7 9.75A1.9 1.9 0 0 1 8.9 7.85"],
+    layers: ["M12 3.5L20.5 8 12 12.5 3.5 8z", "M3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"],
+    cal: ["M5.5 5h13A1.5 1.5 0 0 1 20 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V6.5A1.5 1.5 0 0 1 5.5 5zM4 9.5h16M8 3v3.5M16 3v3.5", "M14.5 16.3a3 3 0 1 1-2.3-4.3 2.5 2.5 0 0 0 2.3 4.3z"],
+    star: ["M11 4.5Q11 13 19.5 13Q11 13 11 21.5Q11 13 2.5 13Q11 13 11 4.5Z", "M18.5 3.5v4M16.5 5.5h4M19 18.5v2M18 19.5h2"],
+    glossary: ["M6 3.5h9a3 3 0 0 1 3 3v14H9a3 3 0 0 1-3-3z", "M9.25 8.5h5.5M9.25 12h3.5"],
+    audio: ["M4.5 15v-3a7.5 7.5 0 0 1 15 0v3M4.5 14h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1zM19.5 14h-2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1z", "M10.25 12v3M12 10.75v5.5M13.75 12v3"],
+    path: ["M7 19h4.5a3.5 3.5 0 0 0 0-7h-1a3.5 3.5 0 0 1 0-7H16", "M3.2 19a1.8 1.8 0 1 0 3.5 0a1.8 1.8 0 1 0 -3.5 0ZM19 2.25l2.75 2.75L19 7.75 16.25 5z"],
+    drop: ["M12 3.5c3.5 4.3 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.5-6.2 6-10.5z", "M9 14.25a3 3 0 0 0 2.75 2.75"],
+    flower: ["M12 12Q14.8 7.2 12 3Q9.2 7.2 12 12zM12 12Q17.4 10.6 18.4 5.6Q13.4 6.6 12 12zM12 12Q16.8 14.8 21 12Q16.8 9.2 12 12zM12 12Q13.4 17.4 18.4 18.4Q17.4 13.4 12 12zM12 12Q9.2 16.8 12 21Q14.8 16.8 12 12zM12 12Q6.6 13.4 5.6 18.4Q10.6 17.4 12 12zM12 12Q7.2 9.2 3 12Q7.2 14.8 12 12zM12 12Q10.6 6.6 5.6 5.6Q6.6 10.6 12 12z", "M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"],
+    user: ["M12 3C13.5 7.5 18.5 9.5 18.5 14.5A6.5 6.5 0 0 1 5.5 14.5C5.5 11 9.5 9 12 3z", "M12 11.5C12.6 13.5 14.5 14.25 14.5 16A2.5 2.5 0 0 1 9.5 16C9.5 14.5 11 13.75 12 11.5z"],
+    school: ["M3.25 20.5h17.5M4.75 20.5v-10h14.5v10M3.5 10.5h17M8 10.5c0-3 2.2-4.5 4-5.75 1.8 1.25 4 2.75 4 5.75M12 4.75V3", "M7 20.5v-4a2 2 0 0 1 4 0v4M13 20.5v-4a2 2 0 0 1 4 0v4"],
+    download: ["M4.5 16.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5", "M12 4v11M7.5 10.75L12 15l4.5-4.25"]
   };
-  function ic(n, sz) { return '<svg class="ic" viewBox="0 0 24 24" width="' + (sz || 24) + '" height="' + (sz || 24) + '" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="' + IP[n] + '"/></svg>'; }
+  function ic(n, sz) { return '<svg class="ic" viewBox="0 0 24 24" width="' + (sz || 24) + '" height="' + (sz || 24) + '" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + IP[n][0] + '"/><path class="a" d="' + IP[n][1] + '"/></g></svg>'; }
   var ICO = {
-    speaker: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
-    bell: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>',
-    belloff: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2h-15M10 20a2 2 0 0 0 4 0M4 4l16 16"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-    search: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-    bm: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M7 4h10v16l-5-4-5 4z"/></svg>',
-    bmon: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M7 4h10v16l-5-4-5 4z"/></svg>',
-    share: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1"/></svg>',
-    note: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>',
+    belloff: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2h-15M10 20a2 2 0 0 0 4 0M4 4l16 16"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    bm: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M7 4h10v16l-5-4-5 4z"/></svg>',
+    bmon: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M7 4h10v16l-5-4-5 4z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1"/></svg>',
+    note: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></svg>',
     more: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>',
-    list: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="4" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-    book: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v14.5"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2" fill="currentColor"/></svg>',
+    list: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="4" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    book: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v14.5"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2" fill="currentColor"/></svg>',
     arrow: '<span class="arr" aria-hidden="true">→</span>'
   };
 
@@ -990,7 +990,7 @@
     if (document.querySelector(".skyfx")) return;
     var d = document.createElement("div"), h = "<b></b>"; d.className = "skyfx"; d.setAttribute("aria-hidden", "true");
     for (var i = 0; i < 26; i++) h += '<i style="left:' + (rnd(i + 7) * 100).toFixed(1) + '%;top:' + (rnd(i + 70) * 100).toFixed(1) + '%;animation-delay:' + (rnd(i + 170) * 4).toFixed(2) + 's"></i>';
-    h += '<span class="sk-cloud c1"></span><span class="sk-cloud c2"></span><svg class="sk-city" viewBox="0 0 400 60" preserveAspectRatio="xMidYMax slice"><path d="M0 60V44h30V36h8v-6h2v6h8v8h40V30c0-8 10-14 16-18 6 4 16 10 16 18v14h18V22h4v-6h2v6h4v22h40V38c0-6 6-10 10-12 4 2 10 6 10 12v6h46V34h6v-8h2v8h6v10h40V40c0-5 6-8 9-10 3 2 9 5 9 10v4h30v16z"/></svg>';
+    h += '<span class="sk-cloud c1"></span><span class="sk-cloud c2"></span><svg class="sk-city" viewBox="0 0 400 60" preserveAspectRatio="xMidYMax slice"><path d="M0 46h400v14h-400ZM14 38h46v10h-46ZM25.3 38C20.8 30.9 27.6 24.4 37 21C46.4 24.4 53.2 30.9 48.7 38ZM36.8 15.6h0.4v5.9h-0.4ZM36.1 20.1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM36.3 18.4a0.7 0.7 0 1 0 1.3 0a0.7 0.7 0 1 0 -1.3 0ZM36.5 16.9a0.5 0.5 0 1 0 0.9 0a0.5 0.5 0 1 0 -0.9 0ZM70 16h15v34h-15ZM70.6 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM74.3 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM78.1 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM81.8 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM73.5 7h8v9h-8ZM73.9 7C72.5 4.5 74.6 2.2 77.5 1C80.4 2.2 82.5 4.5 81.1 7ZM92 34h76v14h-76ZM92.8 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM98.2 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM103.7 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM109.1 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM114.5 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM120 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM125.4 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM130.8 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM136.2 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM141.7 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM147.1 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM152.5 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM158 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM163.4 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM112.9 32C106.2 21.5 116.3 12 130 7C143.7 12 153.8 21.5 147.1 32ZM129.8 0.7h0.5v6.8h-0.5ZM129 5.9a1 1 0 1 0 2.1 0a1 1 0 1 0 -2.1 0ZM129.2 3.9a0.8 0.8 0 1 0 1.5 0a0.8 0.8 0 1 0 -1.5 0ZM129.5 2.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM186 40h40v8h-40ZM196.1 40C192.2 34.1 198.1 28.8 206 26C213.9 28.8 219.8 34.1 215.9 40ZM240 22h12v28h-12ZM240.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM244.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM248.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM243 14h6v8h-6ZM242.8 14C241.6 11.5 243.5 9.2 246 8C248.5 9.2 250.4 11.5 249.2 14ZM258 36h66v12h-66ZM258.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM264.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM269.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM275.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM280.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM286.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM291.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM297.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM302.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM308.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM313.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM319.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM276.6 34C271 24.8 279.5 16.4 291 12C302.5 16.4 311 24.8 305.4 34ZM290.8 5.7h0.5v6.8h-0.5ZM290 10.9a1 1 0 1 0 2.1 0a1 1 0 1 0 -2.1 0ZM290.2 8.9a0.8 0.8 0 1 0 1.5 0a0.8 0.8 0 1 0 -1.5 0ZM290.5 7.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM340 40h44v8h-44ZM344.8 40C342 35.4 346.2 31.2 352 29C357.8 31.2 362 35.4 359.2 40ZM363.8 40C361 35.4 365.2 31.2 371 29C376.8 31.2 381 35.4 378.2 40Z"/></svg>';
     d.innerHTML = h; document.body.insertBefore(d, document.body.firstChild);
     var ml = document.createElement("div"); ml.id = "momline"; ml.setAttribute("role", "note"); document.body.appendChild(ml);
     setInterval(function () { document.body.dataset.moment = moment0(); momLine(); }, 60000);
@@ -1000,17 +1000,31 @@
 
   /* ================================================================ v2.0 : constellation, 99 noms, jeux, quêtes */
   function rnd(i) { var x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+  /* sept étoiles dessinent une figure (croissant, lanterne, arche, chemin) ; celles qui restent à allumer sont esquissées */
+  var FIG = [
+    [[.64, -.77], [-.42, -.91], [-1, 0], [-.42, .91], [.64, .77], [-.1, .42], [-.1, -.42]],
+    [[0, -1], [.5, -.42], [.66, .2], [.34, .92], [-.34, .92], [-.66, .2], [-.5, -.42]],
+    [[-.66, .92], [-.66, .05], [-.42, -.6], [0, -1], [.42, -.6], [.66, .05], [.66, .92]],
+    [[-1, .82], [-.58, .34], [-.24, .5], [.06, -.08], [.4, .08], [.62, -.46], [1, -.88]]
+  ];
   function constSVG(n, big) {
-    var W = 320, H = big ? 110 * Math.max(1, Math.min(3, Math.ceil(n / 21))) : 150, out = "", prev = null;
-    for (var i = 0; i < n; i++) {
-      var g = Math.floor(i / 7), j = i % 7, cx = 55 + (g % 3) * 105, cy = (big ? 55 : 75) + (big ? Math.floor(g / 3) % 3 * 105 : 0);
-      var x = cx + (rnd(i) - .5) * 70, y = cy + (rnd(i + 99) - .5) * (big ? 70 : 90);
-      if (prev && j) out += '<line x1="' + prev[0].toFixed(1) + '" y1="' + prev[1].toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#E9C46A" stroke-opacity=".45" stroke-width="1"/>';
-      out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (j === 6 ? 4 : 2.6) + '" fill="#FFE9A8"/>';
-      prev = [x, y];
+    var W = 320, H = big ? 110 * Math.max(1, Math.min(3, Math.ceil(n / 21))) : 150, R = big ? 36 : 44, line = "", ghost = "", dots = "", halo = "", tw = "", bg = "", i, k;
+    function f(v) { return +v.toFixed(1); }
+    function at(i) { var g = Math.floor(i / 7), p = FIG[g % 4][i % 7]; return [f(55 + (g % 3) * 105 + p[0] * R), f((big ? 55 + Math.floor(g / 3) % 3 * 110 : 75) + p[1] * R)]; }
+    function c(p, r) { return "M" + f(p[0] - r) + " " + p[1] + "a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 " + -2 * r + " 0z"; }
+    var end = n && n % 21 === 0 ? n : Math.floor(n / 7) * 7 + 7;
+    for (i = 0; i < end; i++) {
+      var p = at(i), j = i % 7, seg = j ? "M" + at(i - 1) + "L" + p : "";
+      if (j === 6 && Math.floor(i / 7) % 4 < 2) seg += "L" + at(i - 6);
+      if (i >= n) { ghost += seg + c(p, 1.6); continue; }
+      line += seg; halo += c(p, 6);
+      if (j === 6) tw += '<path class="tw" d="M' + p[0] + " " + f(p[1] - 8) + "Q" + p + " " + f(p[0] + 8) + " " + p[1] + "Q" + p + " " + p[0] + " " + f(p[1] + 8) + "Q" + p + " " + f(p[0] - 8) + " " + p[1] + "Q" + p + " " + p[0] + " " + f(p[1] - 8) + 'z"/>';
+      else dots += c(p, 2.2);
     }
-    var bg = ""; for (var k = 0; k < 40; k++) bg += '<circle cx="' + (rnd(k + 500) * W).toFixed(0) + '" cy="' + (rnd(k + 900) * H).toFixed(0) + '" r=".7" fill="#fff" opacity=".35"/>';
-    return '<svg class="constel" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><rect width="' + W + '" height="' + H + '" rx="16" fill="#1B2A4A"/>' + bg + out + '</svg>';
+    for (k = 0; k < 46; k++) bg += c([Math.round(rnd(k + 500) * W), Math.round(rnd(k + 900) * H)], k % 5 ? .5 : .9);
+    return '<svg class="constel" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs><radialGradient id="cbg" cx=".5" cy="0" r="1.1"><stop stop-color="#33429F"/><stop offset=".6" stop-color="#1C2566"/><stop offset="1" stop-color="#121A4A"/></radialGradient></defs><rect width="' + W + '" height="' + H + '" rx="16" fill="url(#cbg)"/>' +
+      '<path d="' + bg + '" fill="#fff" opacity=".35"/><path d="' + ghost + '" fill="none" stroke="#C9D2FF" stroke-width=".7" stroke-dasharray="1.5 2.5" opacity=".75"/>' +
+      '<path d="' + line + '" fill="none" stroke="#E9C46A" stroke-opacity=".6" stroke-width=".8" stroke-linejoin="round"/><path d="' + halo + '" fill="#FFE9A8" opacity=".14"/><path d="' + dots + '" fill="#FFF1C4"/><g fill="#FFF8E4">' + tw + '</g></svg>';
   }
   route(/^\/constellation$/, function () {
     var n = stars().length, nc = Math.floor(n / 7);
@@ -1307,7 +1321,7 @@
     var L = loc(), qb = P.qibla(L.lat, L.lng), b = qb.bearing, sun = sunAzEl(L.lat, L.lng, Date.now()), rel = ((b - sun.az + 540) % 360) - 180;
     var ticks = ""; for (var t = 0; t < 360; t += 30) ticks += '<span class="tk" style="transform:rotate(' + t + 'deg)"><i>' + ({ 0: "N", 90: "E", 180: "S", 270: "O" }[t] || t) + '</i></span>';
     var html = '<h2>Trouver la qibla</h2><div class="card center"><div class="qdeg">' + b.toFixed(0) + '°</div><p style="margin:.2rem 0">depuis le nord, vers ' + versC(b) + '</p><p class="muted" style="margin:0"><span data-v="1">' + esc(L.name) + '</span> · <span data-v="1">Kaaba à ' + Math.round(qb.distanceKm) + ' km</span> · <a href="#/priere/reglages">changer de lieu</a></p>' +
-      '<div class="rose" id="rose" aria-label="Boussole de la qibla">' + ticks + '<div class="qneedle" style="transform:rotate(' + b + 'deg)"><b>Kaaba</b></div><div class="dot"></div></div>' +
+      '<div class="rose" id="rose" aria-label="Boussole de la qibla">' + ticks + '<svg class="dial" viewBox="-120 -120 240 240" aria-hidden="true"><g fill="none" stroke="#B8893A" stroke-linecap="round"><path stroke-width=".7" d="M9.8 -111.6L10.2 -116.6M19.4 -110.3L20.3 -115.2M29 -108.2L30.3 -113M38.3 -105.2L40 -109.9M47.3 -101.5L49.4 -106M64.2 -91.7L67.1 -95.8M72 -85.8L75.2 -89.6M79.2 -79.2L82.7 -82.7M85.8 -72L89.6 -75.2M91.7 -64.2L95.8 -67.1M101.5 -47.3L106 -49.4M105.2 -38.3L109.9 -40M108.2 -29L113 -30.3M110.3 -19.4L115.2 -20.3M111.6 -9.8L116.6 -10.2M111.6 9.8L116.6 10.2M110.3 19.4L115.2 20.3M108.2 29L113 30.3M105.2 38.3L109.9 40M101.5 47.3L106 49.4M91.7 64.2L95.8 67.1M85.8 72L89.6 75.2M79.2 79.2L82.7 82.7M72 85.8L75.2 89.6M64.2 91.7L67.1 95.8M47.3 101.5L49.4 106M38.3 105.2L40 109.9M29 108.2L30.3 113M19.4 110.3L20.3 115.2M9.8 111.6L10.2 116.6M-9.8 111.6L-10.2 116.6M-19.4 110.3L-20.3 115.2M-29 108.2L-30.3 113M-38.3 105.2L-40 109.9M-47.3 101.5L-49.4 106M-64.2 91.7L-67.1 95.8M-72 85.8L-75.2 89.6M-79.2 79.2L-82.7 82.7M-85.8 72L-89.6 75.2M-91.7 64.2L-95.8 67.1M-101.5 47.3L-106 49.4M-105.2 38.3L-109.9 40M-108.2 29L-113 30.3M-110.3 19.4L-115.2 20.3M-111.6 9.8L-116.6 10.2M-111.6 -9.8L-116.6 -10.2M-110.3 -19.4L-115.2 -20.3M-108.2 -29L-113 -30.3M-105.2 -38.3L-109.9 -40M-101.5 -47.3L-106 -49.4M-91.7 -64.2L-95.8 -67.1M-85.8 -72L-89.6 -75.2M-79.2 -79.2L-82.7 -82.7M-72 -85.8L-75.2 -89.6M-64.2 -91.7L-67.1 -95.8M-47.3 -101.5L-49.4 -106M-38.3 -105.2L-40 -109.9M-29 -108.2L-30.3 -113M-19.4 -110.3L-20.3 -115.2M-9.8 -111.6L-10.2 -116.6"/><path stroke-width="1.4" d="M0 -109L0 -117M54.5 -94.4L58.5 -101.3M94.4 -54.5L101.3 -58.5M109 0L117 0M94.4 54.5L101.3 58.5M54.5 94.4L58.5 101.3M0 109L0 117M-54.5 94.4L-58.5 101.3M-94.4 54.5L-101.3 58.5M-109 0L-117 0M-94.4 -54.5L-101.3 -58.5M-54.5 -94.4L-58.5 -101.3"/><path stroke-width=".7" opacity=".55" d="M-90 0a90 90 0 1 0 180 0a90 90 0 1 0 -180 0ZM0 -56L56 0L0 56L-56 0ZM39.6 -39.6L39.6 39.6L-39.6 39.6L-39.6 -39.6ZM19.1 -46.2L46.2 19.1L-19.1 46.2L-46.2 -19.1ZM46.2 -19.1L19.1 46.2L-46.2 19.1L-19.1 -46.2Z"/></g><g transform="rotate(' + b + ')"><path fill="var(--accent)" d="M0-58L5 0H-5z"/><path fill="#C9D2FF" d="M0 34L4 0H-4z"/><g transform="translate(0 -72)"><path fill="#141833" d="M0 11L-10 6V-7L0-3zM0 11L10 6V-7L0-3z"/><path fill="#2B3160" d="M-10-7L0-11 10-7 0-3z"/><path fill="#E9C46A" d="M-10-3.5L0 .5 10-3.5V-.8L0 3.2-10-.8z"/></g></g><path fill="#E9C46A" d="M0 -9L2.6 -6.4L6.4 -6.4L6.4 -2.6L9 0L6.4 2.6L6.4 6.4L2.6 6.4L0 9L-2.6 6.4L-6.4 6.4L-6.4 2.6L-9 0L-6.4 -2.6L-6.4 -6.4L-2.6 -6.4Z"/><path fill="#1C2566" d="M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg>' + '</div>' +
       '<p class="row" style="justify-content:center"><button class="btn" id="cb">Activer la boussole</button></p><p class="muted" id="cs">Tenez le téléphone à plat, loin des objets métalliques.</p></div>' +
       '<div class="card"><h3>Sur ordinateur ou sans boussole</h3>' + (sun.el > 0 ? '<p>Le soleil est en ce moment à <b>' + Math.round(sun.az) + '°</b> (' + cardinal(sun.az) + '). Place-toi face au soleil, puis tourne de <b>' + Math.abs(Math.round(rel)) + '°</b> vers la ' + (rel > 0 ? "droite" : "gauche") + ' : tu fais face à la qibla.</p>' :
         '<p>Le soleil est couché. Repère le nord (étoile Polaire, plan ou boussole) : la qibla est à <b>' + b.toFixed(0) + '°</b> dans le sens des aiguilles d\'une montre depuis le nord.</p>') +
@@ -1855,15 +1869,30 @@
   function drawCard(cv, c, msg, sg) {
     var x = cv.getContext("2d");
     function wrap(t, maxW) { var w = t.split(" "), L = [], cur = ""; w.forEach(function (s) { var tt = cur ? cur + " " + s : s; if (x.measureText(tt).width > maxW && cur) { L.push(cur); cur = s; } else cur = tt; }); if (cur) L.push(cur); return L; }
-    x.fillStyle = "#18205C"; x.fillRect(0, 0, 1080, 1080);
-    x.strokeStyle = "#C9A24B"; x.lineWidth = 6; x.strokeRect(50, 50, 980, 980); x.lineWidth = 2; x.strokeRect(74, 74, 932, 932);
-    x.save(); x.translate(540, 210); x.rotate(Math.PI / 4); x.strokeStyle = "#C9A24B"; x.lineWidth = 4; x.strokeRect(-40, -40, 80, 80); x.restore();
-    x.save(); x.translate(540, 210); x.strokeStyle = "#C9A24B"; x.lineWidth = 4; x.strokeRect(-40, -40, 80, 80); x.restore();
-    x.fillStyle = "#F5F0E1"; x.textAlign = "center"; x.direction = "rtl"; x.font = "120px 'Amiri', 'Traditional Arabic', serif"; x.fillText(c[1], 540, 470); x.direction = "ltr";
-    x.fillStyle = "#C9A24B"; x.font = "600 64px Georgia, serif"; x.fillText(c[0], 540, 590);
-    x.fillStyle = "#F5F0E1"; x.font = "44px Georgia, serif"; wrap(msg || "", 820).slice(0, 4).forEach(function (l, i) { x.fillText(l, 540, 700 + i * 60); });
-    if (sg) { x.font = "italic 40px Georgia, serif"; x.fillText(sg, 540, 960); }
-    x.fillStyle = "rgba(245,240,225,.6)"; x.font = "28px Georgia, serif"; x.fillText("NÛR", 540, 1010);
+    var OR = "#E9C46A", AR = "'KFGQPC Warsh', 'Amiri', 'Traditional Arabic', serif", TI = "'NurDisplay', Georgia, serif", TX = "'NurText', system-ui, sans-serif";
+    /* polices de l'application : la carte est redessinée une fois quand elles sont prêtes */
+    var job = cv._job = (cv._job || 0) + 1;
+    if (document.fonts && !cv._fonts) Promise.all(["104px 'KFGQPC Warsh'", "68px 'NurDisplay'", "44px 'NurText'"].map(function (f, i) { return document.fonts.load(f, i ? "ʿÎâ" : c[1]); })).then(function () { cv._fonts = true; if (cv._job === job) drawCard(cv, c, msg, sg); }).catch(function () {});
+    function star8(cx, cy, r, rot, fill) { x.beginPath(); for (var i = 0; i < 16; i++) { var a = (rot + i * 22.5) * Math.PI / 180, q = i % 2 ? r * .7654 : r; x[i ? "lineTo" : "moveTo"](cx + Math.sin(a) * q, cy - Math.cos(a) * q); } x.closePath(); if (fill) x.fill(); else x.stroke(); }
+    function ring(cx, cy, r) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+    var g = x.createRadialGradient(540, 300, 40, 540, 420, 860); g.addColorStop(0, "#3A4BB0"); g.addColorStop(.5, "#222D7A"); g.addColorStop(1, "#141B4E");
+    x.fillStyle = g; x.fillRect(0, 0, 1080, 1080); x.lineJoin = "round"; x.lineCap = "round";
+    /* fond : étoiles et croix, à peine visibles */
+    x.strokeStyle = "rgba(201,210,255,.07)"; x.lineWidth = 1.5; for (var i = 0; i < 7; i++) for (var j = 0; j < 7; j++) star8(90 + i * 150, 90 + j * 150, 75, 0);
+    /* cadre : deux filets et une étoile à chaque angle */
+    x.strokeStyle = OR; x.lineWidth = 2.5; x.strokeRect(48, 48, 984, 984); x.lineWidth = 1; x.strokeRect(66, 66, 948, 948);
+    [[57, 57], [1023, 57], [57, 1023], [1023, 1023]].forEach(function (p) { x.fillStyle = "#141B4E"; star8(p[0], p[1], 34, 0, true); x.lineWidth = 2; star8(p[0], p[1], 34, 0); x.fillStyle = OR; star8(p[0], p[1], 13, 0, true); });
+    /* rosace d'astrolabe et croissant */
+    var h = x.createRadialGradient(540, 232, 0, 540, 232, 190); h.addColorStop(0, "rgba(255,233,168,.5)"); h.addColorStop(1, "rgba(233,196,106,0)"); x.fillStyle = h; x.fillRect(340, 40, 400, 400);
+    x.lineWidth = 1.5; ring(540, 232, 126); for (i = 0; i < 72; i++) { var a = i * Math.PI / 36, r0 = i % 6 ? 119 : 112; x.beginPath(); x.moveTo(540 + Math.sin(a) * r0, 232 - Math.cos(a) * r0); x.lineTo(540 + Math.sin(a) * 126, 232 - Math.cos(a) * 126); x.stroke(); }
+    x.lineWidth = 2.5; star8(540, 232, 102, 0); x.lineWidth = 1.2; star8(540, 232, 88, 22.5);
+    x.fillStyle = "#FFE9A8"; x.beginPath(); x.arc(540, 232, 46, -1.05, .98, true); x.arc(559, 232, 38, .92, -.98, false); x.closePath(); x.fill();
+    x.textAlign = "center"; x.fillStyle = "#FFF8E4"; x.direction = "rtl"; x.font = "104px " + AR; x.fillText(c[1], 540, 510, 900); x.direction = "ltr";
+    x.fillStyle = OR; x.font = "68px " + TI; x.fillText(c[0], 540, 640, 900);
+    x.strokeStyle = OR; x.lineWidth = 1.2; x.beginPath(); x.moveTo(330, 690); x.lineTo(510, 690); x.moveTo(570, 690); x.lineTo(750, 690); x.stroke(); star8(540, 690, 11, 0, true);
+    x.fillStyle = "#F5F0E1"; x.font = "400 40px " + TX; wrap(msg || "", 800).slice(0, 4).forEach(function (l, i) { x.fillText(l, 540, 760 + i * 54); });
+    if (sg) { x.fillStyle = "#FFE9A8"; x.font = "38px " + TI; x.fillText(sg, 540, 976); }
+    x.fillStyle = "rgba(245,240,225,.65)"; x.font = "24px " + TI; x.fillText("N Û R", 540, 1008);
   }
   function cardLink(f, m, s) { return TF.home + "#/carte?f=" + f + "&m=" + encodeURIComponent(m || "") + "&s=" + encodeURIComponent(s || ""); }
   route(/^\/carte$/, function (m, params) {
@@ -2305,7 +2334,7 @@
   // Tidjaniya : compteurs
   route(/^\/ecoles$/, function () {
     var E4 = [["École hanafite", "Abû Ḥanîfa an-Nuʿmân (mort en 150 H / 767), Koufa. Majoritaire en Turquie, en Asie centrale et dans le sous-continent indien."], ["École malikite", "Mâlik ibn Anas (mort en 179 H / 795), Médine, auteur d\'al-Muwaṭṭaʾ. Majoritaire au Maghreb et en Afrique de l\'Ouest. C\'est l\'école suivie par NÛR."], ["École chafiite", "Muḥammad ibn Idrîs ach-Châfiʿî (mort en 204 H / 820), Le Caire. Répandue en Égypte, en Afrique de l\'Est, aux Comores et en Asie du Sud-Est."], ["École hanbalite", "Aḥmad ibn Ḥanbal (mort en 241 H / 855), Bagdad. Majoritaire dans la péninsule Arabique."]];
-    var html = '<div class="lhead"><img src="img/ill-calendrier.svg" alt=""><div><strong>Les 4 écoles sunnites</strong><div class="muted">Quatre lectures reconnues de la pratique</div></div></div>' +
+    var html = '<div class="lhead"><img src="img/ill-ecoles.svg" alt=""><div><strong>Les 4 écoles sunnites</strong><div class="muted">Quatre lectures reconnues de la pratique</div></div></div>' +
       '<div class="card"><p>Les quatre écoles juridiques (madhhab) sunnites partagent les mêmes fondements : le Coran, la Sunna, le consensus et le raisonnement par analogie. Elles diffèrent sur des détails de pratique, par exemple la position des mains pendant la prière. Toutes sont reconnues comme valides.</p>' +
       E4.map(function (t) { return '<details><summary><b>' + t[0] + '</b></summary><p>' + t[1] + '</p></details>'; }).join("") +
       '<p>NÛR présente la pratique selon l\'école malikite, la plus suivie dans la diaspora africaine francophone. Si tu suis une autre école, demande l\'avis d\'un savant de ta mosquée.</p><p class="muted small">Sources : Encyclopædia Britannica, articles « Ḥanafī school », « Mālikī school », « Shāfiʿī school » et « Ḥanbalī school ».</p></div>';
