@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.16.0";
+  var VERSION = "2.17.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -814,7 +814,7 @@
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
       document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#131A4A"); i18n(el);
-      loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
+      loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
       function p2(n) { return String(n).padStart(2, "0"); }
       function tick() {
         var np = nextPrayer(); if (!np) return;
@@ -995,7 +995,7 @@
     var ml = document.createElement("div"); ml.id = "momline"; ml.setAttribute("role", "note"); document.body.appendChild(ml);
     setInterval(function () { document.body.dataset.moment = moment0(); momLine(); }, 60000);
   }
-  function momLine() { var m = document.getElementById("momline"); if (!m) return; var mo = document.body.dataset.moment || "jour", M = MOM[mo]; m.textContent = tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1]); }
+  function momLine() { var m = document.getElementById("momline"); if (!m) return; var mo = document.body.dataset.moment || "jour", M = MOM[mo]; m.textContent = tr(isChild() ? MOMK[mo] : M[1]); }
   function moment0() { var L = loc(); try { return moment(timesFor(L, ymd(Date.now(), L.tz))); } catch (e) { return "jour"; } }
 
   /* ================================================================ v2.0 : constellation, 99 noms, jeux, quêtes */
@@ -1087,55 +1087,48 @@
     return ["Quête de la semaine", "5 jours d'objectifs et 3 jours de jeux", Math.min(5, last(7, function (d) { return d.p > 0; })) + Math.min(3, g), 8];
   }
 
-  /* v2.1 : pages découpées en écrans qui se calent, selon la taille du téléphone */
-  var SNAP = ["#/", "#/priere", "#/apprendre", "#/plus", "#/reciter", "#/profil"];
-  function snapPack() {
-    var main = $("#main"), h = location.hash || "#/", on = SNAP.indexOf(h === "" ? "#/" : h) >= 0 && innerWidth < 900;
-    document.documentElement.classList.toggle("snap", on);
-    var old = $("#sdots"); if (old) old.remove();
-    if (!on || !main) return;
-    var top = ($("#top") || {}).offsetHeight || 56, ml = $("#momline"), tb = ($("#tabs") || {}).offsetHeight || 60;
-    if (ml && getComputedStyle(ml).display !== "none") top += ml.offsetHeight;
-    var avail = innerHeight - top - tb - 8, kids = [].slice.call(main.children).filter(function (c) { return !c.classList.contains("scr"); });
-    if (!kids.length) return;
-    document.documentElement.style.setProperty("--scrH", avail + "px"); document.documentElement.style.setProperty("--scrTop", top + "px");
-    var secs = [], cur = [], hh = 0;
-    kids.forEach(function (c) {
-      var cs = getComputedStyle(c), ch = c.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
-      var head = /^H[23]$/.test(c.tagName);
-      if (cur.length && (hh + ch > avail - 60 || (head && hh > avail * .5))) { secs.push(cur); cur = []; hh = 0; }
-      cur.push(c); hh += ch;
-    });
-    if (cur.length) secs.push(cur);
-    if (secs.length < 2) { document.documentElement.classList.remove("snap"); return; }
-    secs.forEach(function (g, i) { var w = document.createElement("section"); w.className = "scr" + (i ? "" : " in vu"); w.setAttribute("aria-label", (i + 1) + " / " + secs.length); main.insertBefore(w, g[0]); g.forEach(function (c) { w.appendChild(c); }); });
-    var dots = document.createElement("nav"); dots.id = "sdots"; dots.setAttribute("aria-hidden", "true");
-    dots.innerHTML = secs.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join("");
-    document.body.appendChild(dots);
-    var S2 = $$(".scr", main), D2 = $$("#sdots i");
-    S2.forEach(function (x) {
-      x.style.zoom = ""; var target = avail - 6, inner = 0;
-      [].slice.call(x.children).forEach(function (c) { var cs = getComputedStyle(c); inner += c.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom); });
-      inner += 36;
-      if (inner > target * 1.3) x.classList.add("long"); else if (inner > target) { var z = Math.max(.8, target / inner); x.style.zoom = z.toFixed(3); x.style.minHeight = (target / z) + "px"; }
-      else x.classList.add(inner < target * .7 ? "fitC" : "fitS");
-    });
-    S2.forEach(function (x, i) { var t = document.createElement("div"); t.className = "scrNum"; t.textContent = (i + 1) + " / " + S2.length; x.insertBefore(t, x.firstChild); });
-    if (S2.length > 1 && !STORE.swipeSeen) { var hint = document.createElement("button"); hint.className = "swipeHint"; hint.setAttribute("aria-label", "Écran suivant"); hint.innerHTML = '<span>Glisse vers le haut</span><b aria-hidden="true">⌃</b>'; hint.onclick = function () { S2[1].scrollIntoView({ behavior: "smooth" }); }; S2[0].appendChild(hint); }
-    D2.forEach(function (d, i) { d.onclick = function () { S2[i].scrollIntoView({ behavior: "smooth" }); }; });
-    /* v2.14 : l'écran courant est celui qui passe au milieu du téléphone, quelle que soit sa longueur ; chaque écran se dévoile une seule fois et reste net ensuite. */
-    if (!("IntersectionObserver" in window)) { S2.forEach(function (x) { x.classList.add("vu"); }); return; }
-    var seen = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("vu"); seen.unobserve(e.target); } }); });
-    var mid = new IntersectionObserver(function (es) { es.forEach(function (e) {
-      var i = S2.indexOf(e.target); e.target.classList.toggle("in", e.isIntersecting); if (!e.isIntersecting) return;
-      D2.forEach(function (d, j) { d.classList.toggle("on", j === i); });
-      if (i > 0 && !STORE.swipeSeen) { STORE.swipeSeen = true; save(); var hh = $(".swipeHint"); if (hh) hh.remove(); }
-    }); }, { rootMargin: "-50% 0px -50% 0px" });
-    S2.forEach(function (x) { seen.observe(x); mid.observe(x); });
+  /* v2.17 : pages fixes. Une page longue se divise en sous-onglets ; chaque partie tient dans l'écran, seule une liste ou une lecture défile. */
+  var SEG = {};
+  function segs(key, parts) {
+    parts = parts.filter(function (p) { return p[1]; });
+    var on = Math.min(SEG[key] || 0, parts.length - 1);
+    return '<div class="segs" role="tablist" data-seg="' + key + '">' + parts.map(function (p, i) { return '<button type="button" role="tab" id="sg-' + key + i + '" aria-controls="pn-' + key + i + '" aria-selected="' + (i === on) + '"' + (i === on ? '' : ' tabindex="-1"') + '>' + p[0] + '</button>'; }).join("") + '</div>' +
+      parts.map(function (p, i) { return '<section class="pane" role="tabpanel" id="pn-' + key + i + '" aria-labelledby="sg-' + key + i + '"' + (i === on ? '' : ' hidden') + '>' + p[1] + '</section>'; }).join("");
   }
-  /* v2.14 : au doigt, une hauteur qui change seule vient de la barre d'adresse ou du clavier ; la page n'est pas reconstruite sous le pouce. */
-  var snapT, snapW = innerWidth, snapH = innerHeight;
-  addEventListener("resize", function () { if (innerWidth === snapW && (innerHeight === snapH || matchMedia("(pointer: coarse)").matches)) return; snapW = innerWidth; snapH = innerHeight; clearTimeout(snapT); snapT = setTimeout(function () { var m = $("#main"); if (!m) return; $$(".scr", m).forEach(function (w) { while (w.firstChild) m.insertBefore(w.firstChild, w); w.remove(); }); snapPack(); }, 250); });
+  function segGo(b) {
+    var bar = b.parentNode, i = [].indexOf.call(bar.children, b), key = bar.dataset.seg, main = $("#main");
+    if (b.getAttribute("aria-selected") === "true") { pageTop(); return; }
+    SEG[key] = i;
+    [].forEach.call(bar.children, function (x, j) { x.setAttribute("aria-selected", String(j === i)); x.tabIndex = j === i ? 0 : -1; });
+    $$(".pane", main).forEach(function (p, j) { p.hidden = j !== i; });
+    main.scrollTop = 0; fitPage();
+    main.dispatchEvent(new CustomEvent("nur:seg", { detail: { key: key, i: i } }));
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("#main .segs button"); if (b) segGo(b); });
+  document.addEventListener("keydown", function (e) {
+    var b = e.target.closest && e.target.closest(".segs button"); if (!b || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    var fwd = (e.key === "ArrowRight") !== (document.documentElement.dir === "rtl"), n = fwd ? b.nextElementSibling : b.previousElementSibling;
+    if (n) { e.preventDefault(); segGo(n); n.focus({ preventScroll: true }); }
+  });
+  function pageTop() { $("#main").scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" }); }
+  /* Page à peine plus haute que l'écran : on resserre les espacements, jamais le texte. Si cela ne suffit pas, elle garde son aération et défile. */
+  function fitPage() {
+    var m = $("#main"); if (!m) return;
+    m.classList.remove("serre", "dense");
+    function over() { return m.scrollHeight - m.clientHeight; }
+    var o = over(); if (o < 2 || o > m.clientHeight * .45) return;
+    m.classList.add("serre"); if (over() < 2) return;
+    m.classList.add("dense"); if (over() > 1) m.classList.remove("serre", "dense");
+  }
+  /* Taille de l'écran : une forte baisse de hauteur, champ actif, signale le clavier ; les onglets lui laissent la place. */
+  var fitT, fitW = innerWidth, fitH = innerHeight;
+  addEventListener("resize", function () {
+    if (innerWidth !== fitW) { fitW = innerWidth; fitH = innerHeight; }
+    fitH = Math.max(fitH, innerHeight);
+    var a = document.activeElement, kb = matchMedia("(pointer: coarse)").matches && fitH - innerHeight > 150 && !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+    document.documentElement.classList.toggle("clavier", kb);
+    clearTimeout(fitT); if (!kb) fitT = setTimeout(fitPage, 120);
+  });
   /* ---------------------------------------------------------------- QUOTIDIEN (accueil) */
   /* v2.10 : chaque minute, seul le compte à rebours change ; la page n'est reconstruite que si la prière, le moment ou le jour changent. */
   var HOMESIG = "";
@@ -1147,7 +1140,7 @@
   route(/^\/?$/, function () {
     return loadOpt().then(function (opt) {
       var st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
-      var html = '<div class="qhead"><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
+      var obj = "", prog = "", html = '<div class="qhead"><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="muted lieu" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>';
       var track = !fPause() && (isChild() ? !!st.prayerTrack : !st.prayerOff), n5 = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n5++; });
       var mo = moment(T), M = MOM[mo], kidP = isChild(), sc = M[4], js = jourSpecial(L); HOMESIG = homeSig();
@@ -1159,33 +1152,34 @@
           var tm = '<span>' + o[1] + '</span><b>' + fmtT(T[o[0]], L.tz) + '</b>';
           return track ? '<button class="pq' + (d.pr[o[0]] ? " on" : "") + '" data-pr="' + o[0] + '" aria-pressed="' + !!d.pr[o[0]] + '" aria-label="' + o[1] + ', accomplie">' + tm + '<i aria-hidden="true"></i></button>' : '<div class="pq">' + tm + '</div>';
         }).join("") + '</div></div>';
-      if (js) html += '<div class="card jspec"><span class="oi">' + ic("moon", 20) + '</span><div><strong>' + js[0] + '</strong><div>' + js[1] + '</div><div class="muted small">Source : ' + js[2] + '</div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></div>';
+      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small">Source : ' + js[2] + '</div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
       if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu, sans perte de points.</div></a>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var pc = Math.min(100, Math.round(d.p * 100 / CAP));
       if (tfReady && (STORE.moveSnooze || 0) < Date.now()) html += '<div class="card bkp"><strong>NÛR a une nouvelle adresse</strong><p>L\'application s\'ouvre désormais sur nur-app.org. Emporte tes profils et ta progression avec toi.</p><div class="row between"><a class="btn" href="#/transfert">Emporter ma progression</a><button class="lnk" id="mvLater">Plus tard</button></div></div>';
-      html += '<div class="card objM"><div class="row between"><div><strong>Objectifs du jour</strong><div class="muted small">Avec une intention sincère, pour Dieu.</div></div><span class="astro" style="--p:' + pc + '" aria-label="' + d.p + ' / ' + CAP + ' pts"><b>' + d.p + '</b><small>/ ' + CAP + '</small></span></div>' +
+      obj += '<div class="card objM"><div class="row between"><div><strong>Objectifs du jour</strong><div class="muted small">Avec une intention sincère, pour Dieu.</div></div><span class="astro" style="--p:' + pc + '" aria-label="' + d.p + ' / ' + CAP + ' pts"><b>' + d.p + '</b><small>/ ' + CAP + '</small></span></div>' +
         '<div class="ogrid">' + A.map(function (s, i) {
           return '<a class="ocell' + (d.f[s[0]] ? " done" : "") + '" href="#/jour?e=' + (i + 1) + '"><span class="oi">' + (d.f[s[0]] ? ic("star", 18) : ic(SI[s[0]] || "doc", 18)) + '</span><span>' + s[1] + '</span></a>';
         }).join("") + '</div><div class="row between" style="margin-top:.5rem"><a class="btn" href="#/jour?e=' + Math.min(fp, A.length + 1) + '">' + (alldone ? "Voir mon bilan" : (fp > 1 ? "Continuer" : "Commencer")) + '</a><a class="lnk" href="#/routine">Personnaliser</a></div></div>';
       var nowD = Date.now(), lastB = STORE.lastBackup || STORE.firstUse || 0; if (!STORE.firstUse) { STORE.firstUse = nowD; save(); }
-      if (!tfReady && !kidP && nowD - lastB > 30 * 864e5 && (STORE.backupSnooze || 0) < nowD) html += '<div class="card bkp"><strong>Sauvegarde du mois</strong><p>Tes données restent sur ce téléphone. Garde-en une copie, au cas où tu changerais d\'appareil.</p><div class="row between"><button class="btn" id="bkNow">Sauvegarder maintenant</button><button class="lnk" id="bkLater">Plus tard</button></div></div>';
+      if (!tfReady && !kidP && nowD - lastB > 30 * 864e5 && (STORE.backupSnooze || 0) < nowD) prog += '<div class="card bkp"><strong>Sauvegarde du mois</strong><p>Tes données restent sur ce téléphone. Garde-en une copie, au cas où tu changerais d\'appareil.</p><div class="row between"><button class="btn" id="bkNow">Sauvegarder maintenant</button><button class="lnk" id="bkLater">Plus tard</button></div></div>';
       var standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
       if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-        html += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
+        obj += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
       var Qq = quete(), ns = stars().length;
-      html += '<a class="card plain-link qcard" href="#/constellation"><div class="row between"><div><strong>' + Qq[0] + '</strong><div class="muted small">' + Qq[1] + '</div></div><span class="pill gold">' + Math.min(Qq[2], Qq[3]) + ' / ' + Qq[3] + '</span></div><div class="bar"><i style="width:' + Math.round(100 * Math.min(Qq[2], Qq[3]) / Qq[3]) + '%"></i></div>' + constSVG(Math.min(ns, 21), false) + '<div class="muted small dots"><span>' + ns + ' étoiles allumées</span><span>Voir ma constellation</span></div></a>';
-      if (alldone) html += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
-      else if (d.p === 0 && mo !== "aube") html += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
+      prog = '<a class="card plain-link qcard" href="#/constellation"><div class="row between"><div><strong>' + Qq[0] + '</strong><div class="muted small">' + Qq[1] + '</div></div><span class="pill gold">' + Math.min(Qq[2], Qq[3]) + ' / ' + Qq[3] + '</span></div><div class="bar"><i style="width:' + Math.round(100 * Math.min(Qq[2], Qq[3]) / Qq[3]) + '%"></i></div>' + constSVG(Math.min(ns, 21), false) + '<div class="muted small dots"><span>' + ns + ' étoiles allumées</span><span>Voir ma constellation</span></div></a>' + prog;
+      if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
+      else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
       html += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong data-noi18n>' + esc(hijriStr()) + '</strong>' + (nev[0] ? '<div class="muted dots"><span>' + esc(nev[0][1]) + '</span><span>' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</span></div>' : '') + '</div></a>';
-      html += '<div class="tiles2"><a class="t2" href="#/apprendre"><img src="img/ill-parcours.svg" alt=""><b>Cours et quiz</b></a><a class="t2" href="#/khatm"><img src="img/ill-quran.svg" alt=""><b>Khatm</b></a></div>';
+      prog += '<div class="tiles2"><a class="t2" href="#/apprendre"><img src="img/ill-parcours.svg" alt=""><b>Cours et quiz</b></a><a class="t2" href="#/khatm"><img src="img/ill-quran.svg" alt=""><b>Khatm</b></a></div>';
       var wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date());
-      if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; html += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
-      else if (wd === "Fri" && opt.quot && opt.quot.vendredi) html += '<div class="callout">' + esc(opt.quot.vendredi) + '</div>';
-      if (S.settings.converti) html += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
-      var rd0 = revDue().length; if (rd0) html += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
+      if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
+      else if (wd === "Fri" && opt.quot && opt.quot.vendredi) obj += '<div class="callout">' + esc(opt.quot.vendredi) + '</div>';
+      if (S.settings.converti) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
+      var rd0 = revDue().length; if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
 
+      html = segs("jour", [["Aujourd'hui", html], ["Objectifs", obj], ["Progression", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
         $$("[data-pr]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); b.classList.add("pop"); setTimeout(render, 260); }; });
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
@@ -1239,9 +1233,8 @@
     var st = stt(), L = loc(), base = ymd(Date.now(), L.tz), t0 = addDays(base, dayOffP), T = timesFor(L, t0), Tt = timesFor(L, base), np = nextPrayer();
     var dl = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(Date.UTC(t0.y, t0.m - 1, t0.d, 12)));
     if (dayOffP === 0) dl = "Aujourd'hui, " + dl.replace(/^\S+\s/, "");
-    var html = '<div class="row between phead"><span></span><div class="row" style="margin:0"><a class="btn alt" href="#/qibla">Trouver la qibla</a><a class="iconbtn" href="#/priere/reglages" aria-label="Réglages des horaires">' + ICO.gear + '</a></div></div>';
-    html += '<div class="hero center"><div class="hl">La prochaine prière est</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div>' +
-      '<div class="row" style="justify-content:center;margin:.5rem 0 0"><span class="hchip">dans ' + (np ? countdown(np.ts) : "—") + '</span></div></div>' + chips3(Tt, L);
+    var html = '<div class="hero heroP"><div><div class="hl">La prochaine prière est</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
+      '<div class="hpr"><span class="hdans">dans ' + (np ? countdown(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Trouver la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
     if (L.def) html += '<div class="callout warn">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</div>';
     html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div></div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
@@ -1250,29 +1243,32 @@
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
       return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
-    html += '<a class="card linkcard" href="#/priere/reglages"><span>Les heures de prière te semblent incorrectes ?</span><b>Explications ' + ICO.arrow + '</b></a>';
+    var more = '<a class="card linkcard" href="#/priere/reglages"><span>Les heures de prière te semblent incorrectes ?</span><b>Explications ' + ICO.arrow + '</b></a>';
     var k = prTab || (np ? np.k : "fajr"), F = FICHES[k], nm = ORDER.filter(function (o) { return o[0] === k; })[0][1];
-    html += '<details class="card fold"' + (prTab ? ' open' : '') + '><summary><strong>En savoir plus sur les prières</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
+    more = '<details class="card fold" open><summary><strong>En savoir plus sur les prières</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
       '<div class="fiche"><p>' + esc(F.d) + '</p><h4>Fardh (obligatoire)</h4><div class="rk"><b>' + F.fard + '</b><span>Pendant la prière</span></div>' +
       '<h4>Récitation</h4><p>' + esc(F.rec) + '</p><h4>Sunna (recommandé)</h4>' + F.sun.map(function (x) { return '<div class="rk"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join("") + '</div>' + ECOLE() + '</details>' +
       '<div class="card reco"><strong>Recommandations à faire après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
-      '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>';
-    html += '<details class="card" id="md"><summary><strong>Les 30 prochains jours</strong></summary><div class="scroll" id="mt"></div></details>';
+      '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
+    html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>']]);
     return { title: "Prière", html: html, tab: "#/priere", bind: function (r) {
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
       $$("[data-al]", r).forEach(function (b) { b.onclick = function () { st.alerts[b.dataset.al] = !(st.alerts[b.dataset.al] !== false); save(); if (st.alerts[b.dataset.al]) { st.rappels.prieres = true; st.notif = true; save(); askNotif(); } scheduleNotifs(); render(); }; });
       $$("[data-tab]", r).forEach(function (b) { b.onclick = function () { prTab = b.dataset.tab; render(); }; });
-      $("#md", r).addEventListener("toggle", function (e) {
-        if (!e.target.open) return;
+      function mois() {
+        if ($("#mt", r).firstChild) return;
         var rows = "";
         for (var i = 0; i < 30; i++) {
           var dd = addDays(base, i), X = timesFor(L, dd);
           rows += '<tr' + (i === 0 ? ' class="today"' : "") + '><td>' + String(dd.d).padStart(2, "0") + '/' + String(dd.m).padStart(2, "0") + '</td>' + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].map(function (kk) { return '<td>' + fmtT(X[kk], L.tz) + '</td>'; }).join("") + '</tr>';
         }
         $("#mt", r).innerHTML = '<table class="month"><thead><tr><th>Jour</th><th>Fajr</th><th>Chrq</th><th>Dhr</th><th>ʿAsr</th><th>Mgb</th><th>ʿIchâʾ</th></tr></thead><tbody>' + rows + '</tbody></table>';
-      });
+      }
+      if (SEG.priere === 2) mois();
+      function onSeg(e) { if (e.detail.key === "priere" && e.detail.i === 2) { mois(); i18n($("#mt", r)); fitPage(); } }
+      r.addEventListener("nur:seg", onSeg); onLeave(function () { r.removeEventListener("nur:seg", onSeg); });
     } };
   });
   route(/^\/prieres$/, function () { navReplace("#/priere"); return { title: "Prière", html: "" }; });
@@ -1370,7 +1366,7 @@
         '<div class="two"><div><b>' + nr + '</b> / ' + s0.v.length + ' versets<div class="bar"><i style="width:' + Math.round(100 * nr / s0.v.length) + '%"></i></div></div><div><b>' + st.s + '</b> / 114 sourates<div class="bar"><i style="width:' + Math.round(100 * st.s / 114) + '%"></i></div></div></div></a>';
       var so = S.settings.sOrd || "len";
       var ordre = so === "n" ? q.suras.slice() : [q.byN[1]].concat(q.suras.filter(function (x) { return x.n !== 1; }).sort(function (x, y) { return sLen(x) - sLen(y); }));
-      html += '<div class="seg2 sord" role="group" aria-label="Ordre des sourates"><button data-so="len" aria-pressed="' + (so === "len") + '">Plus courtes d\'abord</button><button data-so="n" aria-pressed="' + (so === "n") + '">Ordre du Coran</button></div>';
+      html += '<div class="seg2 sord colle" role="group" aria-label="Ordre des sourates"><button data-so="len" aria-pressed="' + (so === "len") + '">Plus courtes d\'abord</button><button data-so="n" aria-pressed="' + (so === "n") + '">Ordre du Coran</button></div>';
       html += '<ul class="slist" id="sg">' + ordre.map(function (s) {
         var n = Math.min(kRead(s.n).length, s.v.length), full = n >= s.v.length;
         return '<li><a class="srow' + (full ? " done" : "") + '" href="#/reciter/' + s.n + '" data-k="' + esc((s.n + " " + s.en + " " + s.fr + " " + nomSens(s.n) + " " + s.ar).toLowerCase()) + '"><span class="badge">' + s.n + '</span><span class="nm"><b>' + esc(s.fr) + '</b><small class="dots"><span>' + esc(nomSens(s.n)) + '</span><span>' + s.v.length + (s.v.length > 1 ? ' versets' : ' verset') + '</span>' + (n && !full ? '<span>' + n + ' lus</span>' : '') + '</small></span><span class="ar" lang="ar" dir="rtl">' + esc(s.ar) + '</span><span class="ck" aria-label="' + (full ? "lue" : "") + '">' + (full ? ic("star", 16) : "") + '</span></a></li>';
@@ -1507,9 +1503,9 @@
         return '<li><a class="' + (stt2.complete ? "done" : "") + '" href="#/parcours/' + pal.id + '/' + et.n + '"><span class="badge">' + (stt2.complete ? "✓" : et.n) + '</span><span class="nm"><b>' + esc(et.titre) + '</b><small>' + (stt2.complete ? "Terminé" : stt2.lec + " / " + stt2.tot + " leçons · ≈ " + dureeEtape(et) + " min") + '</small></span></a></li>';
       }).join("") + '</ol>' + (!E.length ? '<div class="callout">' + esc(pal && pal.etat || "Contenu en préparation.") + '</div>' + (pal && pal.titres ? '<ol class="plainol">' + pal.titres.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ol>' : '') : '') + '<a class="lnk" href="#/parcours">Voir tous les paliers</a>';
       function gi(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + ic(n, 26) + '</span><b>' + t + '</b></a>'; }
-      html += '<h3>Bibliothèque</h3><div class="ggrid">' + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/niveaux", "path", "Repères de mémorisation") + gi("#/revision", "refresh", "Révision du jour") +
+      var lib = '<div class="ggrid">' + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/niveaux", "path", "Repères de mémorisation") + gi("#/revision", "refresh", "Révision du jour") +
         gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/glossaire", "book", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + '</div>';
-      return { title: "Apprendre", html: html, tab: "#/apprendre" };
+      return { title: "Apprendre", html: segs("apprendre", [["Mon parcours", html], ["Bibliothèque", lib]]), tab: "#/apprendre" };
     });
   });
   route(/^\/tajwid$/, function () {
@@ -1525,13 +1521,13 @@
       var p = prof();
       var html = '<a class="card plain-link prow" href="#/profil"><span class="avatar">' + avat() + '</span><div><strong>' + esc(p && p.nom ? p.nom : "Mon profil") + '</strong><div class="muted">Profil, famille, réglages</div></div>' + ICO.arrow + '</a>' +
         '<h3>Pratique</h3><div class="ggrid">' + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/dhikr", "beads", "Dhikr") + gi("#/qibla", "compass", "Qibla") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/ecoles", "school", "Les 4 écoles") + '</div>' +
-        '<h3>Coran et apprentissage</h3><div class="ggrid">' + gi("#/mediter", "pen", "Méditer") + gi("#/revision", "refresh", "Révision") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/audio", "audio", "Récitations hors ligne") + '</div>' +
-        '<h3>Partager</h3><div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/aimer", "heart", "Gratitude et invocations") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
+        '<h3>Coran et apprentissage</h3><div class="ggrid">' + gi("#/mediter", "pen", "Méditer") + gi("#/revision", "refresh", "Révision") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/audio", "audio", "Récitations hors ligne") + '</div>',
+        fam = '<h3>Partager</h3><div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/aimer", "heart", "Gratitude et invocations") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
         '<h3>Spiritualité et famille</h3><div class="ggrid">' + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + gi("#/evenements", "cal", "Événements") + gi("#/enfant", "star", "Espace enfant") + '</div>' +
         '<h3>Jouer et progresser</h3><div class="ggrid">' + gi("#/constellation", "star", "Ma constellation") + gi("#/noms", "flower", "Les 99 noms") + gi("#/jeux", "path", "Jeux") + '</div>' +
         (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
         '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>';
-      return { title: "Plus", html: html, tab: "#/plus", bind: function (r) {
+      return { title: "Plus", html: segs("plus", [["Pratique", html], ["Famille", fam]]), tab: "#/plus", bind: function (r) {
         if (deferredPrompt) { $("#install", r).hidden = false; $("#doInstall", r).onclick = function () { deferredPrompt.prompt(); deferredPrompt = null; $("#install", r).hidden = true; }; }
       } };
     });
@@ -1544,15 +1540,15 @@
       function lc(href, t, id) { return '<a class="lcardM" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><span>' + t + '</span>' + ICO.arrow + '</a>'; }
       var html = '<div class="qhead"><span class="avatar big">' + avat() + '</span><div><div class="salutM">' + esc(p && p.nom ? p.nom : "Mon profil") + '</div><a class="hchip light" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>' +
         '<div class="card gold"><strong>Le rappel profite au croyant</strong><p>Tu penses que NÛR pourrait aider un proche à se rapprocher de Dieu ? Partage-lui l\'application, gratuite et sans publicité.</p><button class="btn alt" id="shapp">Partager à un proche ' + ICO.arrow + '</button></div>' +
-        '<h3>Mes points</h3><a class="card plain-link" href="#/parcours"><div class="row between"><strong>' + (opt.parcours ? totalPts(opt) : 0) + ' points</strong><span class="pill">' + esc(st2 ? st2.pal.nom : "") + '</span></div>' + (st2 && st2.pal.seuil ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * st2.pts / st2.pal.seuil)) + '%"></i></div><div class="muted">' + st2.pts + ' / ' + st2.pal.seuil + ' pour le palier suivant</div>' : '') + '</a>' +
-        '<h3>Paramètres</h3>' + lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
-        lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages") +
-        '<h3>À propos</h3><a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
+        '<h3>Mes points</h3><a class="card plain-link" href="#/parcours"><div class="row between"><strong>' + (opt.parcours ? totalPts(opt) : 0) + ' points</strong><span class="pill">' + esc(st2 ? st2.pal.nom : "") + '</span></div>' + (st2 && st2.pal.seuil ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * st2.pts / st2.pal.seuil)) + '%"></i></div><div class="muted">' + st2.pts + ' / ' + st2.pal.seuil + ' pour le palier suivant</div>' : '') + '</a>',
+        regl = lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
+        lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages"),
+        prop = '<a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
         '<div class="lcardM"><span>Nous contacter</span><span class="muted">en construction</span></div>' +
         lc("#/conditions", "Conditions d\'utilisation") + lc("#/confidentialite", "Politique de confidentialité") + lc("#/apropos", "Sources et licences") +
         '<a class="lcardM danger" href="#/reglages"><span>Supprimer mes données</span>' + ICO.arrow + '</a>' +
         '<p class="muted center">Version : ' + VERSION + '</p><p class="muted center appid">Identifiant d\'installation<br><code id="aid">' + esc(appId()) + '</code> <button class="btn alt" id="cpid">Copier</button></p>';
-      return { title: "Profil", html: html, back: "#/", tab: null, bind: function (r) {
+      return { title: "Profil", html: segs("profil", [["Profil", html], ["Paramètres", regl], ["À propos", prop]]), back: "#/", tab: null, bind: function (r) {
         bindLang(r); bindLotsSettings(r);
         function sh(e) { if (e) e.preventDefault(); share("NÛR", tr("NÛR : apprendre le Coran et les bases de la foi, pas à pas. Gratuit, sans publicité.") + " " + TF.home); }
         $("#shapp", r).onclick = sh; $("#shapp2", r).onclick = sh;
@@ -2600,7 +2596,7 @@
       '<h3>Les voyelles brèves</h3><div class="card"><ul class="plain"><li><span class="ar big2">بَ</span> fatha : « a » (ba)</li><li><span class="ar big2">بُ</span> damma : « ou » (bou)</li><li><span class="ar big2">بِ</span> kasra : « i » (bi)</li></ul></div>' +
       '<h3>Les voyelles longues</h3><div class="card"><ul class="plain"><li><span class="ar big2">بَا</span> fatha + alif : « â » (bâ)</li><li><span class="ar big2">بُو</span> damma + wâw : « oû » (boû)</li><li><span class="ar big2">بِي</span> kasra + yâʾ : « î » (bî)</li><li><span class="ar big2">بَٰ</span> petit alif suscrit (alif-poignard) : « â », très fréquent en Warsh.</li></ul><p class="muted">Une voyelle longue dure environ deux fois plus longtemps qu\'une brève.</p></div>' +
       '<h3>Les autres signes</h3><div class="card"><ul class="plain"><li><span class="ar big2">بْ</span> soukoun : pas de voyelle ; la consonne est prononcée seule.</li><li><span class="ar big2">بَّ</span> chadda : la consonne est doublée (bba).</li><li><span class="ar big2">ءَ</span> hamza : coup de glotte, noté « \' » dans la phonétique.</li><li><span class="ar big2">بٗ ـ بٞ ـ بٖ</span> tanwîn : « an », « oun », « in » à la fin d\'un mot. Dans les mushafs maghrébins, comme celui de Warsh, ces trois signes s\'écrivent ainsi (et non ً ٌ ٍ).</li></ul></div>' +
-      '<h3>Le « l » de l\'article (al-)</h3><div class="card"><p>Devant les <strong>lettres lunaires</strong>, le « l » se prononce : <em>al-qamar</em>. Devant les <strong>lettres solaires</strong>, il s\'assimile et la lettre est doublée : <em>ach-chams</em>, <em>ar-raḥmân</em>.</p><p class="ar" style="font-size:1.4rem;direction:rtl;text-align:right" lang="ar">' + SHAMSI + '</p><p class="muted">Lettres solaires (ci-dessus) et lunaires :</p><p class="ar" style="font-size:1.4rem;direction:rtl;text-align:right" lang="ar">' + QAMARI + '</p></div>' +
+      '<h3>Le « l » de l\'article (al-)</h3><div class="card"><p>Devant les <strong>lettres lunaires</strong>, le « l » se prononce : <em>al-qamar</em>. Devant les <strong>lettres solaires</strong>, il s\'assimile et la lettre est doublée : <em>ach-chams</em>, <em>ar-raḥmân</em>.</p><p class="ar" style="font-size:var(--t-ar1);direction:rtl;text-align:right" lang="ar">' + SHAMSI + '</p><p class="muted">Lettres solaires (ci-dessus) et lunaires :</p><p class="ar" style="font-size:var(--t-ar1);direction:rtl;text-align:right" lang="ar">' + QAMARI + '</p></div>' +
       '<h3>Comment lire la phonétique de l\'application</h3><div class="card"><p>La phonétique est écrite pour un lecteur francophone : <strong>ou</strong> se lit comme dans « loup », <strong>â, î, oû</strong> sont des voyelles longues, <strong>dj, ch, kh, dh, th, gh</strong> sont des sons simples, <strong>ḥ, ṣ, ḍ, ṭ, ẓ, ʿ</strong> sont des sons propres à l\'arabe, et <strong>\'</strong> marque un coup de glotte. Un trait d\'union relie l\'article à son mot (« al-ḥamdou », « ar-raḥmâni »).</p><p class="muted">La phonétique ne note pas les règles de tajwid (idghâm, ikhfâʾ, prolongations). Elle ne remplace pas l\'écoute de la récitation.</p></div>' +
       '<p><a class="btn" href="#/reciter/1">Lire la Fâtiha</a></p>';
     return { title: "Alphabet", html: html, back: "#/apprendre", tab: "#/apprendre" };
@@ -2777,7 +2773,7 @@
         bind = function (r) { validate(r); };
       } else {
         var n5 = 0, NA = AS.length; AS.forEach(function (o) { if (d.f[o[0]]) n5++; });
-        html += '<h2>Bilan du jour</h2><div class="card"><p class="big" style="font-size:1.6rem">' + n5 + ' objectif' + (n5 > 1 ? "s" : "") + ' sur ' + NA + '</p><p>' + d.p + ' points de pratique aujourd\'hui (plafond quotidien : ' + CAP + ').</p>' + weekHTML() +
+        html += '<h2>Bilan du jour</h2><div class="card"><p class="big" style="font-size:var(--t-2xl)">' + n5 + ' objectif' + (n5 > 1 ? "s" : "") + ' sur ' + NA + '</p><p>' + d.p + ' points de pratique aujourd\'hui (plafond quotidien : ' + CAP + ').</p>' + weekHTML() +
           '<p class="muted" style="margin-top:.8rem">Les points sont privés : ni classement, ni pénalité. Ce qui compte, c\'est la régularité.</p></div>' +
           (n5 < NA ? '<p class="row"><a class="btn" href="#/jour?e=' + firstPos(d) + '">Reprendre mes objectifs</a></p>' : '<p>À demain, si Dieu le veut.</p>') +
           '<p class="row"><a class="btn' + (n5 < NA ? " alt" : "") + '" href="#/parcours">Continuer mon parcours</a><a class="btn alt" href="#/">Retour à l\'accueil</a></p>';
@@ -2790,7 +2786,7 @@
   route(/^\/khatm$/, function () {
     return loadQ().then(function (q) {
       var st = kStats(q), dose = S.settings.dose || 5, mode = S.settings.lecture || "debutant";
-      var html = '<h2>Ma lecture complète du Coran</h2><div class="card"><p class="big" style="font-size:1.6rem">' + st.v.toLocaleString("fr-FR") + ' / ' + st.tot.toLocaleString("fr-FR") + ' versets lus</p>' +
+      var html = '<h2>Ma lecture complète du Coran</h2><div class="card"><p class="big" style="font-size:var(--t-2xl)">' + st.v.toLocaleString("fr-FR") + ' / ' + st.tot.toLocaleString("fr-FR") + ' versets lus</p>' +
         '<div class="bar"><i style="width:' + st.pct + '%"></i></div><p class="muted" style="margin-top:.5rem">' + String(st.pct).replace(".", ",") + ' % · ' + st.s + ' / 114 sourates terminées' + (S.khatm.since ? ' · commencé le ' + esc(S.khatm.since.split("-").reverse().join("/")) : '') + '</p>' +
         '<p class="row"><a class="btn" href="#/jour?k=lecture">Lecture du jour</a><a class="btn alt" href="#/reciter">Choisir une sourate</a></p></div>' +
         '<div class="card"><h3>Réglage de la lecture du jour</h3><label class="f" for="kd">Nombre de versets par jour</label><select id="kd">' + [3, 5, 10, 20].map(function (n) { return '<option value="' + n + '"' + (dose === n ? " selected" : "") + '>' + n + ' versets</option>'; }).join("") + '</select>' +
@@ -2888,7 +2884,7 @@
       html += res ? '<p class="row">' + (res.ok ? '<a class="btn" href="#/parcours">Retour au parcours</a>' : '<button class="btn" id="again">Recommencer le quiz</button>') + '<a class="btn alt" href="' + back + '">Retour à l\'étape</a>' + (res.ok ? '<button class="btn alt" id="again">Refaire le quiz</button>' : '') + '</p>' :
         '<p class="row"><button class="btn" id="send">Valider mes réponses</button><a class="btn alt" href="' + back + '">Retour à l\'étape</a></p>';
       return { title: "Quiz", html: html, back: back, tab: "#/apprendre", bind: function (r) {
-        var ag = $("#again", r); if (ag) ag.onclick = function () { lastQuiz = null; render(); window.scrollTo(0, 0); };
+        var ag = $("#again", r); if (ag) ag.onclick = function () { lastQuiz = null; render(); $("#main").scrollTop = 0; };
         var sd = $("#send", r);
         if (sd) sd.onclick = function () {
           var ans = [], good = 0, miss = false;
@@ -2896,7 +2892,7 @@
           if (miss) return toast("Répondez à toutes les questions.");
           var pct = Math.round(100 * good / et.quiz.length), ok = pct >= B.quiz_seuil, prev = S.parcours.quiz[key] || { ok: false, best: 0 }, gain = ok && !prev.ok ? B.quiz : 0;
           S.parcours.quiz[key] = { ok: prev.ok || ok, best: Math.max(prev.best || 0, pct) }; save();
-          lastQuiz = { key: key, ans: ans, good: good, pct: pct, ok: ok, gain: gain }; render(); window.scrollTo(0, 0);
+          lastQuiz = { key: key, ans: ans, good: good, pct: pct, ok: ok, gain: gain }; render(); $("#main").scrollTop = 0;
         };
       } };
     });
@@ -2917,7 +2913,7 @@
       fi.i = Math.max(0, Math.min(cards.length - 1, fi.i));
       var c = cards[fi.i];
       var html = '<h2>Fiches de révision</h2><p class="muted">' + esc(et.titre) + ' · fiche ' + (fi.i + 1) + ' sur ' + cards.length + '. Toucher la fiche pour la retourner.</p>' +
-        '<button class="card flash" id="fc" aria-live="polite">' + (fi.flip ? '<strong style="font-size:1.4rem">' + esc(c.b) + '</strong><span class="muted">' + esc(c.c) + '</span><span style="font-size:1.15rem;margin-top:.6rem">' + esc(c.d) + '</span>' : '<span class="a" lang="ar">' + esc(c.a) + '</span><span class="muted">Que veut dire ce mot ? Comment se lit-il ?</span>') + '</button>' +
+        '<button class="card flash" id="fc" aria-live="polite">' + (fi.flip ? '<strong style="font-size:var(--t-ar1)">' + esc(c.b) + '</strong><span class="muted">' + esc(c.c) + '</span><span style="font-size:var(--t-lg);margin-top:.6rem">' + esc(c.d) + '</span>' : '<span class="a" lang="ar">' + esc(c.a) + '</span><span class="muted">Que veut dire ce mot ? Comment se lit-il ?</span>') + '</button>' +
         '<p class="row between"><button class="btn alt" id="fp"' + (fi.i === 0 ? " disabled" : "") + '>Précédente</button><button class="btn alt" id="fn"' + (fi.i === cards.length - 1 ? " disabled" : "") + '>Suivante</button></p>' +
         '<p><a class="btn alt" href="' + back + '">Retour à l\'étape</a></p>';
       return { title: "Fiches", html: html, back: back, tab: "#/apprendre", bind: function (r) {
@@ -3036,10 +3032,9 @@
       var html = TABCACHE[t[0]]; if (html == null) return;
       peek = document.createElement("div"); peek.id = "main"; peek.className = "peek"; peek.setAttribute("aria-hidden", "true"); peek.inert = true;
       peek.innerHTML = html; $$("[id]", peek).forEach(function (n) { n.removeAttribute("id"); });
-      var top = main.getBoundingClientRect().top + scrollY, y = NAV.mem[t[0]] || 0;
-      peek.style.top = (top - y) + "px";
+      peek.style.top = main.offsetTop + "px"; peek.style.height = main.offsetHeight + "px";
       main.parentNode.insertBefore(peek, main.nextSibling);
-      i18n(peek);
+      i18n(peek); peek.scrollTop = NAV.mem[t[0]] || 0;
     }
     function move(x) {
       var nb = TABS[i0 + side], d = nb ? x : x * .22;
@@ -3146,7 +3141,7 @@
   /* Onglets : comme une application, l'historique ne garde que le Quotidien et l'onglet ouvert ; retoucher l'onglet courant remonte en haut. */
   function navTab(h) {
     var cur = curH();
-    if (h === cur) { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+    if (h === cur) { pageTop(); return; }
     if (!isTabRoot(cur)) { location.hash = h; return; }
     if (h === "#/" && NAV.idx > 0 && NAV.stack[NAV.idx - 1] === "#/") { history.back(); return; }
     if (cur === "#/") location.hash = h; else navReplace(h);
@@ -3164,7 +3159,7 @@
   var rendering = 0, prevHash = null;
   function render() {
     var first = prevHash === null, kind = navSync(first), from = prevHash, to = curH();
-    var token = ++rendering, keepScroll = kind === "same", y0 = window.scrollY || 0;
+    var token = ++rendering, keepScroll = kind === "same", y0 = $("#main").scrollTop;
     if (from && kind !== "same") { NAV.mem[from] = y0; navSave(); }
     prevHash = location.hash;
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
@@ -3193,6 +3188,7 @@
       };
       drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
       $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); skyFx(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
+      var h20 = $("h2", main); if (h20 && h20.parentNode === main && h20.textContent.trim() === v.title) h20.remove(); /* l'en-tête porte déjà ce titre */
       if (v.bind) v.bind(main);
       $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>';
       sayBtn(); i18n(main); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
@@ -3200,13 +3196,13 @@
       var calm = still || useVT || mv === "none";
       if (!calm) { void main.offsetWidth; main.classList.add({ tabR: "fromR", tabL: "fromL", push: "fromP", pop: "fromQ" }[mv] || "fromB"); }
       window.__nurTab = tabIdx(v.tab);
-      if (!keepScroll && !params.a) window.scrollTo(0, 0);
+      if (!keepScroll && !params.a) $("#main").scrollTop = 0;
       var place = function () {
-        if (keepScroll) window.scrollTo(0, y0); else if (restore != null) window.scrollTo(0, restore);
-        if (calm) { $$("#main > *").forEach(function (el) { el.style.animation = "none"; }); $$("#main .scr").forEach(function (el) { el.classList.add("vu"); }); }
+        if (keepScroll) main.scrollTop = y0; else if (restore != null) main.scrollTop = restore;
+        if (calm) { $$("#main > *").forEach(function (el) { el.style.animation = "none"; }); }
       };
-      if (document.fonts && document.fonts.status !== "loaded") setTimeout(function () { snapPack(); place(); }, 60);
-      else { snapPack(); place(); }
+      if (document.fonts && document.fonts.status !== "loaded") setTimeout(function () { fitPage(); place(); }, 60);
+      else { fitPage(); place(); }
       main.focus({ preventScroll: true });
       NAV.after.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
       if (isTabRoot(to)) idlePrerender(to);
@@ -3226,7 +3222,7 @@
   window.addEventListener("hashchange", render);
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-say]"); if (b) sayLetter(+b.dataset.say); });
 
-  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); d.style.setProperty("--fs", S.settings.fs || 1); }
+  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); var fs = S.settings.fs || 1; d.style.setProperty("--fs", fs); d.style.setProperty("--ui", Math.min(1.2, Math.max(1, fs))); fitPage(); }
   var notifTimers = [];
   function notify(title, body, tag) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
