@@ -438,6 +438,7 @@ dl.gloss dd { margin: .2rem 0 0; color: var(--muted); }
 .jd.today { outline: 2px solid var(--gold); outline-offset: 1px; }
 .zres { margin-top: .8rem; }
 .zres .rk, .card .rk { background: var(--soft); }
+.fiche .rk { background: rgba(255,255,255,.12); } /* la fiche garde son fond lapis : ses lignes ne prennent pas le fond clair des cartes */
 .rk.big b { font-size: 1.25rem; }
 .audrow { padding: .55rem .8rem; }
 .audrow small { display: block; }
