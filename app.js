@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.14.0";
+  var VERSION = "2.15.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -2410,7 +2410,7 @@
         else { st.notif = false; save(); scheduleNotifs(); }
       };
       $("#ptk", r).onchange = function (e) { st.prayerTrack = e.target.checked; st.prayerOff = !e.target.checked; save(); toast(st.prayerTrack ? "Suivi des prières activé." : "Suivi des prières désactivé."); };
-      $("#th", r).onchange = function (e) { st.theme = e.target.value; save(); applyTheme(); };
+      $("#th", r).onchange = function (e) { st.theme = e.target.value; save(); applyTheme(); barFromTop(); setTimeout(barFromTop, 1300); };
       $("#fs", r).oninput = function (e) { st.fs = +e.target.value; save(); applyTheme(); };
       $("#pset", r).onclick = function () { var v = $("#pin", r).value; if (!/^\d{4}$/.test(v)) return toast("Le code doit comporter 4 chiffres."); askPin("Code parental actuel").then(function (ok) { if (!ok) return; pinHash(v).then(function (h) { STORE.pin = h; save(); toast("Code enregistré."); render(); }); }); };
       if ($("#pclr", r)) $("#pclr", r).onclick = function () {
@@ -3197,7 +3197,7 @@
   window.addEventListener("hashchange", render);
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-say]"); if (b) sayLetter(+b.dataset.say); });
 
-  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = "light"; document.documentElement.setAttribute("data-theme", th); document.documentElement.style.setProperty("--fs", S.settings.fs || 1); }
+  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); d.style.setProperty("--fs", S.settings.fs || 1); }
   var notifTimers = [];
   function notify(title, body, tag) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
