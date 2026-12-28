@@ -1038,3 +1038,17 @@ details.jspec { display: block; } details.jspec > summary { gap: .7rem; justify-
 @media (min-width: 900px) { #main { padding: 1.2rem max(2rem, calc((100% - 640px) / 2)) 2rem; } }
 @media print { html, body, #main { height: auto; overflow: visible; display: block; } }
 @media (prefers-reduced-motion: reduce) { .pane { animation: none; } }
+/* v2.19 : tafsir au quotidien */
+.jourc .hcard + .hcard { border-top: 1px solid var(--line); margin-top: .55rem; padding-top: .55rem; }
+.jourc .hcard > div { min-width: 0; }
+.serre .jourc .hcard + .hcard { margin-top: .4rem; padding-top: .4rem; } .dense .jourc .hcard + .hcard { margin-top: .25rem; padding-top: .25rem; }
+#main h3.taft { text-transform: none; letter-spacing: 0; font-size: var(--t-xl); line-height: 1.3; color: var(--ink); text-align: center; margin: .6rem 0 .8rem; }
+.tafv .ar-line { text-align: center; text-align-last: center; font-size: calc(1.625rem * var(--fs)); line-height: 2.2; }
+.tafv .lnk { display: inline-block; margin-top: .4rem; }
+.tafe { font-size: calc(1.0625rem * var(--fs)); line-height: 1.65; }
+.tafs { margin-top: 1rem; } .tafx { font-size: calc(1.375rem * var(--fs)); line-height: 2.1; }
+.tafn { border-top: 1px solid var(--line); padding-top: .7rem; }
+.tafp { margin-top: 1rem; } .tafp .lnk, .center .lnk { min-height: 44px; display: inline-flex; align-items: center; }
+.tafl { list-style: none; margin: .5rem 0 0; padding: 0; }
+.tafl a { display: grid; grid-template-columns: 6.2rem 1fr; gap: .6rem; align-items: center; min-height: 44px; padding: .3rem 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.tafth { display: block; }

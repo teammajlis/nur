@@ -35,7 +35,7 @@ NÛR reprend la structure fonctionnelle de l'application MAARIFA (version Androi
 - Prière : qibla, horaires du jour avec alerte par prière, navigation par jour, fiche de chaque prière (rite malikite), recommandations et invocations après la prière, Âyat al-Koursî ;
 - Coran : continuer la lecture, progression du khatm, grille des 114 sourates avec leur nom français, recherche, signets ; lecteur verset par verset ou page, paramètres Récitateur et Khatm (arabe, phonétique, taille de police) ;
 - Apprendre : thèmes, cours à poursuivre, rubriques avec durée, quiz et fiches ;
-- Plus : tafsir (en construction), cartes de vœux, dhikr, scanner halal (bêta), événements à venir, qibla ;
+- Plus : tafsir du jour, cartes de vœux, dhikr, scanner halal (bêta), événements à venir, qibla ;
 - Profil : prénom et lieu, partage, points, paramètres, conditions, confidentialité, suppression des données, version et identifiant d'installation ;
 - premier lancement : présentation, projection à 21 jours, rappels, prénom, profil, âge, lieu.
 
@@ -76,6 +76,8 @@ La répartition des quinze points quotidiens entre les quatre objectifs (5, 3, 4
 ## Contenu du dépôt
 - `index.html`, `styles.css`, `app.js` : application.
 - `prayer.js` : calcul astronomique des prières et de la qibla.
+- `hegire.js` : table du calendrier Umm al-Qourâ, 1400 à 1500 H.
+- `tafsir/` : sujets quotidiens (`index.json`), textes par mois (`01.json` à `12.json`) et textes liés au calendrier musulman (`hegire.json`).
 - `transfert.js`, `passage.html`, `passage.js` : transfert de la progression entre deux adresses, sans serveur.
 - `sw.js`, `manifest.webmanifest` : mode hors ligne et installation.
 - `quran.json` : texte Warsh (KFGQPC, v0.10, 6 214 versets).
@@ -96,6 +98,7 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 - Texte et police : King Fahd Glorious Quran Printing Complex (KFGQPC), via github.com/thetruetruth/quran-data-kfgqpc. Voir `LICENCE-KFGQPC.txt`.
 - Hadiths du jour : sens reformulé de dix hadiths des Quarante hadiths d'an-Nawawî (n° 1, 7, 12, 13, 15, 16, 18, 21, 26, 36), numérotation et recueils vérifiés sur sunnah.com/nawawi40.
 - Leçons, quiz et formulations du sens des versets : rédigés pour NÛR ; aucun texte n'est repris d'une autre application.
+- Tafsir : al-Qourtoubî, *al-Jâmiʿ li-ahkâm al-Qourʾân* ; Ibn Jouzayy, *at-Tashîl li-ʿouloûm at-tanzîl* ; Ibn ʿÂchoûr, *at-Tahrîr wa t-tanwîr*. Extraits repris mot pour mot de l'édition numérique Quranic Universal Library (Tarteel) ; traductions et explications rédigées pour NÛR.
 
 ## Points en attente
 - Contenus validés par l'imam garant (leçons, quiz, hadiths, dhikr, phonétique) : d'éventuelles corrections de phonétique s'ajoutent dans `phonetique.json`. La phonétique automatique a été comparée aux 105 versets rédigés à la main dans la version 1.1 : 89 versets identiques ; les écarts restants tiennent à des choix de notation ou corrigent l'ancien brouillon. Les particularités de Warsh (hamza adoucie, imâla) y sont rendues de façon simplifiée.
@@ -120,5 +123,6 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 - **2.15.0** : thèmes « Sombre » et « Contraste élevé » lisibles sur tous les écrans. Les fonds clairs, textes lapis ou bruns et effets de verre écrits pour le thème clair ont désormais leur équivalent (classe `nuit` posée sur `html`, bloc v2.15 de styles.css) : nuit lapis et or pour l'un, noir, blanc et jaune pour l'autre. Thème clair inchangé, sauf la fiche de chaque prière, où le nombre de rakʿa redevient lisible.
 - **2.16.0** : dessins affinés. Illustrations, scènes du moment, motifs, icônes, boussole de la qibla, constellation et cartes de vœux redessinés en traits fins, or sur lapis ; icône de profil sans figure humaine ; les dessins déjà installés sur un téléphone sont renouvelés à la mise à jour.
 - **2.17.0** : pages fixes. L'en-tête et les onglets ne bougent plus ; la page tient entre les deux et ne défile que si son contenu est long (sourates, listes, lectures). Les pages principales se divisent en sous-onglets (Quotidien : Aujourd'hui, Objectifs, Progression ; Prière : Horaires, Comprendre, 30 jours ; Apprendre : Mon parcours, Bibliothèque ; Plus : Pratique, Famille ; Profil : Profil, Paramètres, À propos) à la place des écrans empilés de la 2.1.0. Une seule échelle de texte pour toute l'application (12, 14, 16, 18, 22, 28 et 40 px, variables `--t-*` de styles.css), rien sous 12 px ; sur un petit écran, les espacements se resserrent et le texte garde sa taille (`fitPage()` dans app.js). Le réglage « Taille de la police » agit sur toute l'interface, et la taille de texte du téléphone est suivie sur les navigateurs qui le permettent (balise `text-scale`). Seule la zone `#main` défile : `overscroll-behavior` ne se pose que là.
+- **2.19.0** : tafsir au quotidien. Dans Quotidien, un seul bloc réunit le sujet du jour et la date du calendrier musulman ; la page du sujet donne le verset, l'essentiel, un geste, puis « Approfondir » (replié) avec les extraits arabes. 366 sujets civils et 40 sujets liés au calendrier musulman, prioritaires à leur date (`tafsir/`). Date hégirienne : une seule source pour toute l'application, `hegire.js` (calendrier Umm al-Qourâ, années 1400 à 1500 H), à la place du calcul du navigateur, faux d'un jour certains mois à partir d'août 2029. Le réglage « Ajustement de la date hégirienne » reste appliqué partout.
 
 Tests automatiques : `/home/claude/work/scripts` (test_v13 à test_v17, test_offline16, test_pc2, test_palier, diag.py, domcheck.py).

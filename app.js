@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.17.0";
+  var VERSION = "2.19.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -311,10 +311,17 @@
     zh: ["穆哈兰姆月", "色法尔月", "赖比尔·敖外鲁月", "赖比尔·阿色尼月", "主马达·敖外鲁月", "主马达·阿色尼月", "赖哲卜月", "舍尔邦月", "莱麦丹月", "闪瓦鲁月", "都尔喀尔德月", "都尔黑哲月"],
     ar: ["مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة"]
   };
+  /* v2.19 : date hégirienne d'un jour UTC ; la table officielle (hegire.js) d'abord, le calendrier du navigateur seulement hors de 1979-2077 */
+  function hegDe(t) {
+    var h = window.NurHegire && NurHegire(+t); if (h) return h;
+    try {
+      var p = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(t);
+      var g = function (k) { var x = p.filter(function (z) { return z.type === k; })[0]; return x ? parseInt(x.value, 10) : 0; };
+      return { d: g("day"), m: g("month"), y: g("year") || g("relatedYear") };
+    } catch (e) { return { d: 0, m: 0, y: 0 }; }
+  }
   function hFmt(t) {
-    var p = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(t);
-    var g = function (k) { var x = p.filter(function (z) { return z.type === k; })[0]; return x ? parseInt(x.value, 10) : 0; };
-    var d = g("day"), m = g("month"), y = g("year"), lg = (UIL() || "fr").slice(0, 2), N = (HMOIS[lg] || HMOIS.fr)[m - 1];
+    var h = hegDe(t), d = h.d, m = h.m, y = h.y, lg = (UIL() || "fr").slice(0, 2), N = (HMOIS[lg] || HMOIS.fr)[m - 1];
     if (!d || !m || !y || !N) return "";
     if (lg === "ar") return d + " " + N + " " + y + " هـ";
     if (lg === "zh") return "伊斯兰历 " + y + " 年 " + N + " " + d + " 日";
@@ -685,14 +692,7 @@
   });
 
   /* ---------------------------------------------------------------- jeûne */
-  function hNum(o) {
-    var off = (S.settings.hijriOffset || 0), t = new Date(Date.UTC(o.y, o.m - 1, o.d + off, 12));
-    try {
-      var p = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(t);
-      var g = function (k) { var x = p.filter(function (z) { return z.type === k; })[0]; return x ? parseInt(x.value, 10) : 0; };
-      return { d: g("day"), m: g("month"), y: g("year") || parseInt(String((p.filter(function (z) { return z.type === "relatedYear"; })[0] || {}).value), 10) };
-    } catch (e) { return { d: 0, m: 0, y: 0 }; }
-  }
+  function hNum(o) { return hegDe(Date.UTC(o.y, o.m - 1, o.d + (S.settings.hijriOffset || 0), 12)); }
   function nextHijri(test, max) {
     var L = loc(), b = ymd(Date.now(), L.tz);
     for (var i = 0; i < (max || 400); i++) { var o = addDays(b, i), h = hNum(o); if (test(h, o, i)) return { o: o, i: i, h: h }; }
@@ -1138,8 +1138,8 @@
     var np = nextPrayer(), c = $("#main .cdn"); if (np && c) c.textContent = "dans " + countdown(np.ts);
   }
   route(/^\/?$/, function () {
-    return loadOpt().then(function (opt) {
-      var st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
+    return Promise.all([loadOpt(), loadTaf()]).then(function (res) {
+      var opt = res[0], st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
       var obj = "", prog = "", html = '<div class="qhead"><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="muted lieu" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>';
       var track = !fPause() && (isChild() ? !!st.prayerTrack : !st.prayerOff), n5 = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n5++; });
@@ -1171,7 +1171,10 @@
       if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
       else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
-      html += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong data-noi18n>' + esc(hijriStr()) + '</strong>' + (nev[0] ? '<div class="muted dots"><span>' + esc(nev[0][1]) + '</span><span>' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</span></div>' : '') + '</div></a>';
+      /* v2.19 : un seul bloc pour le jour, le tafsir et le calendrier */
+      var tj = ymd(Date.now(), L.tz), tf0 = tafDe(tj)[0], tfr = LK() === "fr";
+      html += '<div class="card jourc">' + (tf0 ? '<a class="plain-link hcard" id="tafj" href="#/tafsir"><span class="oi">' + ic("glossary", 22) + '</span><div>' + (tfr ? '<strong data-noi18n>' + esc(tf0.x[0]) + '</strong>' : '<strong>Un passage du Coran, expliqué</strong>') + '<div class="muted dots"><span>Tafsir du jour</span><span data-noi18n>' + esc(jourFmt(tj, { day: "numeric", month: "long" })) + '</span></div></div></a>' : '') +
+        '<a class="plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong data-noi18n>' + esc(hijriStr()) + '</strong>' + (nev[0] ? '<div class="muted dots"><span>' + esc(nev[0][1]) + '</span><span>' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</span></div>' : '') + '</div></a></div>';
       prog += '<div class="tiles2"><a class="t2" href="#/apprendre"><img src="img/ill-parcours.svg" alt=""><b>Cours et quiz</b></a><a class="t2" href="#/khatm"><img src="img/ill-quran.svg" alt=""><b>Khatm</b></a></div>';
       var wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date());
       if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
@@ -1181,6 +1184,7 @@
 
       html = segs("jour", [["Aujourd'hui", html], ["Objectifs", obj], ["Progression", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
+        var tb = $("#tafj", r); if (tb) tb.onclick = function () { tafOff = 0; tafAlt = false; };
         $$("[data-pr]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); b.classList.add("pop"); setTimeout(render, 260); }; });
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
         var ml = $("#mvLater", r); if (ml) ml.onclick = function () { STORE.moveSnooze = Date.now() + 7 * 864e5; save(); render(); };
@@ -1521,7 +1525,7 @@
       var p = prof();
       var html = '<a class="card plain-link prow" href="#/profil"><span class="avatar">' + avat() + '</span><div><strong>' + esc(p && p.nom ? p.nom : "Mon profil") + '</strong><div class="muted">Profil, famille, réglages</div></div>' + ICO.arrow + '</a>' +
         '<h3>Pratique</h3><div class="ggrid">' + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/dhikr", "beads", "Dhikr") + gi("#/qibla", "compass", "Qibla") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/ecoles", "school", "Les 4 écoles") + '</div>' +
-        '<h3>Coran et apprentissage</h3><div class="ggrid">' + gi("#/mediter", "pen", "Méditer") + gi("#/revision", "refresh", "Révision") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/audio", "audio", "Récitations hors ligne") + '</div>',
+        '<h3>Coran et apprentissage</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Méditer") + gi("#/revision", "refresh", "Révision") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/audio", "audio", "Récitations hors ligne") + '</div>',
         fam = '<h3>Partager</h3><div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/aimer", "heart", "Gratitude et invocations") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
         '<h3>Spiritualité et famille</h3><div class="ggrid">' + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + gi("#/evenements", "cal", "Événements") + gi("#/enfant", "star", "Espace enfant") + '</div>' +
         '<h3>Jouer et progresser</h3><div class="ggrid">' + gi("#/constellation", "star", "Ma constellation") + gi("#/noms", "flower", "Les 99 noms") + gi("#/jeux", "path", "Jeux") + '</div>' +
@@ -1594,22 +1598,18 @@
   var EVTS = [[1, 1, "Nouvel an de l'hégire"], [1, 10, "ʿÂchoûrâʾ"], [3, 12, "Mawlid, naissance du Prophète"], [7, 27, "Isrâʾ et Miʿrâj"], [8, 15, "Nuit du milieu de Chaʿbân"], [9, 1, "Début du Ramadân"],
     [9, 27, "Laylat al-Qadr (27e nuit)"], [10, 1, "ʿÎd al-Fitr"], [12, 9, "Jour de ʿArafa"], [12, 10, "ʿÎd al-Adhâ"]];
   function nextEvents(n) {
-    var L = loc(), base = ymd(Date.now(), L.tz), out = [], fmt;
-    try { fmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric" }); } catch (e) { return out; }
+    var L = loc(), base = ymd(Date.now(), L.tz), out = [];
     for (var i = 0; i < 400 && out.length < n; i++) {
-      var d = addDays(base, i), hm = 0, hd = 0;
-      fmt.formatToParts(new Date(Date.UTC(d.y, d.m - 1, d.d, 12) + (S.settings.hijriOffset || 0) * 864e5)).forEach(function (p) { if (p.type === "month") hm = +p.value; if (p.type === "day") hd = +p.value; });
-      EVTS.forEach(function (e) { if (e[0] === hm && e[1] === hd && out.length < n) out.push([d, e[2], i, new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(d.y, d.m - 1, d.d, 12)))]); });
+      var d = addDays(base, i), h = hNum(d);
+      EVTS.forEach(function (e) { if (e[0] === h.m && e[1] === h.d && out.length < n) out.push([d, e[2], i, new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(d.y, d.m - 1, d.d, 12)))]); });
     }
     return out;
   }
   route(/^\/evenements$/, function () {
-    var L = loc(), base = ymd(Date.now(), L.tz), out = [], fmt;
-    try { fmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric" }); } catch (e) { fmt = null; }
-    if (fmt) for (var i = 0; i < 400 && out.length < 12; i++) {
-      var d = addDays(base, i), parts = fmt.formatToParts(new Date(Date.UTC(d.y, d.m - 1, d.d, 12) + (S.settings.hijriOffset || 0) * 864e5)), hm = 0, hd = 0;
-      parts.forEach(function (p) { if (p.type === "month") hm = +p.value; if (p.type === "day") hd = +p.value; });
-      EVTS.forEach(function (e) { if (e[0] === hm && e[1] === hd) out.push([d, e[2], i, e[0] + "." + e[1]]); });
+    var L = loc(), base = ymd(Date.now(), L.tz), out = [];
+    for (var i = 0; i < 400 && out.length < 12; i++) {
+      var d = addDays(base, i), h = hNum(d);
+      EVTS.forEach(function (e) { if (e[0] === h.m && e[1] === h.d) out.push([d, e[2], i, e[0] + "." + e[1]]); });
     }
     var html = '<h2>Événements à venir</h2>' + (out.length ? '<ul class="list">' + out.map(function (x) {
       var dl = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(x[0].y, x[0].m - 1, x[0].d, 12)));
@@ -1620,10 +1620,78 @@
     return { title: "Événements", html: html, back: "#/plus", tab: "#/plus" };
   });
 
-  /* ---------------------------------------------------------------- Tafsir (en construction) */
-  route(/^\/tafsir$/, function () {
-    var html = '<h2>Tafsir (exégèse du Coran)</h2><div class="callout">En construction. Le tafsir sera ajouté à partir d\'une source dont les droits sont établis. En attendant, chaque verset peut être médité et annoté dans « Méditer ».</div><p class="row"><a class="btn" href="#/mediter">Méditer le verset du jour</a><a class="btn alt" href="#/reciter">Ouvrir le Coran</a></p>';
-    return { title: "Tafsir", html: html, back: "#/plus", tab: "#/plus" };
+  /* ---------------------------------------------------------------- Tafsir au quotidien (v2.19)
+     Un sujet par jour civil (366) et 40 sujets liés au calendrier hégirien, prioritaires à leur date. Textes : dossier tafsir/.
+     Le sujet suit la journée, de minuit à minuit, avec la date hégirienne de cette journée (hNum, comme la page Prière). */
+  var TAF = null, TAFM = {}, tafOff = 0, tafAlt = false, tafJour = "";
+  function loadTaf() { if (TAF) return Promise.resolve(TAF); return fetch("tafsir/index.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { TAF = j; return j; }).catch(function () { return null; }); }
+  function loadTafM(f) { if (TAFM[f]) return Promise.resolve(TAFM[f]); return fetch("tafsir/" + f + ".json").then(function (r) { if (!r.ok) throw new Error("tafsir"); return r.json(); }).then(function (j) { TAFM[f] = j; return j; }); }
+  function mj(o) { return dayKey(o).slice(5); }
+  /* Sujets du jour o : le temps fort hégirien d'abord, puis le sujet du jour civil. Entrée : [titre, sourate, verset début, verset fin (Warsh), temps fort] */
+  function tafDe(o) {
+    if (!TAF) return [];
+    var h = hNum(o), a = TAF.hegire[h.m + "." + h.d], c = TAF.jours[mj(o)], out = [];
+    if (a) out.push({ h: 1, k: h.m + "." + h.d, f: "hegire", x: a });
+    if (c) out.push({ h: 0, k: mj(o), f: mj(o).slice(0, 2), x: c });
+    return out;
+  }
+  function jourFmt(o, opt) { opt.timeZone = "UTC"; return new Intl.DateTimeFormat(UIL(), opt).format(new Date(Date.UTC(o.y, o.m - 1, o.d, 12))); }
+  function maj1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function tafTick() { if (tafJour && tafJour !== today()) render(); }
+  var TAFS = { q: ["Al-Qourtoubî", "m. 671 H / 1273", "al-Jâmiʿ li-ahkâm al-Qourʾân"], j: ["Ibn Jouzayy", "m. 741 H / 1340", "at-Tashîl li-ʿouloûm at-tanzîl"], a: ["Ibn ʿÂchoûr", "m. 1973", "at-Tahrîr wa t-tanwîr"] };
+  function tafCorps(t, q, tx) {
+    var x = t.x, sn = x[1], s = q.byN[sn], fr = LK() === "fr", vs = s.v.filter(function (v) { return v[0] >= x[2] && v[0] <= x[3]; }), last = "";
+    var tr0 = vs.map(function (v) { return frOf(sn, v[0], q) || ""; }).filter(Boolean).map(function (x) { return "<div>" + esc(x) + "</div>"; }).join("");
+    var F = 'data-noi18n lang="fr" dir="ltr"';
+    return '<h3 class="taft" ' + F + '>' + esc(x[0]) + '</h3>' +
+      '<div class="card tafv"><div class="ar-line mushaf" lang="ar" dir="rtl">' + vs.map(function (v) { return esc(v[1]); }).join(" ") + '</div>' + (tr0 ? '<div class="trfr">' + tr0 + '</div>' : '') +
+      '<a class="lnk small" href="#/reciter/' + sn + '?a=' + x[2] + '"><span data-noi18n>' + esc(s.fr) + ' · ' + x[2] + (x[3] > x[2] ? '-' + x[3] : '') + '</span></a></div>' +
+      (fr ? '' : '<p class="muted small">Le commentaire est rédigé en français ; les extraits des savants sont donnés en arabe.</p>') +
+      '<p class="tafe" ' + F + '>' + esc(tx.e) + '</p>' +
+      '<div class="callout"><b>À vivre aujourd\'hui</b><div ' + F + '>' + esc(tx.g) + '</div></div>' +
+      '<details class="card fold tafa"><summary><strong>Approfondir</strong></summary>' + tx.c.map(function (c) {
+        var A = TAFS[c[0]], hd = c[0] + c[1], o = '';
+        if (hd !== last) o = '<div class="tafs" ' + F + '><b>' + A[0] + '</b> <span class="muted">(' + A[1] + ')</span><div class="muted small">' + A[2] + ', sur ' + c[1] + '</div></div>';
+        last = hd;
+        return o + '<div class="ar-line tafx" lang="ar" dir="rtl">' + esc(c[2]) + '</div><p ' + F + '>' + esc(c[3]) + '</p>';
+      }).join("") + (tx.n ? '<p class="tafn" ' + F + '>' + esc(tx.n) + '</p>' : '') +
+      '<p class="muted small">Extraits repris mot pour mot de l\'édition numérique Quranic Universal Library (Tarteel), avec la numérotation des versets de cette édition (Hafs). Traductions et explications rédigées pour NÛR. Pour une situation personnelle, interroge ton imam.</p>' + (t.h ? '<p class="muted small">Le jour musulman commence au coucher du soleil, et la nuit précède la journée qui porte sa date.</p>' : '') + '<p class="muted small" data-noi18n>' + noteFr() + '</p></details>';
+  }
+  route(/^\/tafsir$/, function (m, params) {
+    return Promise.all([loadQ(), loadOpt(), loadTaf()]).then(function (res) {
+      var q = res[0]; if (!TAF) throw new Error("tafsir");
+      var choix = params.h && TAF.hegire[params.h] ? { h: 1, k: params.h, f: "hegire", x: TAF.hegire[params.h] } : params.j && TAF.jours[params.j] ? { h: 0, k: params.j, f: params.j.slice(0, 2), x: TAF.jours[params.j] } : null;
+      var o = addDays(ymd(Date.now(), loc().tz), tafOff), L = choix ? [choix] : tafDe(o), t = L[tafAlt && L[1] ? 1 : 0], autre = L[1] ? L[tafAlt ? 0 : 1] : null;
+      tafJour = choix ? "" : today();
+      return loadTafM(t.f).then(function (M) {
+        var html = choix ? '<p class="muted center tafq" data-noi18n>' + esc(tafQuand(t)) + '</p>' :
+          '<div class="datenav"><button class="iconbtn" id="tm" aria-label="Jour précédent">‹</button><div><strong data-noi18n>' + esc(maj1(jourFmt(o, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))) + '</strong><div class="muted" data-noi18n>' + esc(hijriOf(o)) + (t.h && t.x[4] !== "Ramadân" && LK() === "fr" ? ' · ' + esc(t.x[4]) : '') + '</div></div><button class="iconbtn" id="tp" aria-label="Jour suivant">›</button></div>';
+        html += tafCorps(t, q, M[t.k]);
+        if (autre) html += '<p class="center"><button class="lnk" id="talt">' + (autre.h ? "Revenir au sujet du calendrier musulman" : "Lire aussi le sujet du calendrier civil") + '</button></p>';
+        html += '<p class="row between tafp">' + (!choix && tafOff ? '<button class="lnk" id="tj">Revenir à aujourd\'hui</button>' : '<span></span>') + '<a class="lnk" href="#/tafsir/sujets">Tous les sujets</a></p>';
+        return { title: "Tafsir du jour", html: html, back: choix ? "#/tafsir/sujets" : "#/", tab: "#/", bind: function (r) {
+          function b(id, fn) { var e = $(id, r); if (e) e.onclick = function () { fn(); render(); }; }
+          b("#tm", function () { tafOff--; tafAlt = false; }); b("#tp", function () { tafOff++; tafAlt = false; }); b("#tj", function () { tafOff = 0; tafAlt = false; }); b("#talt", function () { tafAlt = !tafAlt; });
+        } };
+      });
+    }).catch(function () { return { title: "Tafsir du jour", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/", tab: "#/" }; });
+  });
+  function tafQuand(t) {
+    var a = t.k.split(t.h ? "." : "-"), lg = (UIL() || "fr").slice(0, 2);
+    return t.h ? a[1] + " " + (HMOIS[lg] || HMOIS.fr)[a[0] - 1] : jourFmt({ y: 2028, m: +a[0], d: +a[1] }, { day: "numeric", month: "long" });
+  }
+  route(/^\/tafsir\/sujets$/, function () {
+    return loadTaf().then(function (T) {
+      if (!T) return { title: "Tous les sujets", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/tafsir", tab: "#/" };
+      function li(t) { return '<li><a href="#/tafsir?' + (t.h ? "h=" : "j=") + t.k + '"><span class="muted small" data-noi18n>' + esc(tafQuand(t)) + '</span><span data-noi18n lang="fr" dir="ltr">' + esc(t.x[0]) + '</span></a></li>'; }
+      var n = +mj(ymd(Date.now(), loc().tz)).slice(0, 2), H = Object.keys(T.hegire).map(function (k) { return { h: 1, k: k, x: T.hegire[k] }; }).sort(function (a, b) { var x = a.k.split("."), y = b.k.split("."); return x[0] - y[0] || x[1] - y[1]; });
+      var html = '<details class="card fold"><summary><strong>Calendrier musulman</strong></summary><ul class="tafl">' + H.map(li).join("") + '</ul></details>' +
+        T.themes.map(function (th, i) {
+          var mm = String(i + 1).padStart(2, "0"), J = Object.keys(T.jours).filter(function (k) { return k.slice(0, 2) === mm; }).sort();
+          return '<details class="card fold"' + (i + 1 === n ? ' open' : '') + '><summary><span><strong data-noi18n>' + esc(maj1(jourFmt({ y: 2028, m: i + 1, d: 1 }, { month: "long" }))) + '</strong><span class="muted small tafth" data-noi18n lang="fr" dir="ltr">' + esc(th[0]) + '</span></span></summary><ul class="tafl">' + J.map(function (k) { return li({ h: 0, k: k, x: T.jours[k] }); }).join("") + '</ul></details>';
+        }).join("");
+      return { title: "Tous les sujets", html: html, back: "#/tafsir", tab: "#/" };
+    });
   });
 
   /* ---------------------------------------------------------------- Cartes de vœux (texte seul, sans représentation d'être vivant) */
@@ -3284,7 +3352,7 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { autoLocate(); scheduleNotifs(); } });
   setInterval(function () {
     if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; if (isChild()) { kidUsed(); S.kidDay.s += 60; } save(); if (kidLocked() && location.hash.indexOf("#/profils") !== 0) render(); }
-    if (location.hash === "" || location.hash === "#/") homeTick();
+    if (location.hash === "" || location.hash === "#/") homeTick(); else if (location.hash === "#/tafsir") tafTick();
   }, 60000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
