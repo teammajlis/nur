@@ -204,8 +204,8 @@
   function phonLine(sn, a, q) { var o = ""; if (phonOn()) { var p = phonOf(OPT, sn, a, q); if (p) o = '<div class="ph" lang="ar-Latn">' + esc(p) + '</div>'; } return o + (typeof frLine === "function" ? frLine(sn, a, q) : ""); }
   function arSeulHTML() { return '<div class="laychk"><label class="chk"><input type="checkbox" class="lyp"' + (phonOn() ? " checked" : "") + '> Phonétique</label><label class="chk"><input type="checkbox" class="lyf"' + (frOn() ? " checked" : "") + '> ' + (LK() === "fr" ? "Français" : (LK() === "ar" ? "Tafsir" : "Traduction")) + '</label></div>'; }
   function bindArSeul(r) {
-    $$(".lyp", r).forEach(function (c) { c.onchange = function () { S.settings.layers = S.settings.layers || {}; S.settings.layers.phon = c.checked; save(); render(); }; });
-    $$(".lyf", r).forEach(function (c) { c.onchange = function () { S.settings.layers = S.settings.layers || {}; S.settings.layers.fr = c.checked; save(); render(); }; });
+    $$(".lyp", r).forEach(function (c) { c.onchange = function () { S.settings.layers = S.settings.layers || {}; S.settings.layers.phon = c.checked; save(); NAV.verse = verseTop($("#main")); render(); }; });
+    $$(".lyf", r).forEach(function (c) { c.onchange = function () { S.settings.layers = S.settings.layers || {}; S.settings.layers.fr = c.checked; save(); NAV.verse = verseTop($("#main")); render(); }; });
   }
   var NOTE_PHON = 'Phonétique : aide à la lecture produite automatiquement à partir du texte Warsh, avec la forme de pause en fin de verset. Elle ne remplace pas l\'écoute d\'un enseignant.';
 
@@ -1116,7 +1116,8 @@
     var m = $("#main"); if (!m) return;
     m.classList.remove("serre", "dense");
     function over() { return m.scrollHeight - m.clientHeight; }
-    var o = over(); if (o < 2 || o > m.clientHeight * .45) return;
+    var o = over(); document.documentElement.classList.toggle("longue", o > m.clientHeight * .45);
+    if (o < 2 || o > m.clientHeight * .45) return;
     m.classList.add("serre"); if (over() < 2) return;
     m.classList.add("dense"); if (over() > 1) m.classList.remove("serre", "dense");
   }
@@ -1427,20 +1428,42 @@
 
   /* ---------------------------------------------------------------- lecteur de sourate */
   var readView = "liste";
+  var LOT = 10, LOTS = null; /* lecteur : versets par lot, et de quoi compléter les lots en attente */
+  /* Premier verset visible sous l'en-tête, dans l'un ou l'autre affichage. */
+  var shown = null; /* dernier verset amené en haut par l'application, tant que la page n'a pas bougé */
+  function verseTop(r) {
+    if (shown && r.contains(shown.el) && Math.abs(r.scrollTop - shown.y) < 4) return shown.a;
+    var top = r.getBoundingClientRect().top + 72, L = $$(".vcard[data-a], .mushaf .v[data-a]", r);
+    if (!L.length || r.scrollTop < 40) return null;
+    for (var i = 0; i < L.length; i++) if (L[i].getBoundingClientRect().bottom > top) return L[i].dataset.a;
+    return null;
+  }
+  function showVerse(a) {
+    if (LOTS) LOTS.verse(a);
+    var el = document.getElementById("v" + a) || $('#main .mushaf .v[data-a="' + a + '"]'); if (!el) return;
+    el.scrollIntoView({ block: "start" }); shown = { a: a, el: el, y: $("#main").scrollTop };
+  }
   route(/^\/reciter\/(\d+)$/, function (m, params) {
     var sn = +m[1];
     return Promise.all([loadQ(), loadOpt()]).then(function (res) {
       var q = res[0], s = q.byN[sn]; if (!s) return { title: "Introuvable", html: '<p>Sourate introuvable.</p>', back: "#/reciter" };
-      var st = stt(), showAr = st.layers.ar !== false, N = s.v.length, rd = kRead(sn), mem = S.hifz[sn] || [];
+      var st = stt(), showAr = st.layers.ar !== false, N = s.v.length;
+      function countHTML() { return '<p class="muted" style="margin:.2rem 0 .4rem">' + esc(nomSens(sn)) + ' · ' + N + ' versets · ' + Math.min(kRead(sn).length, N) + ' lus</p>'; }
       var html = '<div class="row between phead"><h2 style="margin:0">' + sn + '. ' + esc(s.fr) + '</h2><button class="iconbtn" id="rset" aria-label="Paramètres de lecture">' + ICO.gear + '</button></div>' +
-        '<p class="muted" style="margin:.2rem 0 .4rem">' + esc(nomSens(sn)) + ' · ' + N + ' versets · ' + Math.min(rd.length, N) + ' lus</p>' +
-        '<div class="row between" style="margin:0 0 .4rem">' + arSeulHTML() + '<span class="row" style="margin:0"><button class="btn alt small" id="loopb">Boucle</button><button class="btn alt small" id="plays">▶ Écouter la sourate</button></span></div>' + audRowHTML(sn) + readingLine();
+        '<div id="rcount">' + countHTML() + '</div>' +
+        '<div class="row between" style="margin:0 0 .4rem">' + arSeulHTML() + '<span class="row" style="margin:0"><button class="btn alt small" id="loopb">Boucle</button><button class="btn alt small" id="plays">▶ Écouter la sourate</button></span></div>' + audRowHTML(sn) + '<div id="rline">' + readingLine() + '</div>';
       if (readView === "page") {
         html += '<div class="row" style="justify-content:flex-end;margin:.4rem 0"><button class="btn alt" id="fm" aria-label="Réduire la taille du texte">A−</button><button class="btn alt" id="fp" aria-label="Augmenter la taille du texte">A+</button></div>' + readerHTML(s, q, "lecture", false);
       } else {
-        html += (sn !== 9 ? '<article class="vcard bsm">' + (showAr ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(q.basmala) + '</div>' : '') + (phonOn() && window.NUR_PHON ? '<div class="ph" lang="ar-Latn">' + esc(window.NUR_PHON(q.basmala, 0, 0)) + '</div>' : '') + (frOn() && OPT.fr && OPT.fr.basmala ? '<div class="trfr" lang="fr">' + esc(OPT.fr.basmala) + '</div>' : '') + (sn === 1 ? '<div class="vrow"><span class="sp"></span><button class="ib" data-play="0" aria-label="Écouter la basmala">▶</button></div>' : '') + '</article>' : '');
-        html += s.v.map(function (v) {
-          var a = v[0], lu = rd.indexOf(a) >= 0, bm = S.bookmarks.indexOf(sn + ":" + a) >= 0, mm = mem.indexOf(a) >= 0;
+        html += '<div id="vers">' + (sn !== 9 ? '<article class="vcard bsm">' + (showAr ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(q.basmala) + '</div>' : '') + (phonOn() && window.NUR_PHON ? '<div class="ph" lang="ar-Latn">' + esc(window.NUR_PHON(q.basmala, 0, 0)) + '</div>' : '') + (frOn() && OPT.fr && OPT.fr.basmala ? '<div class="trfr" lang="fr">' + esc(OPT.fr.basmala) + '</div>' : '') + (sn === 1 ? '<div class="vrow"><span class="sp"></span><button class="ib" data-play="0" aria-label="Écouter la basmala">▶</button></div>' : '') + '</article>' : '');
+        /* v2.18 : les versets arrivent par lots, le premier tout de suite, les suivants pendant les temps morts : une longue sourate s'ouvre
+           sans attendre. Pas de content-visibility ici : à l'essai, l'élan du doigt s'en trouve raccourci. */
+        html += '<div class="lot">' + s.v.slice(0, LOT).map(verseHTML).join("") + '</div>';
+        for (var l0 = LOT; l0 < N; l0 += LOT) html += '<div class="lot"></div>';
+        html += '</div>';
+      }
+      function verseHTML(v) {
+          var a = v[0], lu = kRead(sn).indexOf(a) >= 0, bm = S.bookmarks.indexOf(sn + ":" + a) >= 0, mm = (S.hifz[sn] || []).indexOf(a) >= 0;
           return '<article class="vcard' + (lu ? " lu" : "") + '" id="v' + a + '" data-a="' + a + '">' + (showAr ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>' : '') + phonLine(sn, a, q) +
             '<div class="vrow"><button class="vpill' + (lu ? " on" : "") + '" data-read="' + a + '" aria-pressed="' + lu + '" aria-label="Verset ' + a + ' sur ' + N + ', marquer comme lu">' + a + '/' + N + ' <span aria-hidden="true">✓</span></button>' + '<button class="pill mem' + (mm ? " on" : "") + '" data-mm="' + a + '" aria-pressed="' + mm + '">mémorisé</button><span class="sp"></span>' +
             '<button class="ib" data-play="' + a + '" aria-label="Écouter le verset ' + a + '">▶</button>' +
@@ -1448,43 +1471,75 @@
             '<button class="ib" data-bm="' + a + '" aria-pressed="' + bm + '" aria-label="' + (bm ? "Retirer le signet" : "Poser un signet") + '">' + (bm ? ICO.bmon : ICO.bm) + '</button>' +
             '<button class="ib" data-sh="' + a + '" aria-label="Partager ce verset">' + ICO.share + '</button>' +
             '<button class="ib" data-more="' + a + '" aria-label="Mémoriser, répéter">' + ICO.more + '</button></div></article>';
-        }).join("");
       }
       html += '<div class="viewtog" role="group" aria-label="Affichage"><button data-view="liste" aria-pressed="' + (readView === "liste") + '" aria-label="Verset par verset">' + ICO.list + '</button><button data-view="page" aria-pressed="' + (readView === "page") + '" aria-label="Page en arabe">' + ICO.book + '</button></div>';
       html += '<div class="row between" style="margin-top:1rem">' + (sn > 1 ? '<a class="btn alt" href="#/reciter/' + (sn - 1) + '">Sourate précédente</a>' : '<span></span>') + (sn < 114 ? '<a class="btn alt" href="#/reciter/' + (sn + 1) + '">Sourate suivante</a>' : '<span></span>') + '</div>' +
         '<p class="muted"><span>Texte : complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + NOTE_PHON + '</span> <span data-noi18n>' + noteFr() + '</span> <span>Récitation : ' + esc(reciter()[1]) + ', riwaya de Warsh, EveryAyah.com.</span></p>';
       return { title: s.fr, html: html, back: "#/reciter", tab: "#/reciter", bind: function (r) {
         bindArSeul(r);
-        $$("[data-play]", r).forEach(function (b) { b.onclick = function () { playVerse(sn, +b.dataset.play); }; });
+        var vers = $("#vers", r); if (vers) bindVers(vers);
         $("#plays", r).onclick = function () { playFrom(sn, 1); };
         $("#loopb", r).onclick = function () { loopSheet(sn, N, 0); }; bindAudRow(r, sn);
         onLeave(function () { if (!/^#\/reciter\/\d+/.test(location.hash)) plStop(); });
         if (PL.sn === sn) setTimeout(plMark, 50);
         $("#rset", r).onclick = function () { coranSettings(q, sn); };
-        $$("[data-view]", r).forEach(function (b) { b.onclick = function () { readView = b.dataset.view; render(); }; });
+        /* changer d'affichage garde le verset en cours de lecture sous les yeux */
+        $$("[data-view]", r).forEach(function (b) { b.onclick = function () { if (readView === b.dataset.view) return; NAV.verse = verseTop(r); readView = b.dataset.view; render(); }; });
         var fm = $("#fm", r), fp = $("#fp", r);
         if (fm) fm.onclick = function () { S.settings.fs = Math.max(.8, +((S.settings.fs || 1) - .1).toFixed(1)); save(); applyTheme(); };
         if (fp) fp.onclick = function () { S.settings.fs = Math.min(1.8, +((S.settings.fs || 1) + .1).toFixed(1)); save(); applyTheme(); };
-        $$("[data-read]", r).forEach(function (b) { b.onclick = function () { var a = +b.dataset.read; kMark(sn, a); S.last = { s: sn, a: a }; save(); creditReading(); render(); }; });
-        $$("[data-mm]", r).forEach(function (b) { b.onclick = function () { var a = +b.dataset.mm, L2 = S.hifz[sn] || [], i = L2.indexOf(a); if (i >= 0) L2.splice(i, 1); else L2.push(a); S.hifz[sn] = L2; revSync(); save(); toast(i >= 0 ? "Verset retiré de la révision." : "Verset mémorisé : il reviendra en révision demain."); render(); }; });
-        $$("[data-bm]", r).forEach(function (b) { b.onclick = function () { var k = sn + ":" + b.dataset.bm, i = S.bookmarks.indexOf(k); if (i >= 0) S.bookmarks.splice(i, 1); else S.bookmarks.push(k); save(); toast(i >= 0 ? "Signet retiré." : "Signet posé."); render(); }; });
-        $$("[data-sh]", r).forEach(function (b) { b.onclick = function () { var a = +b.dataset.sh, v = s.v.filter(function (x) { return x[0] === a; })[0]; share("NÛR", tr("Sourate " + s.fr + " (" + sn + "), verset " + a) + "\n" + (v ? v[1] : "") + "\n" + (phonOf(OPT, sn, a, q) || "")); }; });
-        $$("[data-more]", r).forEach(function (b) { b.onclick = function () {
-          var a = +b.dataset.more, mm = (S.hifz[sn] || []).indexOf(a) >= 0, rep = 0;
-          openSheet("Verset " + a, '<button class="tcard" id="mmem"><span><b>' + (mm ? "Retirer de mes versets mémorisés" : "Marquer comme mémorisé") + '</b></span></button>' +
-            '<button class="tcard" id="mrep"><span><b>Répéter</b><small>Compte tes répétitions avant de réciter de mémoire.</small></span><span class="pill" id="rc">0 / 3</span></button>' +
-            '<button class="tcard" id="mloop"><span><b>Écouter en boucle</b><small>Répéter ce verset ou un passage pour le mémoriser.</small></span></button>' +
-            '<button class="tcard" id="mrec"><span><b>M\'enregistrer</b><small>Réciter, puis comparer avec le récitateur.</small></span></button>' +
-            '<button class="tcard" id="mlu"><span><b>Marquer lus les versets 1 à ' + a + '</b></span></button>', function (w) {
-            $("#mloop", w).onclick = function () { closeSheet(true); loopSheet(sn, N, a); };
-            $("#mrec", w).onclick = function () { closeSheet(true); recSheet(sn, a); };
-            $("#mmem", w).onclick = function () { var L2 = S.hifz[sn] || [], i = L2.indexOf(a); if (i >= 0) L2.splice(i, 1); else L2.push(a); S.hifz[sn] = L2; revSync(); save(); toast(i >= 0 ? "Verset retiré de la révision." : "Verset mémorisé : il reviendra en révision demain."); closeSheet(); render(); };
-            $("#mrep", w).onclick = function () { rep++; $("#rc", w).textContent = rep + " / 3"; if (rep === 3) toast("Trois répétitions : essayez de mémoire."); };
-            $("#mlu", w).onclick = function () { s.v.forEach(function (v) { if (v[0] <= a) kMark(sn, v[0], true); }); S.last = { s: sn, a: a }; save(); creditReading(); closeSheet(); render(); };
-          });
-        }; });
-        if (params.a) { var el = document.getElementById("v" + params.a); if (el) setTimeout(function () { el.scrollIntoView({ block: "center" }); }, 30); }
+        if (params.a) NAV.goto = params.a;
       } };
+      /* Un toucher ne met à jour que le verset concerné et les compteurs, jamais toute la page. */
+      function refresh(a) {
+        var c = document.getElementById("v" + a); if (!c) return;
+        var lu = kRead(sn).indexOf(a) >= 0, mm = (S.hifz[sn] || []).indexOf(a) >= 0, bm = S.bookmarks.indexOf(sn + ":" + a) >= 0;
+        var x = $("[data-read]", c), y = $("[data-mm]", c), w = $("[data-bm]", c);
+        c.classList.toggle("lu", lu); x.classList.toggle("on", lu); x.setAttribute("aria-pressed", lu);
+        y.classList.toggle("on", mm); y.setAttribute("aria-pressed", mm);
+        w.setAttribute("aria-pressed", bm); w.setAttribute("aria-label", tr(bm ? "Retirer le signet" : "Poser un signet")); w.innerHTML = bm ? ICO.bmon : ICO.bm;
+      }
+      function refreshHead() { var c = $("#rcount"), l = $("#rline"); if (c) { c.innerHTML = countHTML(); i18n(c); } if (l) { l.innerHTML = readingLine(); i18n(l); } drawPts(false); }
+      function toggleMem(a) { var L2 = S.hifz[sn] || [], i = L2.indexOf(a); if (i >= 0) L2.splice(i, 1); else L2.push(a); S.hifz[sn] = L2; revSync(); save(); toast(i >= 0 ? "Verset retiré de la révision." : "Verset mémorisé : il reviendra en révision demain."); refresh(a); }
+      function verseSheet(a) {
+        var mm = (S.hifz[sn] || []).indexOf(a) >= 0, rep = 0;
+        openSheet("Verset " + a, '<button class="tcard" id="mmem"><span><b>' + (mm ? "Retirer de mes versets mémorisés" : "Marquer comme mémorisé") + '</b></span></button>' +
+          '<button class="tcard" id="mrep"><span><b>Répéter</b><small>Compte tes répétitions avant de réciter de mémoire.</small></span><span class="pill" id="rc">0 / 3</span></button>' +
+          '<button class="tcard" id="mloop"><span><b>Écouter en boucle</b><small>Répéter ce verset ou un passage pour le mémoriser.</small></span></button>' +
+          '<button class="tcard" id="mrec"><span><b>M\'enregistrer</b><small>Réciter, puis comparer avec le récitateur.</small></span></button>' +
+          '<button class="tcard" id="mlu"><span><b>Marquer lus les versets 1 à ' + a + '</b></span></button>', function (w) {
+          $("#mloop", w).onclick = function () { closeSheet(true); loopSheet(sn, N, a); };
+          $("#mrec", w).onclick = function () { closeSheet(true); recSheet(sn, a); };
+          $("#mmem", w).onclick = function () { closeSheet(); toggleMem(a); };
+          $("#mrep", w).onclick = function () { rep++; $("#rc", w).textContent = rep + " / 3"; if (rep === 3) toast("Trois répétitions : essayez de mémoire."); };
+          $("#mlu", w).onclick = function () { s.v.forEach(function (v) { if (v[0] <= a) kMark(sn, v[0], true); }); S.last = { s: sn, a: a }; save(); creditReading(); closeSheet(); s.v.forEach(function (v) { if (v[0] <= a) refresh(v[0]); }); refreshHead(); };
+        });
+      }
+      function bindVers(box) {
+        var lots = $$(".lot", box), next = 1, off = false;
+        function fill() { if (off || next >= lots.length) return false; lots[next].innerHTML = s.v.slice(next * LOT, (next + 1) * LOT).map(verseHTML).join(""); next++; return next < lots.length; }
+        /* doigt posé ou élan en cours : on attend, sauf si la fin des versets déjà prêts approche */
+        var main = $("#main"), moved = 0; function seen() { moved = performance.now(); }
+        ["touchstart", "touchmove", "scroll"].forEach(function (n) { main.addEventListener(n, seen, { passive: true }); });
+        function stopSeen() { ["touchstart", "touchmove", "scroll"].forEach(function (n) { main.removeEventListener(n, seen); }); }
+        function idle() {
+          if (off) return; if (next >= lots.length) { stopSeen(); return; }
+          if (performance.now() - moved < 160 && main.scrollHeight - main.scrollTop > main.clientHeight * 9) { setTimeout(idle, 80); return; }
+          var go = function () { fill(); idle(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 150 }); else setTimeout(go, 24);
+        }
+        LOTS = { fill: fill, verse: function (a) { while (!document.getElementById("v" + a) && fill()) { /* jusqu'au verset demandé */ } } };
+        var t = setTimeout(idle, 150);
+        onLeave(function () { off = true; clearTimeout(t); stopSeen(); LOTS = null; });
+        box.onclick = function (e) {
+          var b = e.target.closest("button"); if (!b || !box.contains(b)) return; var d = b.dataset, a;
+          if (d.play !== undefined) playVerse(sn, +d.play);
+          else if (d.read) { a = +d.read; kMark(sn, a); S.last = { s: sn, a: a }; save(); creditReading(); refresh(a); refreshHead(); }
+          else if (d.mm) toggleMem(+d.mm);
+          else if (d.bm) { var k = sn + ":" + d.bm, i = S.bookmarks.indexOf(k); if (i >= 0) S.bookmarks.splice(i, 1); else S.bookmarks.push(k); save(); toast(i >= 0 ? "Signet retiré." : "Signet posé."); refresh(+d.bm); }
+          else if (d.sh) { a = +d.sh; var v = s.v.filter(function (x) { return x[0] === a; })[0]; share("NÛR", tr("Sourate " + s.fr + " (" + sn + "), verset " + a) + "\n" + (v ? v[1] : "") + "\n" + (phonOf(OPT, sn, a, q) || "")); }
+          else if (d.more) verseSheet(+d.more);
+        };
+      }
     });
   });
 
@@ -1824,6 +1879,7 @@
   function plMark() {
     $$(".vcard.playing").forEach(function (e) { e.classList.remove("playing"); });
     var it = PL.q[PL.i]; if (!it || !PL.on) return;
+    if (LOTS && it[1]) LOTS.verse(it[1]);
     var el = it[1] === 0 ? document.querySelector(".vcard.bsm") : document.getElementById("v" + it[1]);
     if (el) { el.classList.add("playing"); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
   }
@@ -3266,7 +3322,11 @@
       window.__nurTab = tabIdx(v.tab);
       if (!keepScroll && !params.a) $("#main").scrollTop = 0;
       var place = function () {
-        if (keepScroll) main.scrollTop = y0; else if (restore != null) main.scrollTop = restore;
+        var y = keepScroll ? y0 : restore, vs = NAV.verse; NAV.verse = null;
+        if (vs) showVerse(vs);
+        else if (y != null) { while (LOTS && y > main.scrollHeight - main.clientHeight && LOTS.fill()) { /* la page doit atteindre la position à retrouver */ } main.scrollTop = y; }
+        else if (NAV.goto) showVerse(NAV.goto);
+        NAV.goto = null;
         if (calm) { $$("#main > *").forEach(function (el) { el.style.animation = "none"; }); }
       };
       if (document.fonts && document.fonts.status !== "loaded") setTimeout(function () { fitPage(); place(); }, 60);
