@@ -104,7 +104,7 @@
       match(s, def.settings); s.loc = cleanLoc(s.loc); s.pin = null; s.notif = false;
       ["alerts", "rappels"].forEach(function (k) { if (s[k] !== undefined && !isObj(s[k])) delete s[k]; });
       var mw = d.settings.mawaqit; delete s.mawaqit;
-      if (typeof mw === "string" && mw.length < 500 && /^https?:\/\/[^\s<>"'`\\]+$/.test(mw)) s.mawaqit = mw;
+      if (typeof mw === "string" && mw.length < 500 && /^https:\/\/([\w-]+\.)*mawaqit\.net(\/[^\s<>"'`\\]*)?$/.test(mw)) s.mawaqit = mw;
       if (["fr", "en-US", "en-GB", "zh", "ar"].indexOf(s.lang) < 0) delete s.lang;
     }
     return o;
@@ -139,7 +139,8 @@
       st.profiles.push({ id: id, nom: p.nom, type: p.type, age: p.age, cree: p.cree });
       if (p.id === inc.active || !active) active = id;
     });
-    st.active = active; st.pin = st.pin || inc.pin || null; st.lang = st.lang || inc.lang || undefined; st.onboarded = true;
+    /* un code parental venu d'un lien ne s'impose jamais à un appareil déjà utilisé : il pourrait en fermer les réglages à son propriétaire */
+    st.active = active; st.pin = st.pin || (cur.profiles.length ? null : inc.pin) || null; st.lang = st.lang || inc.lang || undefined; st.onboarded = true;
     return { state: "ok", store: st, added: added };
   }
 

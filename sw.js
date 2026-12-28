@@ -1,5 +1,5 @@
 /* NÛR — service worker : fonctionnement hors ligne (cache de l'application, du texte et de la police). */
-const VERSION = "nur-v2.19.1";
+const VERSION = "nur-v2.19.2";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./prayer.js", "./hegire.js", "./translit.js", "./contenus.js", "./transfert.js", "./passage.html", "./passage.js", "./presence.js", "./seuil.js", "./seuil.css", "./fonts/marcellus.woff2", "./fonts/manrope.woff2", "./fonts/manrope-ext.woff2", "./manifest.webmanifest",
   "./tafsir/index.json", "./tafsir/01.json", "./tafsir/02.json", "./tafsir/03.json", "./tafsir/04.json", "./tafsir/05.json", "./tafsir/06.json", "./tafsir/07.json", "./tafsir/08.json", "./tafsir/09.json", "./tafsir/10.json", "./tafsir/11.json", "./tafsir/12.json", "./tafsir/hegire.json",
@@ -8,15 +8,25 @@ const SHELL = [
 /* Mise à jour légère : les fichiers lourds qui ne changent pas (texte du Coran, police, icônes) sont repris du cache précédent
    au lieu d'être retéléchargés ; les fichiers de langue déjà utilisés sur l'appareil sont rafraîchis. */
 const KEEP = /\/(quran\.json|KFGQPC-Warsh-Uthmanic\.ttf|icon-[^/]*\.png|apple-touch-icon\.png)$/;
+/* v2.19.2 : empreinte (16 premiers caractères du SHA-256) des fichiers repris. Une copie qui ne correspond pas est retéléchargée :
+   sans cela, une correction du texte du Coran n'atteindrait jamais les téléphones déjà installés. À recalculer si l'un de ces fichiers change. */
+const SUMS = { "quran.json": "129387c1bdf365d6", "KFGQPC-Warsh-Uthmanic.ttf": "e6347a1b4cf0ca32", "icon-192.png": "7708194710f9987f", "icon-512.png": "d102dd5cdadb1ec4", "icon-maskable-512.png": "0a854a73c3f19abc", "apple-touch-icon.png": "8e7c9894dc28b77d" };
+async function same(res, path) {
+  const want = SUMS[path.split("/").pop()]; if (!want) return false;
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", await res.clone().arrayBuffer()));
+  return [...d.slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("") === want;
+}
+/* Le cache est commun à toute l'adresse (teammajlis.github.io) : NÛR ne lit et n'efface que les siens. */
+const MINE = /^nur-v/;
 const LANGF = /\/(i18n-(en|zh|ar)\.json|traduction-(en|zh)\.json|tafsir-ar\.json|hafs\.json)$/;
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
-    const c = await caches.open(VERSION), old = (await caches.keys()).filter((k) => k !== VERSION && k !== "nur-audio");
+    const c = await caches.open(VERSION), old = (await caches.keys()).filter((k) => k !== VERSION && MINE.test(k));
     const extra = [];
     for (const k of old) for (const r of await (await caches.open(k)).keys()) if (LANGF.test(new URL(r.url).pathname)) extra.push(r.url);
     await Promise.all(SHELL.map(async (u) => {
       const abs = new URL(u, self.registration.scope).href;
-      if (KEEP.test(new URL(abs).pathname)) { const hit = await caches.match(abs); if (hit) return c.put(abs, hit); }
+      if (KEEP.test(new URL(abs).pathname)) { for (const k of old) { const hit = await (await caches.open(k)).match(abs); if (hit && await same(hit, new URL(abs).pathname)) return c.put(abs, hit); } }
       return c.add(new Request(u, { cache: "no-cache" }));
     }));
     await Promise.all([...new Set(extra)].map((u) => c.add(new Request(u, { cache: "no-cache" })).catch(() => {})));
@@ -25,7 +35,7 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "nur-audio").map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && MINE.test(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

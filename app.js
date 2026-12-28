@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.19.1";
+  var VERSION = "2.19.2";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -300,7 +300,14 @@
     ["Mamoudzou (Mayotte)", -12.7809, 45.2279, "Indian/Mayotte"], ["Moroni (Comores)", -11.7022, 43.2551, "Indian/Comoro"],
     ["Saint-Denis (La Réunion)", -20.8789, 55.4481, "Indian/Reunion"], ["Antananarivo", -18.8792, 47.5079, "Indian/Antananarivo"], ["Montréal", 45.5017, -73.5673, "America/Toronto"]
   ];
-  function loc() { return S.settings.loc || { name: "Paris (lieu par défaut)", lat: 48.8566, lng: 2.3522, tz: "Europe/Paris", def: true }; }
+  /* v2.19.2 : un fuseau que l'appareil ne connaît pas (téléphone ancien, nom récent) rendait tous les écrans d'horaires inutilisables */
+  var TZOK = {}, TZALT = { "Europe/Kyiv": "Europe/Kiev", "America/Nuuk": "America/Godthab", "America/Ciudad_Juarez": "America/Ojinaga", "Asia/Qostanay": "Asia/Almaty", "Pacific/Kanton": "Pacific/Enderbury" };
+  function tzOk(z) { if (TZOK[z] === undefined) { try { new Intl.DateTimeFormat("fr", { timeZone: z }); TZOK[z] = !!z; } catch (e) { TZOK[z] = false; } } return TZOK[z]; }
+  /* le Maroc est resté à l'heure GMT toute l'année depuis le 20 septembre 2026 : un téléphone non mis à jour ajoute encore une heure */
+  var MAROC = { "Africa/Casablanca": 1, "Africa/El_Aaiun": 1 }, marocVieux = null;
+  function marocFaux() { if (marocVieux === null) marocVieux = tzOk("Africa/Casablanca") && new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(new Date(Date.UTC(2027, 5, 21, 12))) !== "12"; return marocVieux; }
+  function tzFor(z) { return MAROC[z] && marocFaux() ? "Africa/Abidjan" : tzOk(z) ? z : tzOk(TZALT[z]) ? TZALT[z] : null; }
+  function loc() { var l = S.settings.loc, z; if (l && (z = tzFor(l.tz)) !== l.tz) l = Object.assign({}, l, { tz: z || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }); return l || { name: "Paris (lieu par défaut)", lat: 48.8566, lng: 2.3522, tz: "Europe/Paris", def: true }; }
   function ymd(ts, tz) {
     var p = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ts));
     var g = function (t) { return +p.filter(function (x) { return x.type === t; })[0].value; };
@@ -1529,7 +1536,7 @@
         var fm = $("#fm", r), fp = $("#fp", r);
         if (fm) fm.onclick = function () { S.settings.fs = Math.max(.8, +((S.settings.fs || 1) - .1).toFixed(1)); save(); applyTheme(); };
         if (fp) fp.onclick = function () { S.settings.fs = Math.min(1.8, +((S.settings.fs || 1) + .1).toFixed(1)); save(); applyTheme(); };
-        if (params.a) NAV.goto = params.a;
+        if (+params.a) NAV.goto = +params.a;
       } };
       /* Un toucher ne met à jour que le verset concerné et les compteurs, jamais toute la page. */
       function refresh(a) {
@@ -1661,13 +1668,14 @@
     return { title: "Conditions", html: html, back: "#/profil" };
   });
   route(/^\/confidentialite$/, function () {
-    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 24 décembre 2026.</p>' +
+    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 28 décembre 2026.</p>' +
       '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, points, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
-      '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, tes coordonnées (latitude et longitude) sont envoyées à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
+      '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, ta position arrondie à environ un kilomètre est envoyée à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
       '<li><b>Recherche de ville (Open-Meteo)</b> : le nom que tu tapes est envoyé à geocoding-api.open-meteo.com pour proposer des villes.</li>' +
       '<li><b>Récitations (EveryAyah)</b> : écouter ou télécharger une sourate demande le fichier audio à everyayah.com.</li>' +
       (OPT && OPT.conf && OPT.conf.presence ? '<li><b>Compteur de présence (Supabase)</b> : pour afficher le nombre de personnes connectées, l\'application envoie à un serveur Supabase un identifiant aléatoire de connexion et l\'endroit où tu te trouves (application ou page de présentation), ainsi qu\'un identifiant aléatoire d\'installation compté une seule fois. Aucun prénom, aucune position, aucune donnée de pratique.</li>' : '') +
+      '<li><b>Hébergement</b> : le serveur qui fournit les pages de NÛR reçoit, comme pour tout site, ton adresse IP. Sur teammajlis.github.io, c\'est celui de GitHub.</li>' +
       '<li><b>Transfert de ta progression</b> : pour passer d\'une adresse de NÛR à une autre, tes données voyagent dans un lien que tu ouvres ou copies toi-même. Elles y sont placées dans une partie que le navigateur n\'envoie à aucun serveur.</li>' +
       '<li><b>Liens que tu ouvres</b> : Mawaqit et WhatsApp ne sont contactés que si tu touches le lien correspondant.</li></ul>' +
       '<p>Ces services reçoivent, comme tout site, ton adresse IP et la requête. NÛR ne leur transmet ni prénom ni identifiant. Leurs propres politiques s\'appliquent : <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>.</p></div>' +
@@ -1987,11 +1995,12 @@
   /* ---------------------------------------------------------------- lieu : recherche mondiale, GPS précis, mise à jour automatique */
   function geoSearch(qs) {
     return fetch("https://geocoding-api.open-meteo.com/v1/search?count=8&language=" + (LK() === "fr" ? "fr" : LK()) + "&format=json&name=" + encodeURIComponent(qs)).then(function (r) { return r.json(); }).then(function (j) {
-      return (j.results || []).map(function (x) { return { name: x.name + (x.admin1 && x.admin1 !== x.name ? ", " + x.admin1 : "") + (x.country ? ", " + x.country : ""), lat: +x.latitude.toFixed(4), lng: +x.longitude.toFixed(4), tz: x.timezone || "UTC" }; });
+      return (j.results || []).map(function (x) { return { name: x.name + (x.admin1 && x.admin1 !== x.name ? ", " + x.admin1 : "") + (x.country ? ", " + x.country : ""), lat: +x.latitude.toFixed(4), lng: +x.longitude.toFixed(4), tz: tzFor(x.timezone) }; }).filter(function (x) { return x.tz; });
     });
   }
+  /* deux décimales (environ un kilomètre) suffisent pour nommer la ville : la position précise ne quitte pas l'appareil */
   function revGeo(lat, lng) {
-    return fetch("https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=" + (LK() === "fr" ? "fr" : LK()) + "&lat=" + lat + "&lon=" + lng).then(function (r) { return r.json(); }).then(function (j) {
+    return fetch("https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=" + (LK() === "fr" ? "fr" : LK()) + "&lat=" + lat.toFixed(2) + "&lon=" + lng.toFixed(2)).then(function (r) { return r.json(); }).then(function (j) {
       var a = j.address || {}; return [a.city || a.town || a.village || a.municipality || a.suburb || a.county, a.country].filter(Boolean).join(", ");
     }).catch(function () { return ""; });
   }
@@ -2016,7 +2025,7 @@
     return '<div class="card"><p style="margin-top:0"><strong>' + esc(L.name) + '</strong><br><span class="muted">' + L.lat.toFixed(4) + ', ' + L.lng.toFixed(4) + ' · ' + esc(L.tz) + (L.acc ? ' · précision ' + L.acc + ' m' : '') + '</span></p>' +
       '<label class="tcard"><span><b>Localisation automatique</b><small>NÛR suit ta position à chaque ouverture, dans n\'importe quelle ville du monde.</small></span><input type="checkbox" class="sw" id="autol"' + (st.autoLoc ? " checked" : "") + '></label>' +
       '<p class="row" style="margin:0"><button class="btn" id="gps">Me localiser maintenant</button></p>' +
-      '<label class="f" for="gq">Rechercher une ville, partout dans le monde</label><div class="row" style="margin:0"><input type="search" id="gq" placeholder="Ex. Dzaoudzi, Dakar, Lyon" style="flex:1"><button class="btn alt" id="gqb">Rechercher</button></div><ul class="list" id="gres"></ul></div>';
+      '<label class="f" for="gq">Rechercher une ville, partout dans le monde</label><div class="row" style="margin:0"><input type="search" id="gq" placeholder="Ex. Dzaoudzi, Dakar, Lyon" style="flex:1"><button class="btn alt" id="gqb">Rechercher</button></div><ul class="list" id="gres"></ul><p class="muted small">Noms de lieux : © contributeurs OpenStreetMap, Open-Meteo et GeoNames.</p></div>';
   }
   function bindLieu(r, done) {
     var st = S.settings;
