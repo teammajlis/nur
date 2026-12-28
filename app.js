@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.20.0";
+  var VERSION = "2.20.1";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -728,6 +728,9 @@
 
   /* ---------------------------------------------------------------- jeûne */
   function hNum(o) { return hegDe(Date.UTC(o.y, o.m - 1, o.d + (S.settings.hijriOffset || 0), 12)); }
+  /* v2.20.1 : jours où aucun jeûne recommandé n'est proposé. Ramaḍân (déjà obligatoire), les deux Aïds, le 2 chawwâl (l'Aïd peut tomber un jour plus tard selon le croissant)
+     et les 11, 12 et 13 dhoû l-ḥidjdja (tachrîq). Toute proposition de jeûne passe par ce filtre. */
+  function jeuneLibre(h) { return h.m !== 9 && !(h.m === 10 && h.d <= 2) && !(h.m === 12 && h.d >= 10 && h.d <= 13); }
   function nextHijri(test, max) {
     var L = loc(), b = ymd(Date.now(), L.tz);
     for (var i = 0; i < (max || 400); i++) { var o = addDays(b, i), h = hNum(o); if (test(h, o, i)) return { o: o, i: i, h: h }; }
@@ -748,8 +751,8 @@
     html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramaḍân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramaḍân suivant.</p></div>' +
       '<h3>Les règles du jeûne</h3>' + J.regles.map(function (x) { return '<details class="card"><summary><strong>' + esc(x[0]) + '</strong></summary><p>' + esc(x[1]) + '</p></details>'; }).join("") +
       '<h3>À la rupture du jeûne</h3>' + formule(J.iftar[0], J.iftar[1], J.iftar[2], J.iftar[3]);
-    var lun = nextHijri(function (x, o) { var wd = new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay(); return wd === 1 || wd === 4; }, 8),
-      bl = nextHijri(function (x) { return x.d >= 13 && x.d <= 15; }, 40), ar = nextHijri(function (x) { return x.m === 12 && x.d === 9; }, 400), ach = nextHijri(function (x) { return x.m === 1 && x.d === 10; }, 400);
+    var lun = nextHijri(function (x, o) { var wd = new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay(); return (wd === 1 || wd === 4) && jeuneLibre(x); }, 50),
+      bl = nextHijri(function (x) { return x.d >= 13 && x.d <= 15 && jeuneLibre(x); }, 70), ar = nextHijri(function (x) { return x.m === 12 && x.d === 9; }, 400), ach = nextHijri(function (x) { return x.m === 1 && x.d === 10; }, 400);
     html += '<h3>Les jeûnes recommandés</h3><div class="card">' + ulist(J.suregatoires) +
       '<div class="rk"><b>' + dSpan(lun) + '</b><span>Prochain lundi ou jeudi</span></div><div class="rk"><b>' + dSpan(bl) + '</b><span>Prochain jour blanc</span></div>' +
       '<div class="rk"><b>' + dSpan(ar) + '</b><span>Jour de ʿArafa</span></div><div class="rk"><b>' + dSpan(ach) + '</b><span>ʿÂchoûrâʾ</span></div><p class="muted small">Dates du calendrier Umm al-Qurâ ; elles peuvent différer d\'un jour selon l\'observation locale du croissant.</p></div>' +
@@ -1025,8 +1028,13 @@
     if (h.m === 10 && h.d === 1) return ["Aïd al-Fiṭr moubârak", "Le jour de la fête de la rupture du jeûne.", "Bukhârî 956", 1];
     if (h.m === 12 && h.d === 10) return ["Aïd al-Aḍḥâ moubârak", "Le jour de la fête du sacrifice.", "Bukhârî 956", 1];
     if (h.m === 9) return ["Ramadân, jour " + h.d, "Le mois où le Coran a été révélé.", "Coran 2:185", 1];
+    if (h.m === 12 && h.d === 9) return ["Jour de ʿArafa", "Pour celui qui n'est pas en pèlerinage, le jeûne de ce jour efface les fautes de l'année passée et de l'année à venir.", "Muslim 1162b", 1];
+    if (h.m === 1 && h.d === 9) return ["Tâsoûʿâʾ", "Il est recommandé de jeûner aujourd'hui et demain, jour de ʿÂchoûrâʾ.", "Muslim 1134a", 1];
+    if (h.m === 1 && h.d === 10) return ["ʿÂchoûrâʾ", "Il est recommandé de jeûner aujourd'hui : ce jeûne efface les fautes de l'année précédente.", "Muslim 1162b", 1];
     if (h.m === 12 && h.d <= 9) return ["Les dix jours de Dhoû al-hijja", "Les œuvres pieuses y sont les plus aimées de Dieu.", "Bukhârî 969", 1];
     if (wd === "Fri") return ["Djoumouʿa moubâraka", t === "femme" || t === "fille" ? "La prière du vendredi n'est pas obligatoire pour la femme ; elle peut y assister. Lis Al-Kahf." : "Pense à la prière du vendredi à la mosquée et à la sourate Al-Kahf.", "Coran 62:9"];
+    if (h.m === 12 && h.d >= 11 && h.d <= 13) return ["Les jours de Tachrîq", "La fête se prolonge : on mange, on boit et on ne jeûne pas.", "Muslim 1141a", 1];
+    if (!jeuneLibre(h)) return null;
     if (h.d >= 13 && h.d <= 15) return ["Les jours blancs", "Il est recommandé de jeûner les 13, 14 et 15 du mois hégirien.", "Tirmidhî 761", 1];
     if (wd === "Mon" || wd === "Thu") return [wd === "Mon" ? "Lundi" : "Jeudi", "Un jour où le jeûne est recommandé, si tu le peux.", "Tirmidhî 747"];
     return null;
