@@ -75,17 +75,33 @@
     STORE.data[id] = d;
     return id;
   }
+  /* v2.20.2 : « Tout effacer » efface aussi les récitations téléchargées, leur liste, les notifications affichées et la mémoire de navigation */
+  async function wipeAll() {
+    plStop(); recOff(); clearTimeout(preT); notifTimers.forEach(clearTimeout); notifTimers = [];
+    [localStorage, sessionStorage].forEach(function (st) { Object.keys(st).forEach(function (k) { if (/^nur[:-]/.test(k) || k === KEY || k === KEY2) st.removeItem(k); }); });
+    Object.keys(RECS).forEach(function (k) { URL.revokeObjectURL(RECS[k]); delete RECS[k]; });
+    TABCACHE = {}; OPT = null; parentOK = 0; NAV.stack = []; NAV.mem = {}; prevHash = "#/bienvenue";
+    STORE = loadStore(); S = curData(); lastRaw = null;
+    try { await caches.delete(AUDC); } catch (e) {}
+    try { var rg = await navigator.serviceWorker.getRegistration(); if (rg) (await rg.getNotifications()).forEach(function (n) { n.close(); }); } catch (e) {}
+  }
   function switchProfile(id) {
     if (STORE.active) STORE.data[STORE.active] = S;
-    STORE.active = id; S = curData(); parentOK = 0; OPT = null; save(); applyTheme(); if (typeof applyLang === "function") applyLang(); scheduleNotifs();
+    STORE.active = id; S = curData(); parentOK = 0; OPT = null; TABCACHE = {}; save(); applyTheme(); if (typeof applyLang === "function") applyLang(); scheduleNotifs();
   }
   /* Code parental : demandé pour sortir d'un profil enfant, ouvrir ses réglages ou déclarer son palier. */
   var parentOK = 0;
   function askPin(msg) {
     if (!STORE.pin) return Promise.resolve(true);
+    /* v2.20.2 : après cinq codes faux, une attente qui double à chaque nouvel échec (de 1 à 15 minutes) ; elle survit à la fermeture de l'application */
+    if (STORE.pinWait && Date.now() < STORE.pinWait && STORE.pinWait - Date.now() <= 9e5) { toast("Trop d'essais : patiente quelques minutes avant de recommencer."); return Promise.resolve(false); }
     return ask({ title: msg || "Code parental", input: true, yes: "Valider" }).then(function (c) {
       if (c == null || c === "") return false;
-      return pinHash(c).then(function (h) { if (h === STORE.pin) return true; toast("Code incorrect."); return false; });
+      return pinHash(c).then(function (h) {
+        if (h === STORE.pin) { if (STORE.pinBad) { STORE.pinBad = 0; STORE.pinWait = 0; save(); } return true; }
+        STORE.pinBad = (STORE.pinBad || 0) + 1; if (STORE.pinBad >= 5) STORE.pinWait = Date.now() + Math.min(15, Math.pow(2, STORE.pinBad - 5)) * 6e4;
+        save(); toast("Code incorrect."); return false;
+      });
     });
   }
   /* v2.11 : fenêtres intégrées à NÛR à la place des boîtes du navigateur (confirmation, code parental) */
@@ -117,6 +133,8 @@
     });
   }
   function askOk(text) { return ask({ title: text, yes: /Supprimer|Effacer/.test(text) ? (/Supprimer/.test(text) ? "Supprimer" : "Effacer") : "Confirmer", danger: /Supprimer|Effacer|zéro/.test(text) }); }
+  /* v2.20.2 : l'espace enfant ouvert depuis un profil adulte se quitte avec le code, quel que soit le chemin (onglet, retour du téléphone, adresse) */
+  function kidZone(v) { try { if (v === undefined) return sessionStorage.getItem("nur:enfant") === "1"; if (v) sessionStorage.setItem("nur:enfant", "1"); else sessionStorage.removeItem("nur:enfant"); } catch (e) {} return false; }
   function guardParent(fn) {
     if (!(isChild() && STORE.pin && Date.now() > parentOK)) return fn();
     return askPin("Code parental (page réservée à l'adulte)").then(function (ok) {
@@ -546,7 +564,9 @@
   }
 
   /* ---------------------------------------------------------------- enregistrer sa récitation (reste sur l'appareil, le temps de la session) */
-  var RECS = {}, recMR = null;
+  var RECS = {}, recMR = null, recN = 0;
+  /* v2.20.2 : le micro se coupe dès que la fenêtre d'enregistrement se ferme ou que la page change */
+  function recOff() { recN++; if (recMR && recMR.state !== "inactive") recMR.stop(); }
   function recSheet(sn, a) {
     var key = sn + ":" + a;
     function body() {
@@ -560,7 +580,9 @@
       var g = $("#rgo", w2), s2 = $("#rstop", w2), rf = $("#rref", w2), me = $("#rme", w2);
       if (g) g.onclick = function () {
         if (!navigator.mediaDevices || !window.MediaRecorder) return toast("L'enregistrement n'est pas disponible sur cet appareil.");
+        var n0 = ++recN;
         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          if (n0 !== recN) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
           var ch = []; recMR = new MediaRecorder(stream);
           recMR.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
           recMR.onstop = function () { stream.getTracks().forEach(function (t) { t.stop(); }); if (RECS[key]) URL.revokeObjectURL(RECS[key]); RECS[key] = URL.createObjectURL(new Blob(ch, { type: recMR.mimeType || "audio/webm" })); recMR = null; refresh(); };
@@ -986,7 +1008,7 @@
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("mwrap")) closeSheet(); });
   var sheetDirty = false;
-  function closeSheet(silent) { var w = document.getElementById("mwrap"); if (w) w.remove(); if (sheetDirty && silent !== true) { sheetDirty = false; render(); } else if (silent === true) sheetDirty = false; }
+  function closeSheet(silent) { var w = document.getElementById("mwrap"); if (w) w.remove(); recOff(); if (sheetDirty && silent !== true) { sheetDirty = false; render(); } else if (silent === true) sheetDirty = false; }
 
   /* ---------------------------------------------------------------- routine du jour, dans l'ordre de MAARIFA */
   var STEPS = [["verset", "Un verset à méditer", 2], ["dhikr", "Un dhikr à répéter", 3], ["hadith", "Un hadith à comprendre", 4], ["lecture", "Quelques versets à lire", 1]];
@@ -1729,7 +1751,7 @@
       '<li><b>Transfert de ta progression</b> : pour passer d\'une adresse de NÛR à une autre, tes données voyagent dans un lien que tu ouvres ou copies toi-même. Elles y sont placées dans une partie que le navigateur n\'envoie à aucun serveur.</li>' +
       '<li><b>Liens que tu ouvres</b> : Mawaqit et WhatsApp ne sont contactés que si tu touches le lien correspondant.</li></ul>' +
       '<p>Ces services reçoivent, comme tout site, ton adresse IP et la requête. NÛR ne leur transmet ni prénom ni identifiant. Leurs propres politiques s\'appliquent : <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>.</p></div>' +
-      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Supprimer mes données » efface tout sur cet appareil. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>';
+      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Tout effacer » supprime tout ce que NÛR a gardé sur cet appareil. Les fichiers exportés et l\'historique du navigateur restent à effacer par toi-même. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>';
     return { title: "Confidentialité", html: html, back: "#/profil" };
   });
 
@@ -2136,6 +2158,7 @@
   route(/^\/carte$/, function (m, params) {
     var f = Math.max(0, Math.min(CARTES.length - 1, +params.f || 0)), msg = (params.m || "").slice(0, 160), sg = (params.s || "").slice(0, 40);
     var html = '<h2>Une carte pour toi</h2><canvas id="cvs" width="1080" height="1080" class="cardprev" aria-label="' + esc(CARTES[f][0] + (msg ? ". " + msg : "")) + '"></canvas>' +
+      (msg || sg ? '<p class="muted small">Message écrit par la personne qui t\'a envoyé ce lien, pas par NÛR. NÛR ne demande jamais d\'argent ni de code par une carte.</p>' : '') +
       '<p class="row"><a class="btn" href="#/cartes">Créer ma carte</a><a class="btn alt" href="#/">Découvrir NÛR</a></p>';
     return { title: "Carte de vœux", html: html, back: STORE.onboarded ? "#/" : null, tab: STORE.onboarded ? "#/" : null, bare: !STORE.onboarded, bind: function (r) { drawCard($("#cvs", r), CARTES[f], msg, sg); } };
   });
@@ -2649,7 +2672,7 @@
       '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
       '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
-      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
+      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><p class="muted small">Le fichier exporté se lit sans mot de passe et contient tous les profils, journal compris : ne l\'envoie à personne.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
       '<div class="card"><h3>Hors ligne</h3><p id="offl" class="muted">Vérification…</p></div>';
     return { title: "Réglages", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       function setLoc(l) { S.settings.loc = l; save(); toast("Lieu enregistré : " + l.name); render(); }
@@ -2695,7 +2718,7 @@
         };
         fr.readAsText(f);
       };
-      $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
+      $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { await wipeAll(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
       var off = $("#offl", r);
       if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
@@ -2943,7 +2966,7 @@
             if (!ok) return;
             var id = b.dataset.del;
             STORE.profiles = STORE.profiles.filter(function (x) { return x.id !== id; }); delete STORE.data[id];
-            if (STORE.active === id) { STORE.active = STORE.profiles[0].id; S = curData(); }
+            if (STORE.active === id) { STORE.active = STORE.profiles[0].id; S = curData(); OPT = null; } TABCACHE = {};
             save(); applyTheme(); toast("Profil supprimé."); render();
           });
         }; });
@@ -3249,7 +3272,7 @@
       [TABS[i - 1], TABS[i + 1]].forEach(function (t) {
         if (!t || TABCACHE[t[0]] || kidLocked()) return;
         var fn = routeFor(t[0]); if (!fn) return;
-        var go = function () { try { Promise.resolve(fn([], {})).then(function (v) { if (v && v.html && !TABCACHE[t[0]]) TABCACHE[t[0]] = v.html; }).catch(function () {}); } catch (e) {} };
+        var T0 = TABCACHE, go = function () { if (T0 !== TABCACHE) return; try { Promise.resolve(fn([], {})).then(function (v) { if (v && v.html && T0 === TABCACHE && !T0[t[0]]) T0[t[0]] = v.html; }).catch(function () {}); } catch (e) {} };
         if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else go();
       });
     }, 1200);
@@ -3419,6 +3442,16 @@
     var raw = location.hash.replace(/^#/, "") || "/", qi = raw.indexOf("?"), path = qi >= 0 ? raw.slice(0, qi) : raw, params = {};
     if (qi >= 0) raw.slice(qi + 1).split("&").forEach(function (kv) { var p = kv.split("="); params[p[0]] = decodeURIComponent(p[1] || ""); });
     if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte" && path !== "/transfert") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} navReplace("#/bienvenue"); return; }
+    if (/^\/enfant(\/|$)/.test(path)) { if (STORE.pin && !isChild()) kidZone(true); }
+    else if (kidZone()) {
+      if (!STORE.pin || isChild()) kidZone(false);
+      else {
+        var voulu = curH(); navReplace("#/enfant");
+        askPin("Code parental").then(function (ok) { if (ok) { kidZone(false); location.hash = voulu; } });
+        return;
+      }
+    }
+    if (!/^\/(reglages|profils|transfert)/.test(path)) parentOK = 0; // rendre le téléphone à l'enfant referme aussitôt les pages de l'adulte
     var found = null;
     if (kidLocked() && path !== "/profils" && path !== "/profils/nouveau") found = [kidLockView, []];
     else for (var i = 0; i < routes.length; i++) { var m = routes[i][0].exec(path); if (m) { found = [routes[i][1], m]; break; } }
@@ -3433,7 +3466,7 @@
       $("#title").innerHTML = v.title === "NÛR" ? 'NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
       var back = $("#back"); back.hidden = !v.back; back.onclick = function () {
         if (v.kid && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
-        else if (v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
+        else if (v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) { kidZone(false); navBack(v.back); } }); }
         else navBack(v.back);
       };
       drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
@@ -3541,9 +3574,14 @@
   window.addEventListener("storage", function (e) { if (e.key === KEY2 || e.key === null) syncStore(); });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { syncStore(); autoLocate(); scheduleNotifs(); } });
   setInterval(function () {
-    if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; if (isChild()) { kidUsed(); S.kidDay.s += 60; } save(); if (kidLocked() && location.hash.indexOf("#/profils") !== 0) render(); }
+    if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; save(); }
     if (location.hash === "" || location.hash === "#/") homeTick(); else if (location.hash === "#/tafsir") tafTick();
   }, 60000);
+  /* v2.20.2 : temps d'écran compté toutes les dix secondes : rouvrir l'application avant la fin de la minute ne l'efface plus */
+  setInterval(function () {
+    if (!STORE.active || !isChild() || document.visibilityState === "hidden") return;
+    kidUsed(); S.kidDay.s += 10; save(); if (kidLocked() && !document.getElementById("kunl") && location.hash.indexOf("#/profils") !== 0) render();
+  }, 10000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
     var hadCtrl = !!navigator.serviceWorker.controller;
