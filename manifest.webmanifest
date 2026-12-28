@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1F2A78",
-  "theme_color": "#131A4A",
+  "background_color": "#0F2140",
+  "theme_color": "#0F2140",
   "icons": [
     {
       "src": "icon-192.png",
@@ -71,11 +71,11 @@
   ],
   "screenshots": [
     {
-      "src": "decouvrir/ecran-quotidien.webp",
+      "src": "decouvrir/ecran-accueil.webp",
       "sizes": "585x1266",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Le Quotidien : prochaine prière et jour particulier"
+      "label": "Le cadran du jour : les prières de ta ville à leur heure"
     },
     {
       "src": "decouvrir/ecran-coran.webp",

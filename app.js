@@ -6,14 +6,14 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.19.2";
+  var VERSION = "2.20.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
   /* ------------------------------------------------------------ état persistant */
   function DEF() {
     return {
-      settings: { method: "MWL", theme: "light", fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant" },
+      settings: { method: "MWL", theme: "dark", look: 20, fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant" },
       last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0, kidStars: 0,
       tidj: { items: [], log: {} },
       days: {}, pts: { pratique: 0, prieres: 0 }, khatm: { read: {}, since: null },
@@ -42,7 +42,15 @@
     return { v: 2, active: null, profiles: [], data: {}, pin: null, onboarded: false };
   }
   var STORE = loadStore();
-  function curData() { return STORE.active && STORE.data[STORE.active] ? merge(DEF(), STORE.data[STORE.active]) : DEF(); }
+  /* v2.20 : l'apparence Astrolabe s'ouvre en nuit lapis. « Clair » était la valeur posée d'office sur tous les profils : elle passe une seule fois à « Sombre »,
+     avec un mot d'explication sur l'accueil ; le choix fait ensuite dans les réglages est toujours gardé. Rien d'autre n'est modifié dans les données. */
+  function curData() {
+    var o = STORE.active && STORE.data[STORE.active]; if (!o) return DEF();
+    var d = merge(DEF(), o);
+    var os = o.settings || {};
+    if (!os.look) { d.settings.look = 20; if (!os.theme || os.theme === "light") d.settings.theme = "dark"; if (STORE.onboarded) d.settings.lookNote = 1; }
+    return d;
+  }
   var S = curData(), lastRaw = null;
   try { lastRaw = localStorage.getItem(KEY2); } catch (e) {}
   function save() {
@@ -62,7 +70,7 @@
   function isChild(p) { p = p || prof(); return !!p && (p.type === "garcon" || p.type === "fille"); }
   function addProfile(o) {
     var id = "p" + Date.now().toString(36), d = DEF(), cur = STORE.active ? S.settings : null;
-    if (cur) { d.settings.loc = cur.loc; d.settings.method = cur.method; d.settings.offsets = cur.offsets; d.settings.hijriOffset = cur.hijriOffset; d.settings.theme = cur.theme; d.settings.customFajr = cur.customFajr; d.settings.customIsha = cur.customIsha; }
+    if (cur) { d.settings.loc = cur.loc; d.settings.method = cur.method; d.settings.offsets = cur.offsets; d.settings.hijriOffset = cur.hijriOffset; d.settings.theme = cur.theme; d.settings.look = 20; d.settings.customFajr = cur.customFajr; d.settings.customIsha = cur.customIsha; }
     STORE.profiles.push({ id: id, nom: o.nom || "", type: o.type || "adulte", age: o.age || null, cree: Date.now() });
     STORE.data[id] = d;
     return id;
@@ -696,7 +704,7 @@
   function femmeVisible() { var p = prof(); return !!p && (p.type === "femme" || p.type === "adulte"); }
   function daysBetween(k1, k2) { var a = k1.split("-"), b = k2.split("-"); return Math.round((Date.UTC(+b[0], b[1] - 1, +b[2]) - Date.UTC(+a[0], a[1] - 1, +a[2])) / 864e5); }
   route(/^\/femme$/, function () {
-    var F = NC().femme; if (!F) return { title: "Femme", html: "", back: "#/plus" };
+    var F = NC().femme; if (!F) return { title: "Femme", html: "", back: "#/aimer", tab: "#/aimer" };
     S.femme = S.femme || { pause: false, type: "hayd", debut: null, hist: [] };
     var f = S.femme, t = today(), jours = f.pause && f.debut ? daysBetween(f.debut, t) + 1 : 0, max = f.type === "nifas" ? 60 : 15;
     var html = '<h2>Espace femme</h2>' + ECOLE() + '<p>' + esc(F.intro) + '</p>' +
@@ -710,7 +718,7 @@
       '</div>' +
       F.sections.map(function (s) { return '<details class="card"><summary><strong>' + esc(s[0]) + '</strong></summary>' + s[1].map(function (p) { return '<p>' + esc(p) + '</p>'; }).join("") + '</details>'; }).join("") +
       '<p><a class="btn alt" href="#/guide?t=wudu">Guide du grand lavage et des ablutions</a></p>' + srcList(F.sources);
-    return { title: "Espace femme", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+    return { title: "Espace femme", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
       $$("[data-ft]", r).forEach(function (b) { b.onclick = function () { f.type = b.dataset.ft; save(); render(); }; });
       var g = $("#fgo", r); if (g) g.onclick = function () { f.pause = true; f.debut = t; save(); toast("Pause commencée."); render(); };
       var e = $("#fend", r); if (e) e.onclick = function () { f.hist = f.hist || []; f.hist.push({ d1: f.debut || t, d2: t, t: f.type }); f.pause = false; f.debut = null; save(); toast("Pause terminée : pense au grand lavage avant de reprendre la prière."); render(); };
@@ -728,7 +736,7 @@
   function dLabel(x) { if (!x) return "—"; var s = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(Date.UTC(x.o.y, x.o.m - 1, x.o.d, 12))); return x.i === 0 ? tr("aujourd'hui") + " (" + s + ")" : s; }
   function dSpan(x) { return '<span data-noi18n>' + esc(dLabel(x)) + '</span>'; }
   route(/^\/jeune$/, function () {
-    var J = NC().jeune; if (!J) return { title: "Jeûne", html: "", back: "#/plus" };
+    var J = NC().jeune; if (!J) return { title: "Jeûne", html: "", back: "#/apprendre", tab: "#/apprendre" };
     S.jeune = S.jeune || { r: {}, qada: 0 };
     var L = loc(), b = ymd(Date.now(), L.tz), T = timesFor(L, b), h = hNum(b), ram = h.m === 9, yk = String(h.y), R = S.jeune.r[yk] = S.jeune.r[yk] || {};
     var nR = 0; Object.keys(R).forEach(function (k) { if (R[k]) nR++; });
@@ -746,7 +754,7 @@
       '<div class="rk"><b>' + dSpan(lun) + '</b><span>Prochain lundi ou jeudi</span></div><div class="rk"><b>' + dSpan(bl) + '</b><span>Prochain jour blanc</span></div>' +
       '<div class="rk"><b>' + dSpan(ar) + '</b><span>Jour de ʿArafa</span></div><div class="rk"><b>' + dSpan(ach) + '</b><span>ʿÂchoûrâʾ</span></div><p class="muted small">Dates du calendrier Umm al-Qurâ ; elles peuvent différer d\'un jour selon l\'observation locale du croissant.</p></div>' +
       '<h3>Zakât al-fiṭr</h3><div class="card">' + ulist(J.fitr) + '</div><p><a class="btn alt" href="#/zakat">Calculer la zakât sur les biens</a></p>' + srcList(J.sources);
-    return { title: "Jeûne", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+    return { title: "Jeûne", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
       $$("[data-jd]", r).forEach(function (b2) { b2.onclick = function () { var d = b2.dataset.jd; if (R[d]) delete R[d]; else R[d] = 1; save(); render(); }; });
       $("#qm", r).onclick = function () { S.jeune.qada = Math.max(0, (S.jeune.qada || 0) - 1); save(); render(); };
       $("#qp", r).onclick = function () { S.jeune.qada = (S.jeune.qada || 0) + 1; save(); render(); };
@@ -768,7 +776,7 @@
   }
   function money(x, cur) { return new Intl.NumberFormat(UIL(), { maximumFractionDigits: 2 }).format(Math.round(x * 100) / 100) + " " + cur; }
   route(/^\/zakat$/, function () {
-    var Z = NC().zakat; if (!Z) return { title: "Zakât", html: "", back: "#/plus" };
+    var Z = NC().zakat; if (!Z) return { title: "Zakât", html: "", back: "#/apprendre", tab: "#/apprendre" };
     S.zakat = S.zakat || { cur: "€", base: "or", pg: "", ps: "", ep: "", met: "", mar: "", cre: "", det: "", hawl: false };
     var z = S.zakat;
     function f(id, lab, val, help) { return '<label class="f" for="' + id + '">' + lab + '</label><input id="' + id + '" inputmode="decimal" value="' + esc(val || "") + '">' + (help ? '<small class="muted">' + help + '</small>' : ''); }
@@ -779,7 +787,7 @@
       f("zep", "Épargne et liquidités", z.ep) + f("zmet", "Valeur de l'or et de l'argent possédés", z.met) + f("zmar", "Marchandises destinées à la vente", z.mar) + f("zcre", "Créances que l'on est sûr de recouvrer", z.cre) + f("zdet", "Dettes à payer immédiatement", z.det) +
       '<label class="tcard"><span><b>Ces biens sont possédés depuis une année lunaire complète</b></span><input type="checkbox" class="sw" id="zhawl"' + (z.hawl ? " checked" : "") + '></label>' +
       '<div id="zres" class="zres"></div></div>' + '<h3>À savoir</h3><div class="card">' + ulist(Z.regles) + '</div><div class="callout">' + esc(Z.note) + '</div>' + srcList(Z.sources);
-    return { title: "Zakât", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+    return { title: "Zakât", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
       function calc() {
         ["pg", "ps", "ep", "met", "mar", "cre", "det"].forEach(function (k) { var e = $("#z" + k, r); if (e) z[k] = e.value; });
         z.cur = $("#zcur", r).value; z.hawl = $("#zhawl", r).checked; save();
@@ -835,14 +843,12 @@
       var force = /[?&]seuil=1/.test(location.search);
       if (!force && (navigator.webdriver || location.hash.replace(/^#/, "") !== "" || (S && S.settings && S.settings.seuil === false))) return;
       if (!window.NurEmblem) return;
-      var L = loc(), T = timesFor(L, ymd(Date.now(), L.tz)), mo = moment0(), M = MOM[mo] || MOM.jour, motes = "", i, last = "", done = false, svgE, pn, pt, cdv;
-      for (i = 0; i < 26; i++) { var z = (2 + rnd(i + 700) * 2.6).toFixed(1); motes += '<i style="left:' + (rnd(i + 300) * 100).toFixed(1) + '%;--dx:' + ((rnd(i + 400) - .5) * 70).toFixed(0) + 'px;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (10 + rnd(i + 500) * 10).toFixed(1) + 's;animation-delay:' + (-rnd(i + 600) * 16).toFixed(1) + 's"></i>'; }
+      var L = loc(), T = timesFor(L, ymd(Date.now(), L.tz)), mo = moment0(), M = MOM[mo] || MOM.jour, last = "", done = false, svgE, pn, pt, cdv;
       var el = document.createElement("div"); el.id = "seuil"; el.dataset.m = mo; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", tr("Accueil de NÛR"));
-      el.innerHTML = '<div class="s-motes" aria-hidden="true">' + motes + '</div>' +
-        '<div class="s-top"><span><span class="ar" lang="ar">نور</span> · NÛR</span><span class="s-hij" data-noi18n>' + esc(hijriStr()) + '</span></div>' +
+      el.innerHTML = '<div class="s-top"><span><span class="ar" lang="ar">نور</span> · NÛR</span><span class="s-hij" data-noi18n>' + esc(hijriStr()) + '</span></div>' +
         '<div class="s-mid"><div class="s-emb">' + NurEmblem.svg({}) + '</div><h1 class="s-name" data-noi18n>NÛR</h1><p class="s-tag">La lumière du Coran, à chaque heure du jour.</p>' +
         '<p class="s-mom" data-noi18n>' + esc(tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1])) + '</p></div>' +
-        '<div class="s-bot"><span class="s-hz" aria-hidden="true"></span><div class="s-pr"><div><small>Prochaine prière</small><b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
+        '<div class="s-bot"><div class="s-pr"><div><small>Prochaine prière</small><b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
         '<button class="s-go" type="button"><span>Ouvrir NÛR</span>' + ICO.arrow + '</button>' +
         (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
           '<div class="s-how" hidden><strong>' + (seuilIOS() ? 'Sur iPhone et iPad' : 'Depuis ton navigateur') + '</strong><ol>' + (seuilIOS() ?
@@ -850,7 +856,7 @@
             '<li>Ouvre le menu du navigateur (les trois points).</li><li>Choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</li><li>Confirme : NÛR rejoint tes applications.</li>') + '</ol></div>') +
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
-      document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#131A4A"); i18n(el);
+      document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#0F2140"); i18n(el);
       loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
       function p2(n) { return String(n).padStart(2, "0"); }
       function tick() {
@@ -863,7 +869,7 @@
       function go() {
         if (done) return; done = true; clearInterval(iv);
         if (STORE.onboarded && location.hash !== "#/" && location.hash !== "") location.hash = "#/";
-        el.classList.add("out"); document.body.classList.remove("seuil-on"); barFromTop(); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 850);
+        el.classList.add("out"); document.body.classList.remove("seuil-on"); barFromTop(); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
       }
       var ib = el.querySelector(".s-inst"), how = el.querySelector(".s-how");
       if (ib) ib.onclick = function (ev) {
@@ -929,6 +935,8 @@
     lantern: ["M8.5 8h7M9 8l-1.75 4.75L9 18h6l1.75-5.25L15 8M8.5 18h7M10 20.75h4V18h-4zM9 8c.3-2 1.6-3 3-3.5 1.4.5 2.7 1.5 3 3.5M12 4.5V2.75", "M12 10.25c1.4 1.6 1.4 3.2 0 4.75-1.4-1.55-1.4-3.15 0-4.75z"],
     refresh: ["M19.75 10.5A8 8 0 0 0 5.3 7.5L4 9.25M4.25 13.5A8 8 0 0 0 18.7 16.5L20 14.75", "M4 5v4.25h4.25M20 19v-4.25h-4.25"],
     mail: ["M5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7A1.5 1.5 0 0 1 5 5.5z", "M4 6.25l8 6.5 8-6.5"],
+    onde: ["M4 14v-4M8 17V7M16 17V7M20 14v-4", "M12 20V4"],
+    eclat: ["M12 3L14.6 9.4L21 12L14.6 14.6L12 21L9.4 14.6L3 12L9.4 9.4Z", "M12 10.5L13.5 12L12 13.5L10.5 12Z"],
     heart: ["M12 20S4 15.3 4 9.4A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 20 9.4C20 15.3 12 20 12 20z", "M7 9.75A1.9 1.9 0 0 1 8.9 7.85"],
     layers: ["M12 3.5L20.5 8 12 12.5 3.5 8z", "M3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"],
     cal: ["M5.5 5h13A1.5 1.5 0 0 1 20 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V6.5A1.5 1.5 0 0 1 5.5 5zM4 9.5h16M8 3v3.5M16 3v3.5", "M14.5 16.3a3 3 0 1 1-2.3-4.3 2.5 2.5 0 0 0 2.3 4.3z"],
@@ -978,7 +986,7 @@
   function closeSheet(silent) { var w = document.getElementById("mwrap"); if (w) w.remove(); if (sheetDirty && silent !== true) { sheetDirty = false; render(); } else if (silent === true) sheetDirty = false; }
 
   /* ---------------------------------------------------------------- routine du jour, dans l'ordre de MAARIFA */
-  var STEPS = [["verset", "Réfléchis sur ton verset du jour", 2], ["dhikr", "Souviens-toi de Dieu avec le dhikr", 3], ["hadith", "Médite sur un hadith", 4], ["lecture", "Lis ta dose quotidienne de Coran", 1]];
+  var STEPS = [["verset", "Un verset à méditer", 2], ["dhikr", "Un dhikr à répéter", 3], ["hadith", "Un hadith à comprendre", 4], ["lecture", "Quelques versets à lire", 1]];
   function activeSteps() { var r = stt().routine; return STEPS.filter(function (s) { return s[0] === "verset" || r[s[0]] !== false; }); }
   function firstPos(d) { var A = activeSteps(); for (var i = 0; i < A.length; i++) if (!d.f[A[i][0]]) return i + 1; return A.length + 1; }
   function posOf(k) { var A = activeSteps(); for (var i = 0; i < A.length; i++) if (A[i][0] === k) return i + 1; return 1; }
@@ -1003,11 +1011,11 @@
     return "nuit";
   }
   var MOM = {
-    aube: ["L'aube se lève", "Commence par le Fajr, puis un verset court.", "#/reciter/112", "Lire une sourate courte", "scene-fajr"],
-    matin: ["Belle matinée", "Le bon moment pour apprendre une leçon.", "#/apprendre", "Ouvrir mon parcours", "scene-day"],
-    jour: ["Au cœur de la journée", "Une pause brève : un dhikr, puis tu reprends.", "#/dhikr", "Faire mon dhikr", "scene-day"],
-    soir: ["Le soleil se couche", "Le temps de la gratitude et du bilan du jour.", "#/aimer", "Gratitude et invocations", "scene-maghrib"],
-    nuit: ["Douce nuit", "Lis Âyat al-Koursî avant de dormir, puis repose-toi.", "#/reciter/2?a=253", "Lire Âyat al-Koursî", "scene-isha"]
+    aube: ["L'aube se lève", "Commence par le Fajr, puis un verset court.", "#/reciter/112", "Lire une sourate courte"],
+    matin: ["Belle matinée", "Le bon moment pour apprendre une leçon.", "#/apprendre", "Ouvrir mon parcours"],
+    jour: ["Au cœur de la journée", "Une pause brève : un dhikr, puis tu reprends.", "#/dhikr", "Faire mon dhikr"],
+    soir: ["Le soleil se couche", "Le temps de la gratitude et du bilan du jour.", "#/aimer", "Gratitude et invocations"],
+    nuit: ["Douce nuit", "Lis Âyat al-Koursî avant de dormir, puis repose-toi.", "#/reciter/2?a=253", "Lire Âyat al-Koursî"]
   };
   var MOMK = {
     aube: "La lanterne s'allume avec le jour !", matin: "Prêt pour une petite leçon ?", jour: "Une étoile t'attend aujourd'hui.", soir: "Raconte ce qui t'a rendu heureux aujourd'hui.", nuit: "Récite Al-Ikhlâṣ avant de dormir."
@@ -1023,12 +1031,8 @@
     if (wd === "Mon" || wd === "Thu") return [wd === "Mon" ? "Lundi" : "Jeudi", "Un jour où le jeûne est recommandé, si tu le peux.", "Tirmidhî 747"];
     return null;
   }
-  function skyFx() {
-    if (document.querySelector(".skyfx")) return;
-    var d = document.createElement("div"), h = "<b></b>"; d.className = "skyfx"; d.setAttribute("aria-hidden", "true");
-    for (var i = 0; i < 26; i++) h += '<i style="left:' + (rnd(i + 7) * 100).toFixed(1) + '%;top:' + (rnd(i + 70) * 100).toFixed(1) + '%;animation-delay:' + (rnd(i + 170) * 4).toFixed(2) + 's"></i>';
-    h += '<span class="sk-cloud c1"></span><span class="sk-cloud c2"></span><svg class="sk-city" viewBox="0 0 400 60" preserveAspectRatio="xMidYMax slice"><path d="M0 46h400v14h-400ZM14 38h46v10h-46ZM25.3 38C20.8 30.9 27.6 24.4 37 21C46.4 24.4 53.2 30.9 48.7 38ZM36.8 15.6h0.4v5.9h-0.4ZM36.1 20.1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM36.3 18.4a0.7 0.7 0 1 0 1.3 0a0.7 0.7 0 1 0 -1.3 0ZM36.5 16.9a0.5 0.5 0 1 0 0.9 0a0.5 0.5 0 1 0 -0.9 0ZM70 16h15v34h-15ZM70.6 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM74.3 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM78.1 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM81.8 16v-1.4l1.3 -1.4l1.3 1.4v1.4ZM73.5 7h8v9h-8ZM73.9 7C72.5 4.5 74.6 2.2 77.5 1C80.4 2.2 82.5 4.5 81.1 7ZM92 34h76v14h-76ZM92.8 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM98.2 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM103.7 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM109.1 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM114.5 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM120 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM125.4 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM130.8 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM136.2 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM141.7 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM147.1 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM152.5 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM158 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM163.4 34v-1.6l1.9 -1.6l1.9 1.6v1.6ZM112.9 32C106.2 21.5 116.3 12 130 7C143.7 12 153.8 21.5 147.1 32ZM129.8 0.7h0.5v6.8h-0.5ZM129 5.9a1 1 0 1 0 2.1 0a1 1 0 1 0 -2.1 0ZM129.2 3.9a0.8 0.8 0 1 0 1.5 0a0.8 0.8 0 1 0 -1.5 0ZM129.5 2.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM186 40h40v8h-40ZM196.1 40C192.2 34.1 198.1 28.8 206 26C213.9 28.8 219.8 34.1 215.9 40ZM240 22h12v28h-12ZM240.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM244.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM248.6 22v-1.4l1.4 -1.4l1.4 1.4v1.4ZM243 14h6v8h-6ZM242.8 14C241.6 11.5 243.5 9.2 246 8C248.5 9.2 250.4 11.5 249.2 14ZM258 36h66v12h-66ZM258.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM264.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM269.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM275.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM280.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM286.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM291.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM297.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM302.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM308.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM313.8 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM319.3 36v-1.6l1.9 -1.6l1.9 1.6v1.6ZM276.6 34C271 24.8 279.5 16.4 291 12C302.5 16.4 311 24.8 305.4 34ZM290.8 5.7h0.5v6.8h-0.5ZM290 10.9a1 1 0 1 0 2.1 0a1 1 0 1 0 -2.1 0ZM290.2 8.9a0.8 0.8 0 1 0 1.5 0a0.8 0.8 0 1 0 -1.5 0ZM290.5 7.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM340 40h44v8h-44ZM344.8 40C342 35.4 346.2 31.2 352 29C357.8 31.2 362 35.4 359.2 40ZM363.8 40C361 35.4 365.2 31.2 371 29C376.8 31.2 381 35.4 378.2 40Z"/></svg>';
-    d.innerHTML = h; document.body.insertBefore(d, document.body.firstChild);
+  function momBar() {
+    if (document.getElementById("momline")) return;
     var ml = document.createElement("div"); ml.id = "momline"; ml.setAttribute("role", "note"); document.body.appendChild(ml);
     setInterval(function () { document.body.dataset.moment = moment0(); momLine(); }, 60000);
   }
@@ -1045,7 +1049,7 @@
     [[-1, .82], [-.58, .34], [-.24, .5], [.06, -.08], [.4, .08], [.62, -.46], [1, -.88]]
   ];
   function constSVG(n, big) {
-    var W = 320, H = big ? 110 * Math.max(1, Math.min(3, Math.ceil(n / 21))) : 150, R = big ? 36 : 44, line = "", ghost = "", dots = "", halo = "", tw = "", bg = "", i, k;
+    var W = 320, H = big ? 110 * Math.max(1, Math.min(3, Math.ceil(n / 21))) : 150, R = big ? 36 : 44, line = "", ghost = "", dots = "", tw = "", bg = "", i, k;
     function f(v) { return +v.toFixed(1); }
     function at(i) { var g = Math.floor(i / 7), p = FIG[g % 4][i % 7]; return [f(55 + (g % 3) * 105 + p[0] * R), f((big ? 55 + Math.floor(g / 3) % 3 * 110 : 75) + p[1] * R)]; }
     function c(p, r) { return "M" + f(p[0] - r) + " " + p[1] + "a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 " + -2 * r + " 0z"; }
@@ -1054,14 +1058,14 @@
       var p = at(i), j = i % 7, seg = j ? "M" + at(i - 1) + "L" + p : "";
       if (j === 6 && Math.floor(i / 7) % 4 < 2) seg += "L" + at(i - 6);
       if (i >= n) { ghost += seg + c(p, 1.6); continue; }
-      line += seg; halo += c(p, 6);
+      line += seg;
       if (j === 6) tw += '<path class="tw" d="M' + p[0] + " " + f(p[1] - 8) + "Q" + p + " " + f(p[0] + 8) + " " + p[1] + "Q" + p + " " + p[0] + " " + f(p[1] + 8) + "Q" + p + " " + f(p[0] - 8) + " " + p[1] + "Q" + p + " " + p[0] + " " + f(p[1] - 8) + 'z"/>';
       else dots += c(p, 2.2);
     }
     for (k = 0; k < 46; k++) bg += c([Math.round(rnd(k + 500) * W), Math.round(rnd(k + 900) * H)], k % 5 ? .5 : .9);
-    return '<svg class="constel" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs><radialGradient id="cbg" cx=".5" cy="0" r="1.1"><stop stop-color="#33429F"/><stop offset=".6" stop-color="#1C2566"/><stop offset="1" stop-color="#121A4A"/></radialGradient></defs><rect width="' + W + '" height="' + H + '" rx="16" fill="url(#cbg)"/>' +
-      '<path d="' + bg + '" fill="#fff" opacity=".35"/><path d="' + ghost + '" fill="none" stroke="#C9D2FF" stroke-width=".7" stroke-dasharray="1.5 2.5" opacity=".75"/>' +
-      '<path d="' + line + '" fill="none" stroke="#E9C46A" stroke-opacity=".6" stroke-width=".8" stroke-linejoin="round"/><path d="' + halo + '" fill="#FFE9A8" opacity=".14"/><path d="' + dots + '" fill="#FFF1C4"/><g fill="#FFF8E4">' + tw + '</g></svg>';
+    return '<svg class="constel" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><rect width="' + W + '" height="' + H + '" rx="10" fill="#234A86"/>' +
+      '<path d="' + bg + '" fill="#D5DFEA" opacity=".4"/><path d="' + ghost + '" fill="none" stroke="#D5DFEA" stroke-width=".7" stroke-dasharray="1.5 2.5" opacity=".75"/>' +
+      '<path d="' + line + '" fill="none" stroke="#E6BE6A" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/><path d="' + dots + '" fill="#FAF6EC"/><g fill="#E6BE6A">' + tw + '</g></svg>';
   }
   route(/^\/constellation$/, function () {
     var n = stars().length, nc = Math.floor(n / 7);
@@ -1069,7 +1073,7 @@
       '<div class="projG" style="margin-top:.8rem"><div><b>' + n + '</b><span>étoiles allumées</span></div><div><b>' + nc + '</b><span>constellations</span></div></div>' +
       (n > 63 ? '<p class="muted small">Les 63 dernières étoiles sont affichées.</p>' : '') +
       '<p class="muted small" style="margin-top:.8rem">Une étoile manquée ne s\'éteint jamais : ton ciel ne fait que grandir.</p><button class="btn alt" id="csh">Partager mon ciel</button>';
-    return { title: "Constellation", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+    return { title: "Constellation", html: html, back: "#/", tab: "#/", bind: function (r) {
       $("#csh", r).onclick = function () { var t = tr("J'ai allumé {0} étoiles avec NÛR.").replace("{0}", n); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else { try { navigator.clipboard.writeText(t); toast("Texte copié."); } catch (e) {} } };
     } };
   });
@@ -1079,7 +1083,7 @@
       '<div class="pill gold" style="display:inline-block;margin:.3rem 0 .8rem">' + k + ' / 99</div><div class="ngrid">' + N.map(function (x, i) {
         return i < k ? '<details class="ncard"><summary><span class="nn">' + (i + 1) + '</span><span class="nar" lang="ar" dir="rtl">' + esc(x[0]) + '</span><span class="ph">' + esc(x[1]) + '</span></summary><p>' + esc(x[2]) + '</p></details>' : '<div class="ncard locked"><span class="nn">' + (i + 1) + '</span><span class="nar" aria-hidden="true">✧</span></div>';
       }).join("") + '</div>';
-    return { title: "99 noms", html: html, back: "#/plus", tab: "#/plus" };
+    return { title: "99 noms", html: html, back: "#/mediter", tab: "#/mediter" };
   });
   var GLY = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي".split(""), jeu = null;
   function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -1088,7 +1092,7 @@
     var html = '<h2>Jeux d\'apprentissage</h2><p class="muted">Pour apprendre en jouant, quelques minutes. Pas de classement, pas de chrono.</p>' +
       '<a class="card plain-link hcard" href="#/jeux/lettre"><span class="oi">' + ic("glossary", 22) + '</span><div><strong>Reconnais la lettre</strong><div class="muted">Trouve le nom de la lettre arabe.</div></div></a>' +
       '<a class="card plain-link hcard" href="#/jeux/ordre"><span class="oi">' + ic("quran", 22) + '</span><div><strong>Remets la sourate dans l\'ordre</strong><div class="muted">Touche les versets du premier au dernier.</div></div></a>';
-    return { title: "Jeux", html: html, back: "#/plus", tab: "#/plus" };
+    return { title: "Jeux", html: html, back: "#/apprendre", tab: "#/apprendre" };
   });
   route(/^\/jeux\/lettre$/, function () {
     var Nm = NC().lettresAr || [];
@@ -1096,7 +1100,7 @@
     var html = '<h2>Reconnais la lettre</h2><div class="glyph" lang="ar">' + GLY[jeu.i] + '</div><div class="ogrid">' + jeu.op.map(function (k) {
       return '<button class="ocell gopt' + (jeu.ok !== null && k === jeu.i ? " done" : "") + (jeu.ok === false && k === jeu.pick ? " bad" : "") + '" data-g="' + k + '"><span class="nar" lang="ar" dir="rtl">' + esc(Nm[k] || "") + '</span></button>';
     }).join("") + '</div>' + (jeu.ok === null ? '' : '<p>' + (jeu.ok ? "Bravo, c'est juste !" : "Ce n'est pas celle-là : la bonne réponse est mise en évidence.") + '</p><button class="btn" id="gn">Lettre suivante</button>');
-    return { title: "Jeux", html: html, back: "#/jeux", tab: "#/plus", bind: function (r) {
+    return { title: "Jeux", html: html, back: "#/jeux", tab: "#/apprendre", bind: function (r) {
       $$("[data-g]", r).forEach(function (b) { b.onclick = function () { if (jeu.ok !== null) return; jeu.pick = +b.dataset.g; jeu.ok = jeu.pick === jeu.i; if (jeu.ok) jeuWin(); render(); }; });
       var gn = $("#gn", r); if (gn) gn.onclick = function () { jeu = null; render(); };
     } };
@@ -1110,7 +1114,7 @@
         var done = k < jeu.got, v = su.v[k];
         return '<button class="vo' + (done ? " done" : "") + (jeu.err === k ? " bad" : "") + '" data-o="' + k + '"' + (done ? ' disabled' : '') + '><span class="nn">' + (done ? k + 1 : "?") + '</span><span class="ar" lang="ar" dir="rtl">' + esc(String(Array.isArray(v) ? v[1] : (typeof v === "string" ? v : (v.ar || v.t || ""))).replace(/[\s\u00a0]*[\u0660-\u0669\u06F0-\u06F9]+\s*$/, "")) + '</span></button>';
       }).join("") + '</div>' + (fin ? '<p>Bravo, la sourate est complète !</p><button class="btn" id="gn">Une autre sourate</button>' : '');
-      return { title: "Jeux", html: html, back: "#/jeux", tab: "#/plus", bind: function (r) {
+      return { title: "Jeux", html: html, back: "#/jeux", tab: "#/apprendre", bind: function (r) {
         $$("[data-o]", r).forEach(function (b) { b.onclick = function () { var k = +b.dataset.o; if (k === jeu.got) { jeu.got++; jeu.err = -1; if (jeu.got >= su.v.length) jeuWin(); } else jeu.err = k; render(); }; });
         var gn = $("#gn", r); if (gn) gn.onclick = function () { jeu = null; render(); };
       } };
@@ -1154,9 +1158,8 @@
     m.classList.remove("serre", "dense");
     function over() { return m.scrollHeight - m.clientHeight; }
     var o = over(); document.documentElement.classList.toggle("longue", o > m.clientHeight * .45);
-    if (o < 2 || o > m.clientHeight * .45) return;
-    m.classList.add("serre"); if (over() < 2) return;
-    m.classList.add("dense"); if (over() > 1) m.classList.remove("serre", "dense");
+    if (o >= 2 && o <= m.clientHeight * .45) { m.classList.add("serre"); if (over() >= 2) { m.classList.add("dense"); if (over() > 1) m.classList.remove("serre", "dense"); } }
+    cadran();
   }
   /* Taille de l'écran : une forte baisse de hauteur, champ actif, signale le clavier ; les onglets lui laissent la place. */
   var fitT, fitW = innerWidth, fitH = innerHeight;
@@ -1172,25 +1175,68 @@
   var HOMESIG = "";
   function homeSig() { var L = loc(), np = nextPrayer(), T = timesFor(L, ymd(Date.now(), L.tz)); return JSON.stringify(ymd(Date.now(), L.tz)) + moment(T) + (np ? np.k + np.ts : "") + (isChild() ? "k" : ""); }
   function homeTick() {
-    if (homeSig() !== HOMESIG || !$("#main .cdn")) { render(); return; }
-    var np = nextPrayer(), c = $("#main .cdn"); if (np && c) c.textContent = "dans " + countdown(np.ts);
+    if (homeSig() !== HOMESIG || !$("#main .cadran")) { render(); return; }
+    cadran(true);
   }
+  /* v2.20 : le cadran du jour. Vingt-quatre heures, midi en haut ; les cinq prières y sont à leur heure réelle, l'arc doré va du lever au coucher du soleil
+     et l'aiguille dit l'heure qu'il est. Dessin fixe, retracé une fois par minute ; ses dimensions suivent la place laissée par l'écran. */
+  var CAD = { w: 0, h: 0 };
+  function octo(x, y, R) { var d = ""; for (var i = 0; i < 16; i++) { var a = i * Math.PI / 8, q = i % 2 ? R * .765 : R; d += (i ? "L" : "M") + (x + Math.sin(a) * q).toFixed(1) + " " + (y - Math.cos(a) * q).toFixed(1); } return d + "Z"; }
+  function court(n) { return n.replace(/\s*[（(].*$/, ""); }
+  function suivi() { return !fPause() && (isChild() ? !!stt().prayerTrack : !stt().prayerOff); }
+  function dansT(ts) { var m = Math.max(0, Math.round((ts - Date.now()) / 60000)); return tr(m < 60 ? "dans " + m + " min" : "dans " + countdown(ts)); }
+  function cadranHTML(W, H) {
+    var L = loc(), T = timesFor(L, ymd(Date.now(), L.tz)), np = nextPrayer(), d = dayRec(), on = suivi(), now = Date.now();
+    function hd(ts) { return (NurEmblem.hourIn(ts, L.tz) - 12) * 15; }
+    var PR = ORDER.filter(function (o) { return T[o[0]] === T[o[0]]; }).map(function (o) { var nx = !!np && np.k === o[0], ts = nx ? np.ts : T[o[0]]; return { k: o[0], n: court(tr(o[1])), ts: ts, nx: nx, past: !nx && ts <= now, ok: !!d.pr[o[0]], a: hd(ts) }; });
+    var low = PR.some(function (p) { return Math.cos(p.a * Math.PI / 180) < -.8; }), up = 46, dn = low ? 44 : 16;
+    var r = Math.max(72, Math.min(W / 2 - (PR.some(function (p) { return fmtT(p.ts, L.tz).length > 5; }) ? 90 : 78), (H - up - dn) / 2, 150)), cx = W / 2, cy = up + r + Math.max(0, (H - up - dn - 2 * r) / 2), ri = r * (r < 105 ? .62 : .57);
+    function pt(a, q) { a = a * Math.PI / 180; return [cx + Math.sin(a) * q, cy - Math.cos(a) * q]; }
+    function P2(p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }
+    function arc(a, b, q) { return "M" + P2(pt(a, q)) + "A" + q.toFixed(1) + " " + q.toFixed(1) + " 0 " + (((b - a) % 360 + 360) % 360 > 180 ? 1 : 0) + " 1 " + P2(pt(b, q)); }
+    var fin = "", gros = "", i, g = '<g fill="none" stroke="var(--line)">';
+    [0, 45, 22.5, 67.5].forEach(function (k) { g += '<path' + (k % 45 ? ' opacity=".5"' : '') + ' d="M' + [0, 90, 180, 270].map(function (q) { return P2(pt(k + q, r - 14)); }).join("L") + 'Z"/>'; });
+    g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r - 14) + '"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 6) + '"/></g>';
+    for (i = 0; i < 96; i++) { var seg = "M" + P2(pt(i * 3.75, r + 6)) + "L" + P2(pt(i * 3.75, i % 4 ? r : r - 6)); if (i % 4) fin += seg; else gros += seg; }
+    g += '<path d="' + fin + '" stroke="var(--mist)" opacity=".7"/><path d="' + gros + '" stroke="var(--muted)" stroke-width="1.25"/>';
+    if (T.sunrise === T.sunrise && T.maghrib === T.maghrib) g += '<path d="' + arc(hd(T.sunrise), hd(T.maghrib), r - 14) + '" fill="none" stroke="var(--gold)" stroke-width="2.5"/>';
+    g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ri.toFixed(1) + '" fill="var(--bg)" stroke="var(--gold)"/>';
+    var h0 = hd(now), t1 = pt(h0, r + 6); g += '<path d="M' + P2(pt(h0, ri)) + "L" + P2(t1) + '" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><circle cx="' + t1[0].toFixed(1) + '" cy="' + t1[1].toFixed(1) + '" r="3.5" fill="var(--ink)"/>';
+    var btn = "";
+    PR.forEach(function (p) {
+      var q = pt(p.a, r), c = Math.sin(p.a * Math.PI / 180), haut = Math.cos(p.a * Math.PI / 180) > 0, mid = Math.abs(c) < .34;
+      var full = p.nx ? "var(--or)" : p.ok ? "var(--ink)" : p.past ? (on ? "var(--mist)" : "var(--ink)") : "var(--bg)";
+      g += '<path d="' + octo(q[0], q[1], p.nx ? 11 : 9) + '" fill="' + full + '" stroke="' + (p.nx ? "var(--gold)" : "var(--ink)") + '" stroke-width="1.5"/>';
+      if (p.ok) g += '<path d="M' + (q[0] - 4) + " " + q[1] + 'l3 3l5.5 -6" fill="none" stroke="' + (p.nx ? "var(--onor)" : "var(--bg)") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+      var t = pt(p.a, r + 19), y = mid ? (haut ? t[1] - 15 : t[1] + 9) : t[1] - 2, an = mid ? "middle" : c > 0 ? "start" : "end", f = p.nx ? "var(--gold)" : "var(--ink)";
+      g += '<text class="kf" x="' + t[0].toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="' + f + '">' + esc(p.n) + '</text><text x="' + t[0].toFixed(1) + '" y="' + (y + 15).toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="var(--muted)">' + fmtT(p.ts, L.tz) + '</text>';
+      if (on) btn += '<button type="button" class="pstar" data-pr="' + p.k + '" aria-pressed="' + p.ok + '" aria-label="' + esc(p.n + ", " + tr("accomplie")) + '" style="left:' + (q[0] - 23).toFixed(0) + 'px;top:' + (q[1] - 23).toFixed(0) + 'px"></button>';
+    });
+    if (np) {
+      var big = Math.max(24, Math.min(40, ri * .54)), nm = court(tr(np.name)), small = Math.max(12, Math.min(14, ri * .22)), hm = fmtT(np.ts, np.tz); if (hm.length > 5) big *= .72;
+      g += '<text class="kf" x="' + cx + '" y="' + (cy - big * .62).toFixed(1) + '" text-anchor="middle" font-size="' + Math.max(14, Math.min(20, ri * .28)).toFixed(1) + '" fill="var(--ink)">' + esc(nm) + '</text><text class="kf" x="' + cx + '" y="' + (cy + big * .36).toFixed(1) + '" text-anchor="middle" font-size="' + big.toFixed(1) + '" fill="var(--gold)">' + hm + '</text><text x="' + cx + '" y="' + (cy + big * .36 + small * 1.5).toFixed(1) + '" text-anchor="middle" font-size="' + small.toFixed(1) + '" fill="var(--ink)">' + esc(dansT(np.ts)) + '</text>';
+    }
+    return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + g + '</svg><a class="pcent" href="#/priere" style="left:' + (cx - ri).toFixed(0) + 'px;top:' + (cy - ri).toFixed(0) + 'px;width:' + (2 * ri).toFixed(0) + 'px;height:' + (2 * ri).toFixed(0) + 'px" aria-label="' + (np ? esc(tr("Prochaine prière") + " : " + tr(np.name) + ", " + fmtT(np.ts, np.tz) + ", " + dansT(np.ts)) : esc(tr("Prière"))) + '"></a>' + btn;
+  }
+  function cadran(force) {
+    var c = $("#main .cadran"); if (!c || !c.clientWidth) return;
+    var w = c.clientWidth, h = c.clientHeight; if (!force && c.dataset.d === w + "x" + h) return;
+    CAD.w = w; CAD.h = h; c.dataset.d = w + "x" + h;
+    var a = document.activeElement, k = a && a.dataset && a.dataset.pr; c.innerHTML = cadranHTML(w, h);
+    $$("[data-pr]", c).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); if (navigator.vibrate) navigator.vibrate(10); cadran(true); var n5 = $("#npr"); if (n5) n5.textContent = nPr() + " / 5"; }; if (b.dataset.pr === k) b.focus({ preventScroll: true }); });
+  }
+  function nPr() { var d = dayRec(), n = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n++; }); return n; }
   route(/^\/?$/, function () {
     return Promise.all([loadOpt(), loadTaf()]).then(function (res) {
       var opt = res[0], st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
-      var obj = "", prog = "", html = '<div class="qhead"><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
-        '<a class="muted lieu" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>';
-      var track = !fPause() && (isChild() ? !!st.prayerTrack : !st.prayerOff), n5 = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n5++; });
-      var mo = moment(T), M = MOM[mo], kidP = isChild(), sc = M[4], js = jourSpecial(L); HOMESIG = homeSig();
-      html += '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
-      html += '<div class="hero heroQ"><div class="hqx"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div>' +
-        '<div class="ht">' + (np ? fmtT(np.ts, np.tz) : "") + ' <small class="cdn">dans ' + (np ? countdown(np.ts) : "—") + '</small></div></div><img class="hscene" src="img/' + sc + '.svg" alt=""></div>' +
-        '<div class="hl" style="margin-top:.6rem">Mes prières du jour' + (track ? ' · ' + n5 + ' / 5 <button class="hhelp" id="phelp" aria-label="Aide">?</button>' : '') + '</div>' +
-        '<div class="pchipsQ">' + ORDER.map(function (o) {
-          var tm = '<span>' + o[1] + '</span><b>' + fmtT(T[o[0]], L.tz) + '</b>';
-          return track ? '<button class="pq' + (d.pr[o[0]] ? " on" : "") + '" data-pr="' + o[0] + '" aria-pressed="' + !!d.pr[o[0]] + '" aria-label="' + o[1] + ', accomplie">' + tm + '<i aria-hidden="true"></i></button>' : '<div class="pq">' + tm + '</div>';
-        }).join("") + '</div></div>';
-      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
+      var obj = "", prog = "", mo = moment(T), M = MOM[mo], kidP = isChild(), js = jourSpecial(L), tj = ymd(Date.now(), L.tz), tf0 = tafDe(tj)[0], tfr = LK() === "fr"; HOMESIG = homeSig();
+      var track = suivi(), ls = S.last;
+      var html = '<div class="accq"><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
+        '<a class="date" href="#/evenements" data-noi18n>' + esc(maj1(jourFmt(tj, { weekday: "long", day: "numeric", month: "long" }))) + ' · ' + esc(hijriStr()) + '</a></div><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a></div>';
+      if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes points, tes lectures et tes prières cochées sont intacts. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
+      html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
+        '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp" aria-label="Prières cochées aujourd\'hui">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
+      obj += '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
       if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu, sans perte de points.</div></a>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var pc = Math.min(100, Math.round(d.p * 100 / CAP));
@@ -1209,21 +1255,23 @@
       if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
       else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
-      /* v2.19 : un seul bloc pour le jour, le tafsir et le calendrier */
-      var tj = ymd(Date.now(), L.tz), tf0 = tafDe(tj)[0], tfr = LK() === "fr";
-      html += '<div class="card jourc">' + (tf0 ? '<a class="plain-link hcard" id="tafj" href="#/tafsir"><span class="oi">' + ic("glossary", 22) + '</span><div>' + (tfr ? '<strong data-noi18n>' + esc(tf0.x[0]) + '</strong>' : '<strong>Un passage du Coran, expliqué</strong>') + '<div class="muted dots"><span>Tafsir du jour</span><span data-noi18n>' + esc(jourFmt(tj, { day: "numeric", month: "long" })) + '</span></div></div></a>' : '') +
-        '<a class="plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong data-noi18n>' + esc(hijriStr()) + '</strong>' + (nev[0] ? '<div class="muted dots"><span>' + esc(nev[0][1]) + '</span><span>' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</span></div>' : '') + '</div></a></div>';
-      prog += '<div class="tiles2"><a class="t2" href="#/apprendre"><img src="img/ill-parcours.svg" alt=""><b>Cours et quiz</b></a><a class="t2" href="#/khatm"><img src="img/ill-quran.svg" alt=""><b>Khatm</b></a></div>';
+      function rang(href, k, t, id) { return '<a class="rang" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="' + octo(13, 13, 11.5) + '" fill="none" stroke="var(--gold)" stroke-width="1.4"/></svg><span><small>' + k + '</small>' + t + '</span><svg class="fl" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></a>'; }
+      html += rang("#/reciter/" + (ls ? ls.s + "?a=" + ls.a : 1), "Réciter", ls ? '<b class="dots"><span id="lsn">' + esc(Q ? Q.byN[ls.s].fr : nomSens(ls.s)) + '</span><span>Verset ' + ls.a + '</span></b>' : '<b>Al-Fâtiḥa</b>') +
+        (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '');
+      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
+      if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
+      prog += '<a class="card plain-link hcard" href="#/khatm"><span class="oi">' + ic("quran", 22) + '</span><div><strong>Ma lecture complète du Coran</strong><div class="muted">' + Object.keys(S.khatm.read).length + ' / 114 sourates</div></div></a>';
       var wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date());
       if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
       else if (wd === "Fri" && opt.quot && opt.quot.vendredi) obj += '<div class="callout">' + esc(opt.quot.vendredi) + '</div>';
       if (S.settings.converti) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
       var rd0 = revDue().length; if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
 
-      html = segs("jour", [["Aujourd'hui", html], ["Objectifs", obj], ["Progression", prog]]);
+      html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Objectifs", obj], ["Progression", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
         var tb = $("#tafj", r); if (tb) tb.onclick = function () { tafOff = 0; tafAlt = false; };
-        $$("[data-pr]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); b.classList.add("pop"); setTimeout(render, 260); }; });
+        cadran(true); if (ls && !Q) loadQ().then(function (q) { var e = $("#lsn", r); if (e && q.byN[ls.s]) e.textContent = q.byN[ls.s].fr; }).catch(function () {});
+        var lo = $("#lookOk", r); if (lo) { lo.onclick = function () { delete st.lookNote; save(); render(); }; $("#lookClair", r).onclick = function () { delete st.lookNote; st.theme = "light"; save(); applyTheme(); render(); }; }
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
         var ml = $("#mvLater", r); if (ml) ml.onclick = function () { STORE.moveSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var bl = $("#bkLater", r); if (bl) bl.onclick = function () { STORE.backupSnooze = Date.now() + 7 * 864e5; save(); render(); };
@@ -1279,8 +1327,8 @@
     var st = stt(), L = loc(), base = ymd(Date.now(), L.tz), t0 = addDays(base, dayOffP), T = timesFor(L, t0), Tt = timesFor(L, base), np = nextPrayer();
     var dl = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(Date.UTC(t0.y, t0.m - 1, t0.d, 12)));
     if (dayOffP === 0) dl = "Aujourd'hui, " + dl.replace(/^\S+\s/, "");
-    var html = '<div class="hero heroP"><div><div class="hl">La prochaine prière est</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
-      '<div class="hpr"><span class="hdans">dans ' + (np ? countdown(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Trouver la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
+    var html = '<div class="hero heroP"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
+      '<div class="hpr"><span class="hdans">' + (np ? dansT(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Direction de la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
     if (L.def) html += '<div class="callout warn">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</div>';
     html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div></div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
@@ -1289,15 +1337,15 @@
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
       return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
-    var more = '<a class="card linkcard" href="#/priere/reglages"><span>Les heures de prière te semblent incorrectes ?</span><b>Explications ' + ICO.arrow + '</b></a>';
+    var more = '<a class="card linkcard" href="#/priere/reglages"><span>Ta mosquée affiche d\'autres heures ?</span><b>Explications ' + ICO.arrow + '</b></a>';
     var k = prTab || (np ? np.k : "fajr"), F = FICHES[k], nm = ORDER.filter(function (o) { return o[0] === k; })[0][1];
-    more = '<details class="card fold" open><summary><strong>En savoir plus sur les prières</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
+    more = '<details class="card fold" open><summary><strong>Les cinq prières en détail</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
       '<div class="fiche"><p>' + esc(F.d) + '</p><h4>Fardh (obligatoire)</h4><div class="rk"><b>' + F.fard + '</b><span>Pendant la prière</span></div>' +
       '<h4>Récitation</h4><p>' + esc(F.rec) + '</p><h4>Sunna (recommandé)</h4>' + F.sun.map(function (x) { return '<div class="rk"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join("") + '</div>' + ECOLE() + '</details>' +
-      '<div class="card reco"><strong>Recommandations à faire après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
+      '<div class="card reco"><strong>Après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
       '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
     html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>']]);
-    return { title: "Prière", html: html, tab: "#/priere", bind: function (r) {
+    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) {
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
@@ -1342,7 +1390,7 @@
       var s2 = q.byN[2], ak = s2.v.filter(function (v) { return v[0] === 253 || v[0] === 254; });
       html += '<h3>Âyat al-Koursî</h3><div class="card">' + ak.map(function (v) { return '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>' + phonLine(2, v[0], q); }).join("") +
         '<p class="muted">Sourate Al-Baqara, versets 253 et 254 dans la numérotation de Warsh (verset 255 dans la numérotation de Ḥafṣ).</p><p class="row"><button class="btn" id="akp">▶ Écouter</button><a class="btn alt" href="#/reciter/2?a=253">Ouvrir dans le Coran</a></p></div>';
-      return { title: "Après la prière", html: html, back: "#/priere", tab: "#/priere", bind: function (r) {
+      return { title: "Après la prière", html: html, back: "#/priere", tab: "#/", bind: function (r) {
         $$("[data-inv]", r).forEach(function (b) { b.onclick = function () { var i = +b.dataset.inv; aCount[i] = (aCount[i] || 0) + 1; if (navigator.vibrate) navigator.vibrate(10); render(); }; });
         $("#raz", r).onclick = function () { aCount = {}; render(); };
         $("#akp", r).onclick = function () { playVerse(2, 254); };
@@ -1361,7 +1409,7 @@
       '<h3>Ma mosquée sur Mawaqit</h3><div class="card"><p style="margin-top:0">Pour prier aux horaires exacts de ta mosquée, enregistre sa page Mawaqit : NÛR l\'ouvre en un geste. Les ajustements à la minute (« Tous les réglages ») alignent ensuite les horaires calculés sur ceux de la mosquée.</p>' +
       '<label class="f" for="mwq">Adresse de la page de la mosquée</label><input type="url" id="mwq" placeholder="https://mawaqit.net/fr/…" value="' + esc(st.mawaqit || "https://mawaqit.net/fr/") + '">' +
       '<p class="row"><button class="btn alt" id="mwqs">Enregistrer</button>' + '<a class="btn" href="' + esc(st.mawaqit || "https://mawaqit.net/fr/") + '" target="_blank" rel="noopener">Ouvrir ma mosquée</a>' + '<a class="btn alt" href="https://mawaqit.net/fr" target="_blank" rel="noopener">Trouver une mosquée</a></p></div>';
-    return { title: "Horaires", html: html, back: "#/priere", tab: "#/priere", bind: function (r) {
+    return { title: "Horaires", html: html, back: "#/priere", tab: "#/", bind: function (r) {
       $("#meth", r).onchange = function (e) { st.method = e.target.value; save(); scheduleNotifs(); toast("Méthode enregistrée."); };
       bindLieu(r);
       $("#rvend", r).onchange = function (e) { st.rappels.vendredi = e.target.checked; save(); if (e.target.checked) { st.notif = true; save(); askNotif(); } scheduleNotifs(); };
@@ -1379,13 +1427,13 @@
   route(/^\/qibla$/, function () {
     var L = loc(), qb = P.qibla(L.lat, L.lng), b = qb.bearing, sun = sunAzEl(L.lat, L.lng, Date.now()), rel = ((b - sun.az + 540) % 360) - 180;
     var ticks = ""; for (var t = 0; t < 360; t += 30) ticks += '<span class="tk" style="transform:rotate(' + t + 'deg)"><i>' + ({ 0: "N", 90: "E", 180: "S", 270: "O" }[t] || t) + '</i></span>';
-    var html = '<h2>Trouver la qibla</h2><div class="card center"><div class="qdeg">' + b.toFixed(0) + '°</div><p style="margin:.2rem 0">depuis le nord, vers ' + versC(b) + '</p><p class="muted" style="margin:0"><span data-v="1">' + esc(L.name) + '</span> · <span data-v="1">Kaaba à ' + Math.round(qb.distanceKm) + ' km</span> · <a href="#/priere/reglages">changer de lieu</a></p>' +
-      '<div class="rose" id="rose" aria-label="Boussole de la qibla">' + ticks + '<svg class="dial" viewBox="-120 -120 240 240" aria-hidden="true"><g fill="none" stroke="#B8893A" stroke-linecap="round"><path stroke-width=".7" d="M9.8 -111.6L10.2 -116.6M19.4 -110.3L20.3 -115.2M29 -108.2L30.3 -113M38.3 -105.2L40 -109.9M47.3 -101.5L49.4 -106M64.2 -91.7L67.1 -95.8M72 -85.8L75.2 -89.6M79.2 -79.2L82.7 -82.7M85.8 -72L89.6 -75.2M91.7 -64.2L95.8 -67.1M101.5 -47.3L106 -49.4M105.2 -38.3L109.9 -40M108.2 -29L113 -30.3M110.3 -19.4L115.2 -20.3M111.6 -9.8L116.6 -10.2M111.6 9.8L116.6 10.2M110.3 19.4L115.2 20.3M108.2 29L113 30.3M105.2 38.3L109.9 40M101.5 47.3L106 49.4M91.7 64.2L95.8 67.1M85.8 72L89.6 75.2M79.2 79.2L82.7 82.7M72 85.8L75.2 89.6M64.2 91.7L67.1 95.8M47.3 101.5L49.4 106M38.3 105.2L40 109.9M29 108.2L30.3 113M19.4 110.3L20.3 115.2M9.8 111.6L10.2 116.6M-9.8 111.6L-10.2 116.6M-19.4 110.3L-20.3 115.2M-29 108.2L-30.3 113M-38.3 105.2L-40 109.9M-47.3 101.5L-49.4 106M-64.2 91.7L-67.1 95.8M-72 85.8L-75.2 89.6M-79.2 79.2L-82.7 82.7M-85.8 72L-89.6 75.2M-91.7 64.2L-95.8 67.1M-101.5 47.3L-106 49.4M-105.2 38.3L-109.9 40M-108.2 29L-113 30.3M-110.3 19.4L-115.2 20.3M-111.6 9.8L-116.6 10.2M-111.6 -9.8L-116.6 -10.2M-110.3 -19.4L-115.2 -20.3M-108.2 -29L-113 -30.3M-105.2 -38.3L-109.9 -40M-101.5 -47.3L-106 -49.4M-91.7 -64.2L-95.8 -67.1M-85.8 -72L-89.6 -75.2M-79.2 -79.2L-82.7 -82.7M-72 -85.8L-75.2 -89.6M-64.2 -91.7L-67.1 -95.8M-47.3 -101.5L-49.4 -106M-38.3 -105.2L-40 -109.9M-29 -108.2L-30.3 -113M-19.4 -110.3L-20.3 -115.2M-9.8 -111.6L-10.2 -116.6"/><path stroke-width="1.4" d="M0 -109L0 -117M54.5 -94.4L58.5 -101.3M94.4 -54.5L101.3 -58.5M109 0L117 0M94.4 54.5L101.3 58.5M54.5 94.4L58.5 101.3M0 109L0 117M-54.5 94.4L-58.5 101.3M-94.4 54.5L-101.3 58.5M-109 0L-117 0M-94.4 -54.5L-101.3 -58.5M-54.5 -94.4L-58.5 -101.3"/><path stroke-width=".7" opacity=".55" d="M-90 0a90 90 0 1 0 180 0a90 90 0 1 0 -180 0ZM0 -56L56 0L0 56L-56 0ZM39.6 -39.6L39.6 39.6L-39.6 39.6L-39.6 -39.6ZM19.1 -46.2L46.2 19.1L-19.1 46.2L-46.2 -19.1ZM46.2 -19.1L19.1 46.2L-46.2 19.1L-19.1 -46.2Z"/></g><g transform="rotate(' + b + ')"><path fill="var(--accent)" d="M0-58L5 0H-5z"/><path fill="#C9D2FF" d="M0 34L4 0H-4z"/><g transform="translate(0 -72)" stroke="#E9C46A" stroke-width=".8" stroke-linejoin="round"><path fill="#141833" d="M0 11L-10 6V-7L0-3zM0 11L10 6V-7L0-3z"/><path fill="#2B3160" d="M-10-7L0-11 10-7 0-3z"/><path fill="#E9C46A" d="M-10-3.5L0 .5 10-3.5V-.8L0 3.2-10-.8z"/></g></g><path fill="#E9C46A" d="M0 -9L2.6 -6.4L6.4 -6.4L6.4 -2.6L9 0L6.4 2.6L6.4 6.4L2.6 6.4L0 9L-2.6 6.4L-6.4 6.4L-6.4 2.6L-9 0L-6.4 -2.6L-6.4 -6.4L-2.6 -6.4Z"/><path fill="#1C2566" d="M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg>' + '</div>' +
+    var html = '<h2>Direction de la qibla</h2><div class="card center"><div class="qdeg">' + b.toFixed(0) + '°</div><p style="margin:.2rem 0">depuis le nord, vers ' + versC(b) + '</p><p class="muted" style="margin:0"><span data-v="1">' + esc(L.name) + '</span> · <span data-v="1">Kaaba à ' + Math.round(qb.distanceKm) + ' km</span> · <a href="#/priere/reglages">changer de lieu</a></p>' +
+      '<div class="rose" id="rose" aria-label="Boussole de la qibla">' + ticks + '<svg class="dial" viewBox="-120 -120 240 240" aria-hidden="true"><g fill="none" stroke="var(--gold)" stroke-linecap="round"><path stroke-width=".7" d="M9.8 -111.6L10.2 -116.6M19.4 -110.3L20.3 -115.2M29 -108.2L30.3 -113M38.3 -105.2L40 -109.9M47.3 -101.5L49.4 -106M64.2 -91.7L67.1 -95.8M72 -85.8L75.2 -89.6M79.2 -79.2L82.7 -82.7M85.8 -72L89.6 -75.2M91.7 -64.2L95.8 -67.1M101.5 -47.3L106 -49.4M105.2 -38.3L109.9 -40M108.2 -29L113 -30.3M110.3 -19.4L115.2 -20.3M111.6 -9.8L116.6 -10.2M111.6 9.8L116.6 10.2M110.3 19.4L115.2 20.3M108.2 29L113 30.3M105.2 38.3L109.9 40M101.5 47.3L106 49.4M91.7 64.2L95.8 67.1M85.8 72L89.6 75.2M79.2 79.2L82.7 82.7M72 85.8L75.2 89.6M64.2 91.7L67.1 95.8M47.3 101.5L49.4 106M38.3 105.2L40 109.9M29 108.2L30.3 113M19.4 110.3L20.3 115.2M9.8 111.6L10.2 116.6M-9.8 111.6L-10.2 116.6M-19.4 110.3L-20.3 115.2M-29 108.2L-30.3 113M-38.3 105.2L-40 109.9M-47.3 101.5L-49.4 106M-64.2 91.7L-67.1 95.8M-72 85.8L-75.2 89.6M-79.2 79.2L-82.7 82.7M-85.8 72L-89.6 75.2M-91.7 64.2L-95.8 67.1M-101.5 47.3L-106 49.4M-105.2 38.3L-109.9 40M-108.2 29L-113 30.3M-110.3 19.4L-115.2 20.3M-111.6 9.8L-116.6 10.2M-111.6 -9.8L-116.6 -10.2M-110.3 -19.4L-115.2 -20.3M-108.2 -29L-113 -30.3M-105.2 -38.3L-109.9 -40M-101.5 -47.3L-106 -49.4M-91.7 -64.2L-95.8 -67.1M-85.8 -72L-89.6 -75.2M-79.2 -79.2L-82.7 -82.7M-72 -85.8L-75.2 -89.6M-64.2 -91.7L-67.1 -95.8M-47.3 -101.5L-49.4 -106M-38.3 -105.2L-40 -109.9M-29 -108.2L-30.3 -113M-19.4 -110.3L-20.3 -115.2M-9.8 -111.6L-10.2 -116.6"/><path stroke-width="1.4" d="M0 -109L0 -117M54.5 -94.4L58.5 -101.3M94.4 -54.5L101.3 -58.5M109 0L117 0M94.4 54.5L101.3 58.5M54.5 94.4L58.5 101.3M0 109L0 117M-54.5 94.4L-58.5 101.3M-94.4 54.5L-101.3 58.5M-109 0L-117 0M-94.4 -54.5L-101.3 -58.5M-54.5 -94.4L-58.5 -101.3"/><path stroke-width=".7" opacity=".55" d="M-90 0a90 90 0 1 0 180 0a90 90 0 1 0 -180 0ZM0 -56L56 0L0 56L-56 0ZM39.6 -39.6L39.6 39.6L-39.6 39.6L-39.6 -39.6ZM19.1 -46.2L46.2 19.1L-19.1 46.2L-46.2 -19.1ZM46.2 -19.1L19.1 46.2L-46.2 19.1L-19.1 -46.2Z"/></g><g transform="rotate(' + b + ')"><path fill="var(--accent)" d="M0-58L5 0H-5z"/><path fill="#C9D2FF" d="M0 34L4 0H-4z"/><g transform="translate(0 -72)" stroke="#E9C46A" stroke-width=".8" stroke-linejoin="round"><path fill="#141833" d="M0 11L-10 6V-7L0-3zM0 11L10 6V-7L0-3z"/><path fill="#2B3160" d="M-10-7L0-11 10-7 0-3z"/><path fill="#E9C46A" d="M-10-3.5L0 .5 10-3.5V-.8L0 3.2-10-.8z"/></g></g><path fill="#E9C46A" d="M0 -9L2.6 -6.4L6.4 -6.4L6.4 -2.6L9 0L6.4 2.6L6.4 6.4L2.6 6.4L0 9L-2.6 6.4L-6.4 6.4L-6.4 2.6L-9 0L-6.4 -2.6L-6.4 -6.4L-2.6 -6.4Z"/><path fill="#1C2566" d="M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg>' + '</div>' +
       '<p class="row" style="justify-content:center"><button class="btn" id="cb">Activer la boussole</button></p><p class="muted" id="cs">Tiens le téléphone à plat, loin des objets métalliques.</p></div>' +
       '<div class="card"><h3>Sur ordinateur ou sans boussole</h3>' + (sun.el > 0 ? '<p>Le soleil est en ce moment à <b>' + Math.round(sun.az) + '°</b> (' + cardinal(sun.az) + '). Place-toi face au soleil, puis tourne de <b>' + Math.abs(Math.round(rel)) + '°</b> vers la ' + (rel > 0 ? "droite" : "gauche") + ' : tu fais face à la qibla.</p>' :
         '<p>Le soleil est couché. Repère le nord (étoile Polaire, plan ou boussole) : la qibla est à <b>' + b.toFixed(0) + '°</b> dans le sens des aiguilles d\'une montre depuis le nord.</p>') +
       '<p class="muted">Sur un plan orienté nord en haut, la qibla part de ta position vers ' + versC(b) + '.</p>' + qVilles() + '</div>';
-    return { title: "Qibla", html: html, back: "#/priere", tab: "#/priere", bind: function (r) {
+    return { title: "Qibla", html: html, back: "#/priere", tab: "#/", bind: function (r) {
       var rose = $("#rose", r), got = false;
       function onOrient(e) {
         var h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
@@ -1417,6 +1465,7 @@
       if (coranSearch) html += '<input type="search" id="q" placeholder="Nom ou numéro de sourate" value="' + esc(coranQ) + '" aria-label="Rechercher une sourate" style="margin:.5rem 0">';
       html += '<a class="hero cont" href="#/reciter/' + s0.n + '?a=' + last.a + '"><div class="row between"><b>' + esc(s0.fr) + '</b><span class="ar">' + esc(s0.ar) + '</span></div><div class="hl">Continuer la lecture ' + ICO.arrow + '</div>' +
         '<div class="two"><div><b>' + nr + '</b> / ' + s0.v.length + ' versets<div class="bar"><i style="width:' + Math.round(100 * nr / s0.v.length) + '%"></i></div></div><div><b>' + st.s + '</b> / 114 sourates<div class="bar"><i style="width:' + Math.round(100 * st.s / 114) + '%"></i></div></div></div></a>';
+      html += '<div class="acces"><a href="#/khatm">' + ic("quran", 18) + '<span>Khatm</span></a><a href="#/audio">' + ic("audio", 18) + '<span>Hors ligne</span></a><a href="#/revision">' + ic("refresh", 18) + '<span>Révision</span></a></div>';
       var so = S.settings.sOrd || "len";
       var ordre = so === "n" ? q.suras.slice() : [q.byN[1]].concat(q.suras.filter(function (x) { return x.n !== 1; }).sort(function (x, y) { return sLen(x) - sLen(y); }));
       html += '<div class="seg2 sord colle" role="group" aria-label="Ordre des sourates"><button data-so="len" aria-pressed="' + (so === "len") + '">Plus courtes d\'abord</button><button data-so="n" aria-pressed="' + (so === "n") + '">Ordre du Coran</button></div>';
@@ -1609,9 +1658,8 @@
         var stt2 = etapeState(pal.id, et);
         return '<li><a class="' + (stt2.complete ? "done" : "") + '" href="#/parcours/' + pal.id + '/' + et.n + '"><span class="badge">' + (stt2.complete ? "✓" : et.n) + '</span><span class="nm"><b>' + esc(et.titre) + '</b><small>' + (stt2.complete ? "Terminé" : stt2.lec + " / " + stt2.tot + " leçons · ≈ " + dureeEtape(et) + " min") + '</small></span></a></li>';
       }).join("") + '</ol>' + (!E.length ? '<div class="callout">' + esc(pal && pal.etat || "Contenu en préparation.") + '</div>' + (pal && pal.titres ? '<ol class="plainol">' + pal.titres.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ol>' : '') : '') + '<a class="lnk" href="#/parcours">Voir tous les paliers</a>';
-      function gi(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + ic(n, 26) + '</span><b>' + t + '</b></a>'; }
       var lib = '<div class="ggrid">' + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/niveaux", "path", "Repères de mémorisation") + gi("#/revision", "refresh", "Révision du jour") +
-        gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/glossaire", "book", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + '</div>';
+        gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/glossaire", "book", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/jeux", "path", "Jeux") + '</div>';
       return { title: "Apprendre", html: segs("apprendre", [["Mon parcours", html], ["Bibliothèque", lib]]), tab: "#/apprendre" };
     });
   });
@@ -1620,24 +1668,15 @@
     return { title: "Tajwid", html: html, back: "#/apprendre", tab: "#/apprendre" };
   });
 
-  /* ---------------------------------------------------------------- PLUS */
+  /* ---------------------------------------------------------------- TOUT NÛR : ancien onglet « Plus » ; l'adresse #/plus reste valable */
+  function gi(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + ic(n, 26) + '</span><b>' + t + '</b></a>'; }
   route(/^\/plus$/, function () {
-    return loadOpt().then(function (opt) {
-      var kid = isChild(), don = opt.conf && opt.conf.don_url;
-      function gi(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + ic(n, 26) + '</span><b>' + t + '</b></a>'; }
-      var p = prof();
-      var html = '<a class="card plain-link prow" href="#/profil"><span class="avatar">' + avat() + '</span><div><strong>' + esc(p && p.nom ? p.nom : "Mon profil") + '</strong><div class="muted">Profil, famille, réglages</div></div>' + ICO.arrow + '</a>' +
-        '<h3>Pratique</h3><div class="ggrid">' + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/dhikr", "beads", "Dhikr") + gi("#/qibla", "compass", "Qibla") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/ecoles", "school", "Les 4 écoles") + '</div>' +
-        '<h3>Coran et apprentissage</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Méditer") + gi("#/revision", "refresh", "Révision") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/audio", "audio", "Récitations hors ligne") + '</div>',
-        fam = '<h3>Partager</h3><div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/aimer", "heart", "Gratitude et invocations") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
-        '<h3>Spiritualité et famille</h3><div class="ggrid">' + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + gi("#/evenements", "cal", "Événements") + gi("#/enfant", "star", "Espace enfant") + '</div>' +
-        '<h3>Jouer et progresser</h3><div class="ggrid">' + gi("#/constellation", "star", "Ma constellation") + gi("#/noms", "flower", "Les 99 noms") + gi("#/jeux", "path", "Jeux") + '</div>' +
-        (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
-        '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>';
-      return { title: "Plus", html: segs("plus", [["Pratique", html], ["Famille", fam]]), tab: "#/plus", bind: function (r) {
-        if (deferredPrompt) { $("#install", r).hidden = false; $("#doInstall", r).onclick = function () { deferredPrompt.prompt(); deferredPrompt = null; $("#install", r).hidden = true; }; }
-      } };
-    });
+    var kid = isChild();
+    var app = '<div class="ggrid">' + gi("#/parcours", "path", "Mon parcours") + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/jeux", "star", "Jeux") + '</div>',
+      rec = '<h3>Réciter</h3><div class="ggrid">' + gi("#/reciter", "quran", "Coran") + gi("#/khatm", "book", "Khatm") + gi("#/revision", "refresh", "Révision") + gi("#/audio", "audio", "Récitations hors ligne") + '</div><h3>Prière</h3><div class="ggrid">' + gi("#/priere", "mosque", "Horaires") + gi("#/qibla", "compass", "Qibla") + gi("#/priere/apres", "beads", "Après la prière") + '</div>',
+      med = '<h3>Méditer</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Verset du jour") + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>' +
+        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Ma constellation") + gi("#/profil", "user", "Profil") + '</div>';
+    return { title: "Tout NÛR", html: segs("plus", [["Apprendre", app], ["Réciter, prier", rec], ["Méditer, aimer", med]]), back: "#/", tab: "#/" };
   });
 
   /* ---------------------------------------------------------------- PROFIL */
@@ -1646,8 +1685,8 @@
       var p = prof(), L = loc(), st2 = opt.parcours ? parcoursNow(opt) : null;
       function lc(href, t, id) { return '<a class="lcardM" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><span>' + t + '</span>' + ICO.arrow + '</a>'; }
       var html = '<div class="qhead"><span class="avatar big">' + avat() + '</span><div><div class="salutM">' + esc(p && p.nom ? p.nom : "Mon profil") + '</div><a class="hchip light" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>' +
-        '<div class="card gold"><strong>Le rappel profite au croyant</strong><p>Tu penses que NÛR pourrait aider un proche à se rapprocher de Dieu ? Partage-lui l\'application, gratuite et sans publicité.</p><button class="btn alt" id="shapp">Partager à un proche ' + ICO.arrow + '</button></div>' +
-        '<h3>Mes points</h3><a class="card plain-link" href="#/parcours"><div class="row between"><strong>' + (opt.parcours ? totalPts(opt) : 0) + ' points</strong><span class="pill">' + esc(st2 ? st2.pal.nom : "") + '</span></div>' + (st2 && st2.pal.seuil ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * st2.pts / st2.pal.seuil)) + '%"></i></div><div class="muted">' + st2.pts + ' / ' + st2.pal.seuil + ' pour le palier suivant</div>' : '') + '</a>',
+        '<div class="card gold"><strong>Fais connaître NÛR</strong><p>Un proche veut apprendre le Coran ? Envoie-lui NÛR, gratuite et sans publicité.</p><button class="btn alt" id="shapp">Partager à un proche ' + ICO.arrow + '</button></div>' +
+        lc("#/plus", "Tout NÛR") + '<h3>Mes points</h3><a class="card plain-link" href="#/parcours"><div class="row between"><strong>' + (opt.parcours ? totalPts(opt) : 0) + ' points</strong><span class="pill">' + esc(st2 ? st2.pal.nom : "") + '</span></div>' + (st2 && st2.pal.seuil ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * st2.pts / st2.pal.seuil)) + '%"></i></div><div class="muted">' + st2.pts + ' / ' + st2.pal.seuil + ' pour le palier suivant</div>' : '') + '</a>',
         regl = lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
         lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages"),
         prop = '<a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
@@ -1655,7 +1694,7 @@
         lc("#/conditions", "Conditions d\'utilisation") + lc("#/confidentialite", "Politique de confidentialité") + lc("#/apropos", "Sources et licences") +
         '<a class="lcardM danger" href="#/reglages"><span>Supprimer mes données</span>' + ICO.arrow + '</a>' +
         '<p class="muted center">Version : ' + VERSION + '</p><p class="muted center appid">Identifiant d\'installation<br><code id="aid">' + esc(appId()) + '</code> <button class="btn alt" id="cpid">Copier</button></p>';
-      return { title: "Profil", html: segs("profil", [["Profil", html], ["Paramètres", regl], ["À propos", prop]]), back: "#/", tab: null, bind: function (r) {
+      return { title: "Profil", html: segs("profil", [["Profil", html], ["Paramètres", regl], ["À propos", prop]]), back: "#/", tab: "#/", bind: function (r) {
         bindLang(r); bindLotsSettings(r);
         function sh(e) { if (e) e.preventDefault(); share("NÛR", tr("NÛR : apprendre le Coran et les bases de la foi, pas à pas. Gratuit, sans publicité.") + " " + TF.home); }
         $("#shapp", r).onclick = sh; $("#shapp2", r).onclick = sh;
@@ -1692,7 +1731,7 @@
         var c = S.dhk.c[i] || 0, pct = Math.min(100, Math.round(100 * c / x.cible));
         return '<div class="invrow"><div><b class="ph">' + esc(x.ph) + '</b> <span class="muted">' + x.cible + ' fois</span><div class="ar small" lang="ar" dir="rtl">' + esc(x.ar) + '</div><div class="muted">' + esc(x.fr) + '</div></div><button class="ring" data-dk="' + i + '" style="--p:' + pct + '" aria-label="Compter"><span>' + c + '/' + Math.max(c, x.cible) + '</span></button></div>';
       }).join("") + NOTE_VALIDATION;
-      return { title: "Dhikr", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+      return { title: "Dhikr", html: html, back: "#/mediter", tab: "#/mediter", bind: function (r) {
         $$("[data-dk]", r).forEach(function (b) { b.onclick = function () { var i = +b.dataset.dk; S.dhk.c[i] = (S.dhk.c[i] || 0) + 1; save(); if (navigator.vibrate) navigator.vibrate(10); render(); }; });
       } };
     });
@@ -1721,7 +1760,7 @@
       return '<li><details class="card evt" style="margin:0"><summary><strong>' + esc(x[1]) + '</strong><div class="muted"><span data-noi18n>' + esc(dl) + ' · ' + esc(hijriOf(x[0])) + '</span> · <span>' + (x[2] === 0 ? "aujourd'hui" : "dans " + x[2] + " jours") + '</span></div></summary>' + (ex ? '<p>' + esc(ex[0]) + '</p><p>' + esc(ex[1]) + '</p><p class="muted small">Sources : ' + esc(ex[2]) + '</p>' : '') + '</details></li>';
     }).join("") + '</ul>' : '<p>Calendrier hégirien indisponible sur ce navigateur.</p>') +
       '<p class="muted">Dates calculées selon le calendrier Umm al-Qurâ ; elles peuvent varier d\'un jour selon l\'observation de la lune et les annonces de ta mosquée. Le décalage se règle dans les réglages. Les nuits commencent au coucher du soleil de la veille.</p>';
-    return { title: "Événements", html: html, back: "#/plus", tab: "#/plus" };
+    return { title: "Événements", html: html, back: "#/mediter", tab: "#/mediter" };
   });
 
   /* ---------------------------------------------------------------- Tafsir au quotidien (v2.19)
@@ -1773,12 +1812,12 @@
         html += tafCorps(t, q, M[t.k]);
         if (autre) html += '<p class="center"><button class="lnk" id="talt">' + (autre.h ? "Revenir au sujet du calendrier musulman" : "Lire aussi le sujet du calendrier civil") + '</button></p>';
         html += '<p class="row between tafp">' + (!choix && tafOff ? '<button class="lnk" id="tj">Revenir à aujourd\'hui</button>' : '<span></span>') + '<a class="lnk" href="#/tafsir/sujets">Tous les sujets</a></p>';
-        return { title: "Tafsir du jour", html: html, back: choix ? "#/tafsir/sujets" : "#/", tab: "#/", bind: function (r) {
+        return { title: "Tafsir du jour", html: html, back: choix ? "#/tafsir/sujets" : "#/mediter", tab: "#/mediter", bind: function (r) {
           function b(id, fn) { var e = $(id, r); if (e) e.onclick = function () { fn(); render(); }; }
           b("#tm", function () { tafOff--; tafAlt = false; }); b("#tp", function () { tafOff++; tafAlt = false; }); b("#tj", function () { tafOff = 0; tafAlt = false; }); b("#talt", function () { tafAlt = !tafAlt; });
         } };
       });
-    }).catch(function () { return { title: "Tafsir du jour", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/", tab: "#/" }; });
+    }).catch(function () { return { title: "Tafsir du jour", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/mediter", tab: "#/mediter" }; });
   });
   function tafQuand(t) {
     var a = t.k.split(t.h ? "." : "-"), lg = (UIL() || "fr").slice(0, 2);
@@ -1786,7 +1825,7 @@
   }
   route(/^\/tafsir\/sujets$/, function () {
     return loadTaf().then(function (T) {
-      if (!T) return { title: "Tous les sujets", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/tafsir", tab: "#/" };
+      if (!T) return { title: "Tous les sujets", html: '<p>Le tafsir n\'a pas pu être chargé. Réessaie une fois connecté.</p>', back: "#/tafsir", tab: "#/mediter" };
       function li(t) { return '<li><a href="#/tafsir?' + (t.h ? "h=" : "j=") + t.k + '"><span class="muted small" data-noi18n>' + esc(tafQuand(t)) + '</span><span data-noi18n lang="fr" dir="ltr">' + esc(t.x[0]) + '</span></a></li>'; }
       var n = +mj(ymd(Date.now(), loc().tz)).slice(0, 2), H = Object.keys(T.hegire).map(function (k) { return { h: 1, k: k, x: T.hegire[k] }; }).sort(function (a, b) { var x = a.k.split("."), y = b.k.split("."); return x[0] - y[0] || x[1] - y[1]; });
       var html = '<details class="card fold"><summary><strong>Calendrier musulman</strong></summary><ul class="tafl">' + H.map(li).join("") + '</ul></details>' +
@@ -1794,7 +1833,7 @@
           var mm = String(i + 1).padStart(2, "0"), J = Object.keys(T.jours).filter(function (k) { return k.slice(0, 2) === mm; }).sort();
           return '<details class="card fold"' + (i + 1 === n ? ' open' : '') + '><summary><span><strong data-noi18n>' + esc(maj1(jourFmt({ y: 2028, m: i + 1, d: 1 }, { month: "long" }))) + '</strong><span class="muted small tafth" data-noi18n lang="fr" dir="ltr">' + esc(th[0]) + '</span></span></summary><ul class="tafl">' + J.map(function (k) { return li({ h: 0, k: k, x: T.jours[k] }); }).join("") + '</ul></details>';
         }).join("");
-      return { title: "Tous les sujets", html: html, back: "#/tafsir", tab: "#/" };
+      return { title: "Tous les sujets", html: html, back: "#/tafsir", tab: "#/mediter" };
     });
   });
 
@@ -1805,7 +1844,7 @@
       '<label class="f" for="cm">Message (facultatif)</label><textarea id="cm" rows="3" maxlength="160" placeholder="Que Dieu accepte nos prières."></textarea>' +
       '<label class="f" for="cs2">Signature (facultatif)</label><input type="text" id="cs2" maxlength="40">' +
       '<canvas id="cvs" width="1080" height="1080" class="cardprev" aria-label="Aperçu de la carte"></canvas><p class="row"><button class="btn" id="cwa">Envoyer par WhatsApp</button><button class="btn alt" id="csh">Partager l\'image</button><button class="btn alt" id="clk">Copier le lien</button><button class="btn alt" id="cdl">Télécharger</button></p><p class="muted">WhatsApp s\'ouvre sur le téléphone, ou sur l\'ordinateur avec WhatsApp Web : le destinataire reçoit un lien qui affiche la carte.</p>';
-    return { title: "Cartes", html: html, back: "#/plus", tab: "#/plus", bind: function (r) {
+    return { title: "Cartes", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
       var cv = $("#cvs", r);
       function cur() { return [+$("#cv", r).value, $("#cm", r).value.trim(), $("#cs2", r).value.trim()]; }
       function draw() { var c = cur(); drawCard(cv, CARTES[c[0]], c[1], c[2]); }
@@ -1849,12 +1888,12 @@
     else if (e === 4) html = slide("Apprendre pas à pas", "Des leçons courtes, des quiz et des points, de l\'Étincelle à l\'Étoile.", "✦");
     else if (e === 5) html = '<h2>Ton objectif</h2><p class="muted">Combien de versets veux-tu lire chaque jour ?</p><div class="chipsH" role="group" aria-label="Versets par jour">' + [3, 5, 10, 20].map(function (n) { return '<button class="chip' + (obDose === n ? " on" : "") + '" data-dose="' + n + '" aria-pressed="' + (obDose === n) + '">' + n + ' versets</button>'; }).join("") + '</div>' +
       '<label class="tcard" style="text-align:left"><span><b>Suivre mes prières</b><small>Cocher chaque prière accomplie, en privé.</small></span><input type="checkbox" class="sw" id="obtr"' + (obTrack ? " checked" : "") + '></label>' +
-      '<h3>Dans 21 jours, tu auras :</h3><div class="projG">' + (obTrack ? '<div><b>' + (21 * 5) + '</b><span>prières cochées</span></div>' : '') + '<div><b>' + (21 * obDose) + '</b><span>versets lus</span></div><div><b>21</b><span>dhikr du jour</span></div><div><b>21</b><span>hadiths médités</span></div></div><p class="muted small">Si tu suis ta routine chaque jour.</p><p><a class="btn big" href="#/bienvenue?e=7">C\'est parti</a></p>';
-    else if (e === 6) html = '<div class="obGlyph" aria-hidden="true">◌</div><h2>Ne manque aucun rendez-vous avec Dieu</h2><div style="text-align:left">' +
+      '<h3>En trois semaines</h3><div class="projG">' + (obTrack ? '<div><b>' + (21 * 5) + '</b><span>prières cochées</span></div>' : '') + '<div><b>' + (21 * obDose) + '</b><span>versets lus</span></div><div><b>21</b><span>dhikr du jour</span></div><div><b>21</b><span>hadiths médités</span></div></div><p class="muted small">Si tu suis ta routine chaque jour.</p><p><a class="btn big" href="#/bienvenue?e=7">C\'est parti</a></p>';
+    else if (e === 6) html = '<div class="obGlyph" aria-hidden="true">◌</div><h2>Choisis tes rappels</h2><div style="text-align:left">' +
       [["prieres", "Heures des prières", "Une alerte pour chaque prière"], ["routine", "Routine quotidienne", "Un rappel pour tes objectifs du jour"], ["verset", "Verset du jour", "Un verset chaque jour"]].map(function (x) {
         return '<label class="tcard"><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span><input type="checkbox" class="sw" data-rp="' + x[0] + '"' + (obR[x[0]] ? " checked" : "") + '></label>';
       }).join("") + '<p class="muted">Sur une application web, les notifications arrivent lorsque NÛR est ouverte ou installée.</p></div><p><button class="btn big" id="go6">Continuer</button></p>';
-    else if (e === 7) html = '<h2>Comment devons-nous t\'appeler ?</h2><input type="text" id="pn" maxlength="24" autocomplete="off" placeholder="Prénom" value="' + esc(pf.nom) + '" class="bigin"><p><button class="btn big" id="go7">Continuer</button></p>';
+    else if (e === 7) html = '<h2>Quel est ton prénom ?</h2><input type="text" id="pn" maxlength="24" autocomplete="off" placeholder="Prénom" value="' + esc(pf.nom) + '" class="bigin"><p><button class="btn big" id="go7">Continuer</button></p>';
     else if (e === 8) html = '<h2>Qui utilise ce profil ?</h2><div class="who" role="group" aria-label="Qui utilise ce profil">' +
       '<button type="button" data-t="homme" aria-pressed="' + (pf.type === "homme") + '">Homme</button><button type="button" data-t="femme" aria-pressed="' + (pf.type === "femme") + '">Femme</button>' +
       '<button type="button" class="sub" data-t="garcon" aria-pressed="' + (pf.type === "garcon") + '">Enfant (garçon)</button><button type="button" class="sub" data-t="fille" aria-pressed="' + (pf.type === "fille") + '">Enfant (fille)</button></div><p class="muted">Un profil enfant reste sous la responsabilité d\'un adulte.</p><p><button class="btn big" id="go8">Continuer</button></p>';
@@ -2059,37 +2098,35 @@
   function drawCard(cv, c, msg, sg) {
     var x = cv.getContext("2d");
     function wrap(t, maxW) { var w = t.split(" "), L = [], cur = ""; w.forEach(function (s) { var tt = cur ? cur + " " + s : s; if (x.measureText(tt).width > maxW && cur) { L.push(cur); cur = s; } else cur = tt; }); if (cur) L.push(cur); return L; }
-    var OR = "#E9C46A", AR = "'KFGQPC Warsh', 'Amiri', 'Traditional Arabic', serif", TI = "'NurDisplay', Georgia, serif", TX = "'NurText', system-ui, sans-serif";
+    var OR = "#E6BE6A", AR = "'KFGQPC Warsh', 'Amiri', 'Traditional Arabic', serif", TI = "'NurDisplay', 'NurText', sans-serif", TX = "'NurText', system-ui, sans-serif";
     /* polices de l'application : la carte est redessinée une fois quand elles sont prêtes */
     var job = cv._job = (cv._job || 0) + 1;
     if (document.fonts && !cv._fonts) Promise.all(["104px 'KFGQPC Warsh'", "68px 'NurDisplay'", "44px 'NurText'"].map(function (f, i) { return document.fonts.load(f, i ? "ʿÎâ" : c[1]); })).then(function () { cv._fonts = true; if (cv._job === job) drawCard(cv, c, msg, sg); }).catch(function () {});
     function star8(cx, cy, r, rot, fill) { x.beginPath(); for (var i = 0; i < 16; i++) { var a = (rot + i * 22.5) * Math.PI / 180, q = i % 2 ? r * .7654 : r; x[i ? "lineTo" : "moveTo"](cx + Math.sin(a) * q, cy - Math.cos(a) * q); } x.closePath(); if (fill) x.fill(); else x.stroke(); }
     function ring(cx, cy, r) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
-    var g = x.createRadialGradient(540, 300, 40, 540, 420, 860); g.addColorStop(0, "#3A4BB0"); g.addColorStop(.5, "#222D7A"); g.addColorStop(1, "#141B4E");
-    x.fillStyle = g; x.fillRect(0, 0, 1080, 1080); x.lineJoin = "round"; x.lineCap = "round";
+    x.fillStyle = "#0F2140"; x.fillRect(0, 0, 1080, 1080); x.lineJoin = "round"; x.lineCap = "round";
     /* fond : étoiles et croix, à peine visibles */
-    x.strokeStyle = "rgba(201,210,255,.07)"; x.lineWidth = 1.5; for (var i = 0; i < 7; i++) for (var j = 0; j < 7; j++) star8(90 + i * 150, 90 + j * 150, 75, 0);
+    x.strokeStyle = "rgba(213,223,234,.07)"; x.lineWidth = 1.5; for (var i = 0; i < 7; i++) for (var j = 0; j < 7; j++) star8(90 + i * 150, 90 + j * 150, 75, 0);
     /* cadre : deux filets et une étoile à chaque angle */
     x.strokeStyle = OR; x.lineWidth = 2.5; x.strokeRect(48, 48, 984, 984); x.lineWidth = 1; x.strokeRect(66, 66, 948, 948);
-    [[57, 57], [1023, 57], [57, 1023], [1023, 1023]].forEach(function (p) { x.fillStyle = "#141B4E"; star8(p[0], p[1], 34, 0, true); x.lineWidth = 2; star8(p[0], p[1], 34, 0); x.fillStyle = OR; star8(p[0], p[1], 13, 0, true); });
+    [[57, 57], [1023, 57], [57, 1023], [1023, 1023]].forEach(function (p) { x.fillStyle = "#0F2140"; star8(p[0], p[1], 34, 0, true); x.lineWidth = 2; star8(p[0], p[1], 34, 0); x.fillStyle = OR; star8(p[0], p[1], 13, 0, true); });
     /* rosace d'astrolabe et croissant */
-    var h = x.createRadialGradient(540, 232, 0, 540, 232, 190); h.addColorStop(0, "rgba(255,233,168,.5)"); h.addColorStop(1, "rgba(233,196,106,0)"); x.fillStyle = h; x.fillRect(340, 40, 400, 400);
     x.lineWidth = 1.5; ring(540, 232, 126); for (i = 0; i < 72; i++) { var a = i * Math.PI / 36, r0 = i % 6 ? 119 : 112; x.beginPath(); x.moveTo(540 + Math.sin(a) * r0, 232 - Math.cos(a) * r0); x.lineTo(540 + Math.sin(a) * 126, 232 - Math.cos(a) * 126); x.stroke(); }
     x.lineWidth = 2.5; star8(540, 232, 102, 0); x.lineWidth = 1.2; star8(540, 232, 88, 22.5);
-    x.fillStyle = "#FFE9A8"; x.beginPath(); x.arc(540, 232, 46, -1.05, .98, true); x.arc(559, 232, 38, .92, -.98, false); x.closePath(); x.fill();
-    x.textAlign = "center"; x.fillStyle = "#FFF8E4"; x.direction = "rtl"; x.font = "104px " + AR; x.fillText(c[1], 540, 510, 900); x.direction = "ltr";
+    x.fillStyle = OR; x.beginPath(); x.arc(540, 232, 46, -1.05, .98, true); x.arc(559, 232, 38, .92, -.98, false); x.closePath(); x.fill();
+    x.textAlign = "center"; x.fillStyle = "#FAF6EC"; x.direction = "rtl"; x.font = "104px " + AR; x.fillText(c[1], 540, 510, 900); x.direction = "ltr";
     x.fillStyle = OR; x.font = "68px " + TI; x.fillText(c[0], 540, 640, 900);
     x.strokeStyle = OR; x.lineWidth = 1.2; x.beginPath(); x.moveTo(330, 690); x.lineTo(510, 690); x.moveTo(570, 690); x.lineTo(750, 690); x.stroke(); star8(540, 690, 11, 0, true);
-    x.fillStyle = "#F5F0E1"; x.font = "400 40px " + TX; wrap(msg || "", 800).slice(0, 4).forEach(function (l, i) { x.fillText(l, 540, 760 + i * 54); });
-    if (sg) { x.fillStyle = "#FFE9A8"; x.font = "38px " + TI; x.fillText(sg, 540, 976); }
-    x.fillStyle = "rgba(245,240,225,.65)"; x.font = "24px " + TI; x.fillText("N Û R", 540, 1008);
+    x.fillStyle = "#FAF6EC"; x.font = "400 40px " + TX; wrap(msg || "", 800).slice(0, 4).forEach(function (l, i) { x.fillText(l, 540, 760 + i * 54); });
+    if (sg) { x.fillStyle = OR; x.font = "38px " + TI; x.fillText(sg, 540, 976); }
+    x.fillStyle = "rgba(250,246,236,.7)"; x.font = "24px " + TI; x.fillText("N Û R", 540, 1008);
   }
   function cardLink(f, m, s) { return TF.home + "#/carte?f=" + f + "&m=" + encodeURIComponent(m || "") + "&s=" + encodeURIComponent(s || ""); }
   route(/^\/carte$/, function (m, params) {
     var f = Math.max(0, Math.min(CARTES.length - 1, +params.f || 0)), msg = (params.m || "").slice(0, 160), sg = (params.s || "").slice(0, 40);
     var html = '<h2>Une carte pour toi</h2><canvas id="cvs" width="1080" height="1080" class="cardprev" aria-label="' + esc(CARTES[f][0] + (msg ? ". " + msg : "")) + '"></canvas>' +
       '<p class="row"><a class="btn" href="#/cartes">Créer ma carte</a><a class="btn alt" href="#/">Découvrir NÛR</a></p>';
-    return { title: "Carte de vœux", html: html, back: STORE.onboarded ? "#/plus" : null, tab: STORE.onboarded ? "#/plus" : null, bare: !STORE.onboarded, bind: function (r) { drawCard($("#cvs", r), CARTES[f], msg, sg); } };
+    return { title: "Carte de vœux", html: html, back: STORE.onboarded ? "#/" : null, tab: STORE.onboarded ? "#/" : null, bare: !STORE.onboarded, bind: function (r) { drawCard($("#cvs", r), CARTES[f], msg, sg); } };
   });
   /* ================================================================ fin v1.4 */
   /* ================================================================ v1.5 : langue de l'interface (fr, en-US, en-GB, zh, ar) */
@@ -2106,18 +2143,18 @@
   var D = [
     ["Apprendre", "Learn", "学习", "تعلّم"], ["Prière", "Prayer", "礼拜", "الصلاة"], ["Quotidien", "Daily", "每日", "يومي"], ["Coran", "Quran", "古兰经", "القرآن"], ["Plus", "More", "更多", "المزيد"],
     ["Le Saint Coran", "The Holy Quran", "尊贵的古兰经", "القرآن الكريم"], ["Plus de fonctionnalités", "More features", "更多功能", "مزيد من الميزات"], ["Profil", "Profile", "个人资料", "الملف الشخصي"], ["Bienvenue", "Welcome", "欢迎", "مرحبًا"],
-    ["La prochaine prière est", "The next prayer is", "下一次礼拜是", "الصلاة القادمة هي"], ["Imsak", "Imsak", "斋戒开始", "الإمساك"], ["Chourouq", "Sunrise", "日出", "الشروق"], ["Iftar", "Iftar", "开斋", "الإفطار"],
+    ["Imsak", "Imsak", "斋戒开始", "الإمساك"], ["Chourouq", "Sunrise", "日出", "الشروق"], ["Iftar", "Iftar", "开斋", "الإفطار"],
     ["Horaires de prière", "Prayer times", "礼拜时间", "مواقيت الصلاة"], ["Explorer NÛR", "Explore NÛR", "探索 NÛR", "استكشف نور"], ["Rapproche-toi de Dieu, pas à pas", "Draw closer to God, step by step", "一步一步接近真主", "تقرّب إلى الله خطوة بخطوة"],
     ["Cours / Quiz", "Lessons / Quiz", "课程 / 测验", "دروس / اختبار"], ["Tafsir", "Tafsir", "经注", "التفسير"], ["Khatm Coran", "Quran khatm", "通读古兰经", "ختم القرآن"], ["Lancer", "Open", "进入", "افتح"],
     ["Objectifs du jour", "Today's goals", "今日目标", "أهداف اليوم"], ["Quelques minutes pour te rapprocher de Dieu", "A few minutes to draw closer to God", "几分钟，接近真主", "دقائق قليلة للتقرّب إلى الله"],
-    ["Réfléchis sur ton verset du jour", "Reflect on your verse of the day", "思考今日经文", "تدبّر آية اليوم"], ["Souviens-toi de Dieu avec le dhikr", "Remember God with dhikr", "以记主纪念真主", "اذكر الله بالذكر"],
-    ["Médite sur un hadith", "Meditate on a hadith", "沉思一段圣训", "تأمّل حديثًا"], ["Lis ta dose quotidienne de Coran", "Read your daily portion of the Quran", "诵读每日古兰经", "اقرأ وِردك اليومي من القرآن"],
+   
+   
     ["Commencer", "Start", "开始", "ابدأ"], ["Continuer", "Continue", "继续", "متابعة"], ["Personnaliser", "Customize", "自定义", "تخصيص"], ["Voir mon bilan", "See my summary", "查看总结", "عرض الحصيلة"],
     ["Fil d'actualités", "News feed", "动态", "آخر الأخبار"], ["Cartes de vœux", "Greeting cards", "贺卡", "بطاقات التهنئة"], ["Envoie une carte à tes proches, par WhatsApp ou par lien.", "Send a card to your loved ones, by WhatsApp or by link.", "通过 WhatsApp 或链接给亲人发送贺卡。", "أرسل بطاقة إلى أحبّائك عبر واتساب أو برابط."],
-    ["Trouver la qibla", "Find the qibla", "寻找朝向", "تحديد القبلة"], ["Les heures de prière te semblent incorrectes ?", "Do the prayer times seem wrong?", "礼拜时间似乎不对？", "هل تبدو مواقيت الصلاة غير صحيحة؟"], ["Explications", "Explanations", "说明", "توضيحات"],
-    ["En savoir plus sur les prières", "Learn more about the prayers", "了解礼拜", "اعرف المزيد عن الصلوات"], ["Fardh (obligatoire)", "Fard (obligatory)", "主命", "الفرض"], ["Sunna (recommandé)", "Sunna (recommended)", "圣行", "السنة"],
+    ["Explications", "Explanations", "说明", "توضيحات"],
+    ["Fardh (obligatoire)", "Fard (obligatory)", "主命", "الفرض"], ["Sunna (recommandé)", "Sunna (recommended)", "圣行", "السنة"],
     ["Pendant la prière", "During the prayer", "礼拜中", "في الصلاة"], ["Avant la prière", "Before the prayer", "礼拜前", "قبل الصلاة"], ["Après la prière", "After the prayer", "礼拜后", "بعد الصلاة"], ["Avant et après la prière", "Before and after the prayer", "礼拜前后", "قبل الصلاة وبعدها"],
-    ["Après le Chafʿ", "After the Shafʿ", "双拜之后", "بعد الشفع"], ["Selon le rite malikite.", "According to the Maliki school.", "依据马立克学派。", "وفق المذهب المالكي."], ["Recommandations à faire après la prière", "Recommended after the prayer", "礼拜后的建议", "ما يُستحب بعد الصلاة"],
+    ["Après le Chafʿ", "After the Shafʿ", "双拜之后", "بعد الشفع"], ["Selon le rite malikite.", "According to the Maliki school.", "依据马立克学派。", "وفق المذهب المالكي."],
     ["Suivre les recommandations", "Follow the recommendations", "遵循建议", "اتّبع التوصيات"], ["Les 30 prochains jours", "The next 30 days", "未来 30 天", "الأيام الثلاثون القادمة"], ["Recommandations", "Recommendations", "建议", "التوصيات"],
     ["Invocations", "Invocations", "祈祷词", "الأذكار"], ["Remettre les compteurs à zéro", "Reset the counters", "计数归零", "تصفير العدّادات"], ["Âyat al-Koursî", "Ayat al-Kursi", "宝座经文", "آية الكرسي"], ["▶ Écouter", "▶ Listen", "▶ 收听", "▶ استمع"],
     ["Ouvrir dans le Coran", "Open in the Quran", "在古兰经中打开", "افتح في المصحف"], ["Toucher", "Tap", "点击", "اضغط"], ["Activer la boussole", "Enable the compass", "启用指南针", "تفعيل البوصلة"], ["Sur ordinateur ou sans boussole", "On a computer or without a compass", "电脑或无指南针时", "على الحاسوب أو بدون بوصلة"],
@@ -2136,7 +2173,7 @@
     ["Les lettres, les voyelles, la phonétique", "Letters, vowels, phonetics", "字母、元音、音译", "الحروف والحركات والنطق"], ["Tafsir (exégèse du Coran)", "Tafsir (Quran exegesis)", "经注（古兰经注释）", "التفسير"], ["Les dhikr", "Dhikr", "记主词", "الأذكار"],
     ["Scanner halal", "Halal scanner", "清真扫描", "ماسح الحلال"], ["Événements à venir", "Upcoming events", "即将到来的节日", "المناسبات القادمة"], ["Mon parcours et mes points", "My path and points", "我的学习路径与积分", "مساري ونقاطي"],
     ["Ma lecture complète du Coran", "My complete Quran reading", "我的古兰经通读", "ختمتي للقرآن"], ["Méditer", "Meditate", "沉思", "تدبّر"], ["Aimer", "Love", "爱", "المحبّة"], ["Espace enfant", "Children's area", "儿童空间", "ركن الأطفال"],
-    ["Profil et paramètres", "Profile and settings", "个人资料与设置", "الملف والإعدادات"], ["Le rappel profite au croyant", "The reminder benefits the believer", "提醒有益于信士", "الذكرى تنفع المؤمنين"], ["Partager à un proche", "Share with a loved one", "分享给亲人", "شاركه مع قريب"],
+    ["Profil et paramètres", "Profile and settings", "个人资料与设置", "الملف والإعدادات"], ["Partager à un proche", "Share with a loved one", "分享给亲人", "شاركه مع قريب"],
     ["Mes points", "My points", "我的积分", "نقاطي"], ["Langue", "Language", "语言", "اللغة"], ["Profils de l'appareil", "Device profiles", "设备上的个人资料", "ملفات الجهاز"], ["Tous les réglages", "All settings", "全部设置", "كل الإعدادات"], ["À propos", "About", "关于", "حول"],
     ["Partager NÛR", "Share NÛR", "分享 NÛR", "شارك نور"], ["Nous contacter", "Contact us", "联系我们", "اتصل بنا"], ["en construction", "under construction", "建设中", "قيد الإنشاء"], ["Conditions d'utilisation", "Terms of use", "使用条款", "شروط الاستخدام"],
     ["Politique de confidentialité", "Privacy policy", "隐私政策", "سياسة الخصوصية"], ["Sources et licences", "Sources and licences", "来源与许可", "المصادر والتراخيص"], ["Supprimer mes données", "Delete my data", "删除我的数据", "حذف بياناتي"], ["Copier", "Copy", "复制", "نسخ"],
@@ -2148,9 +2185,9 @@
     ["Quelques minutes par jour : un verset, un dhikr, un hadith et ta lecture du Coran.", "A few minutes a day: a verse, a dhikr, a hadith and your Quran reading.", "每天几分钟：一节经文、一句记主词、一段圣训和你的古兰经诵读。", "دقائق كل يوم: آية وذكر وحديث وورد من القرآن."],
     ["Les horaires selon ton lieu, la qibla, et tes prières marquées chaque jour.", "Prayer times for your location, the qibla, and your prayers marked every day.", "依据你所在地的礼拜时间、朝向，以及每天的礼拜记录。", "مواقيت مدينتك، والقبلة، وتسجيل صلواتك كل يوم."],
     ["Des leçons courtes, des quiz et des points, de l'Étincelle à l'Étoile.", "Short lessons, quizzes and points, from Spark to Star.", "简短的课程、测验和积分，从火花到星辰。", "دروس قصيرة واختبارات ونقاط، من الشرارة إلى النجمة."],
-    ["Dans 21 jours, tu auras :", "In 21 days, you will have:", "21 天后，你将：", "بعد 21 يومًا ستكون قد:"], ["C'est parti !", "Let's go!", "出发！", "هيا بنا!"], ["Ne manque aucun rendez-vous avec Dieu", "Never miss a meeting with God", "不错过与真主的每一次约会", "لا تفوّت أي موعد مع الله"],
+    ["C'est parti !", "Let's go!", "出发！", "هيا بنا!"],
     ["Heures des prières", "Prayer times", "礼拜时间", "مواقيت الصلاة"], ["Une alerte pour chaque prière", "An alert for each prayer", "每次礼拜提醒", "تنبيه لكل صلاة"], ["Routine quotidienne", "Daily routine", "日常", "الروتين اليومي"],
-    ["Un rappel pour tes objectifs du jour", "A reminder for today's goals", "今日目标提醒", "تذكير بأهداف اليوم"], ["Un verset chaque jour", "A verse every day", "每日一节经文", "آية كل يوم"], ["Comment devons-nous t'appeler ?", "What should we call you?", "我们该如何称呼你？", "بماذا نناديك؟"],
+    ["Un rappel pour tes objectifs du jour", "A reminder for today's goals", "今日目标提醒", "تذكير بأهداف اليوم"], ["Un verset chaque jour", "A verse every day", "每日一节经文", "آية كل يوم"],
     ["Qui utilise ce profil ?", "Who uses this profile?", "谁使用此个人资料？", "من يستخدم هذا الملف؟"], ["Homme", "Man", "男", "رجل"], ["Femme", "Woman", "女", "امرأة"], ["Enfant (garçon)", "Child (boy)", "儿童（男孩）", "طفل (ولد)"], ["Enfant (fille)", "Child (girl)", "儿童（女孩）", "طفلة (بنت)"],
     ["Un profil enfant reste sous la responsabilité d'un adulte.", "A child profile remains under an adult's responsibility.", "儿童资料由成年人负责。", "يبقى ملف الطفل تحت مسؤولية شخص بالغ."], ["Indique ton âge", "Enter your age", "输入你的年龄", "أدخل عمرك"],
     ["Cela permet de proposer un contenu adapté.", "This helps us suggest suitable content.", "以便提供合适的内容。", "يساعدنا ذلك على اقتراح محتوى مناسب."], ["Ton lieu", "Your location", "你的位置", "موقعك"], ["Plus tard", "Later", "稍后", "لاحقًا"], ["Choisis ta langue", "Choose your language", "选择语言", "اختر لغتك"],
@@ -2477,11 +2514,13 @@
       var q = res0[0], sn, a, daily = false;
       if (m[1]) { sn = +m[1]; a = +m[2]; }
       else { var pool = versePool(q), L = loc(), t = ymd(Date.now(), L.tz); var idx = Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 864e5) % pool.length; sn = pool[idx][0]; a = pool[idx][1]; daily = true; }
-      var html = '<h2>Méditer</h2><h3 style="margin-top:0">' + (daily ? "Verset du jour" : "Verset choisi") + '</h3>' + verseHTML(q, sn, a) + arSeulHTML() +
+      var html = (daily ? '' : '<h3 style="margin-top:0">Verset choisi</h3>') + verseHTML(q, sn, a) + arSeulHTML() +
         '<p class="muted">Ce verset est tiré des sourates courtes (91 à 114). Pour méditer un autre verset, ouvre-le dans « Réciter » puis touche « Méditer ».</p>' +
         '<label class="f" for="note">Ma méditation (enregistrée sur cet appareil)</label><textarea id="note" rows="5"></textarea>' +
-        '<p><button class="btn" id="saveNote">Enregistrer</button></p><h3>Mon journal</h3><ul class="list" id="jl"></ul>';
-      return { title: "Méditer", html: html, tab: "#/mediter", bind: function (r) {
+        '<p><button class="btn" id="saveNote">Enregistrer</button></p>', jn = '<ul class="list" id="jl"></ul>';
+      var ex = '<a class="card plain-link gold" href="#/tafsir"><strong>Tafsir du jour</strong><div class="muted">Un passage du Coran, expliqué</div></a><div class="ggrid">' + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + gi("#/constellation", "star", "Ma constellation") + (isChild() ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>';
+      html = daily ? segs("mediter", [["Verset", html], ["Mon journal", jn], ["Explorer", ex]]) : html + '<h3>Mon journal</h3>' + jn;
+      return { title: "Méditer", html: html, back: daily ? null : "#/reciter", tab: "#/mediter", bind: function (r) {
         bindArSeul(r);
         function drawJ() {
           $("#jl", r).innerHTML = S.journal.slice().reverse().slice(0, 30).map(function (e) {
@@ -2501,18 +2540,24 @@
 
   // Aimer
   route(/^\/aimer$/, function () {
-    var html = '<h2>Aimer</h2><div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
-      '<div class="card"><h3>Mes invocations et intentions</h3><p class="muted">Écris tes propres invocations pour tes proches ou tes intentions. Elles restent privées sur ton appareil.</p><div class="row"><input type="text" id="ii" placeholder="Une invocation, une intention…" style="flex:1;min-width:180px"><button class="btn" id="ia">Ajouter</button></div><ul class="list" id="il" style="margin-top:.8rem"></ul></div>' +
-      '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>';
-    return { title: "Aimer", html: html, tab: "#/aimer", bind: function (r) {
+    var kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
+    var html = '<div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
+      '<div class="card"><h3>Mes invocations et intentions</h3><p class="muted">Écris tes propres invocations pour tes proches ou tes intentions. Elles restent privées sur ton appareil.</p><div class="row"><input type="text" id="ii" placeholder="Une invocation, une intention…" style="flex:1;min-width:180px"><button class="btn" id="ia">Ajouter</button></div><ul class="list" id="il" style="margin-top:.8rem"></ul></div>',
+      par = '<div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
+      '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>' +
+      (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
+      '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>',
+      fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
+    return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), tab: "#/aimer", bind: function (r) {
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card" style="margin:0 0 .45rem"><span>' + esc(t) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span>' + esc(t) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
       function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; S[key].push(v); save(); $(inp, r).value = ""; list(key, ul); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
       $("#ia", r).onclick = function () { add("#ii", "intentions", "#il"); };
       $("#sh", r).onclick = function () { share("NÛR", tr("Je vous invite à découvrir NÛR, une application sans publicité pour lire le Coran et suivre les heures de prière.")); };
+      if (deferredPrompt) { $("#install", r).hidden = false; $("#doInstall", r).onclick = function () { deferredPrompt.prompt(); deferredPrompt = null; $("#install", r).hidden = true; }; }
       list("gratitudes", "#gl"); list("intentions", "#il");
     } };
   });
@@ -2528,7 +2573,7 @@
       '<div class="card"><p>Les quatre écoles juridiques (madhhab) sunnites partagent les mêmes fondements : le Coran, la Sunna, le consensus et le raisonnement par analogie. Elles diffèrent sur des détails de pratique, par exemple la position des mains pendant la prière. Toutes sont reconnues comme valides.</p>' +
       E4.map(function (t) { return '<details><summary><b>' + t[0] + '</b></summary><p>' + t[1] + '</p></details>'; }).join("") +
       '<p>NÛR présente la pratique selon l\'école malikite, la plus suivie dans la diaspora africaine francophone. Si tu suis une autre école, demande l\'avis d\'un savant de ta mosquée.</p><p class="muted small">Sources : Encyclopædia Britannica, articles « Ḥanafī school », « Mālikī school », « Shāfiʿī school » et « Ḥanbalī school ».</p></div>';
-    return { title: "Les 4 écoles", html: html, back: "#/plus", tab: "#/plus" };
+    return { title: "Les 4 écoles", html: html, back: "#/apprendre", tab: "#/apprendre" };
   });
   route(/^\/tidjaniya$/, function () {
     var L = loc(), today = dayKey(ymd(Date.now(), L.tz));
@@ -2542,7 +2587,7 @@
       '<label class="f" for="tt">Quantité visée (facultatif)</label><input type="number" id="tt" min="0" inputmode="numeric"><p class="row" style="margin-top:.8rem"><button class="btn" id="ta">Ajouter</button></p>' +
       '<p class="muted">Modèles de noms : <button class="btn alt" data-tpl="Wird du matin">Wird du matin</button> <button class="btn alt" data-tpl="Wird du soir">Wird du soir</button> <button class="btn alt" data-tpl="Dhikr du vendredi">Dhikr du vendredi</button></p></div><div id="tl"></div>' +
       '<p class="muted">Les compteurs se remettent à zéro chaque jour (date de ton lieu). L\'historique des 7 derniers jours est conservé sur l\'appareil.</p>';
-    return { title: "Tariqas", html: html, back: "#/plus", bind: function (r) {
+    return { title: "Tariqas", html: html, back: "#/mediter", tab: "#/mediter", bind: function (r) {
       function draw() {
         var lg = S.tidj.log[today] || {};
         $("#tl", r).innerHTML = S.tidj.items.map(function (it) {
@@ -2573,7 +2618,7 @@
       var html = '<div class="kid"><h2>Espace enfant</h2><p>Choisis une sourate, lis-la, puis touche chaque verset après l\'avoir répété.</p><div class="stars">' + "★".repeat(Math.min(S.kidStars || 0, 20)) + '</div><ul class="list">' +
         [112, 108, 103, 110, 113, 114, 109, 111, 105, 107].map(function (n) { var s = q.byN[n]; return '<li><a href="#/enfant/' + n + '"><span class="badge">' + n + '</span><span class="nm">' + esc(s.fr) + '</span><span class="ar">' + esc(s.ar) + '</span></a></li>'; }).join("") + '</ul></div>' +
         '<p class="muted">Un code parental (dans les réglages) protège la sortie de cet espace.</p>';
-      return { title: "Espace enfant", html: html, back: "#/plus", bind: function () { document.body.classList.add("kid"); onLeave(function () { document.body.classList.remove("kid"); }); } };
+      return { title: "Espace enfant", html: html, back: "#/aimer", tab: "#/aimer", bind: function () { document.body.classList.add("kid"); onLeave(function () { document.body.classList.remove("kid"); }); } };
     });
   });
   route(/^\/enfant\/(\d+)$/, function (m, params) { return readerView(+m[1], params, true); });
@@ -2591,11 +2636,11 @@
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
       '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
-      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["auto", "Automatique"], ["light", "Clair"], ["dark", "Sombre"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
+      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
       '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
       '<div class="card"><h3>Hors ligne</h3><p id="offl" class="muted">Vérification…</p></div>';
-    return { title: "Réglages", html: html, back: "#/plus", bind: function (r) {
+    return { title: "Réglages", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       function setLoc(l) { S.settings.loc = l; save(); toast("Lieu enregistré : " + l.name); render(); }
       $("#gps", r).onclick = function () {
         if (!navigator.geolocation) return toast("Géolocalisation indisponible.");
@@ -2710,7 +2755,7 @@
       '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li></ul></div>' +
       '<div class="card"><h3>Points en attente</h3><ul><li>Contenus de la présente version (texte Warsh, tajwid, leçons, quiz, dhikr, hadiths, phonétique) : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Traduction française : à intégrer à partir d\'une source dont les droits sont établis (fichier traduction-fr.json).</li><li>Récitations audio : à intégrer après accord des ayants droit.</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
       '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version ' + VERSION + '. Aucune donnée personnelle n\'est collectée ni transmise.</p>';
-    return { title: "À propos", html: html, back: "#/plus", bind: function (r) {
+    return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       $("#expPh", r).onclick = function () {
         Promise.all([loadQ(), loadOpt()]).then(function (res) {
           var q = res[0], o = res[1];
@@ -2879,7 +2924,7 @@
       }).join("");
       html += STORE.profiles.length < MAXP ? '<p><a class="btn alt" href="#/profils/nouveau">Ajouter un profil</a></p>' : '<p class="muted">Le nombre maximal de profils est atteint.</p>';
       html += '<p class="muted">Quitter un profil enfant, ouvrir ses réglages ou valider ses paliers demande le code parental.</p>';
-      return { title: "Profils", html: html, back: "#/plus", bind: function (r) {
+      return { title: "Profils", html: html, back: "#/profil", tab: "#/", bind: function (r) {
         $$("[data-use]", r).forEach(function (b) { b.onclick = function () { switchProfile(b.dataset.use); toast("Profil changé."); location.hash = "#/"; }; });
         $$("[data-del]", r).forEach(function (b) { b.onclick = async function () {
           if (!(await askOk("Supprimer ce profil et toutes ses données ?"))) return;
@@ -2988,7 +3033,7 @@
         var n = Math.min(kRead(s.n).length, s.v.length);
         return '<li><a href="#/reciter/' + s.n + '"><span class="badge">' + s.n + '</span><span class="nm">' + esc(s.fr) + '<small>' + n + ' / ' + s.v.length + ' versets lus' + (n >= s.v.length ? " · terminée" : "") + '</small></span><span class="ar">' + esc(s.ar) + '</span></a></li>';
       }).join("") || '<li class="muted">Aucune sourate commencée.</li>') + '</ul><p style="margin-top:1rem"><button class="btn danger" id="kr">Recommencer le khatm à zéro</button></p>';
-      return { title: "Khatm", html: html, back: "#/plus", tab: "#/reciter", bind: function (r) {
+      return { title: "Khatm", html: html, back: "#/reciter", tab: "#/reciter", bind: function (r) {
         $("#kd", r).onchange = function (ev) { S.settings.dose = +ev.target.value; save(); toast("Réglage enregistré."); };
         $("#km", r).onchange = function (ev) { S.settings.lecture = ev.target.value; save(); toast("Réglage enregistré."); };
         $("#kr", r).onclick = async function () {
@@ -3169,7 +3214,8 @@
   /* ------------------------------------------------------------ routeur */
   var deferredPrompt = null;
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferredPrompt = e; });
-  var TABS = [["#/apprendre", "Apprendre", "book"], ["#/priere", "Prière", "mosque"], ["#/", "Quotidien", "moon"], ["#/reciter", "Coran", "quran"], ["#/plus", "Plus", "grid"]];
+  /* v2.20 : les quatre actes de NÛR autour de l'étoile du centre, qui ramène au cadran du jour. Les anciennes adresses (#/priere, #/plus…) restent valables. */
+  var TABS = [["#/apprendre", "Apprendre", "book"], ["#/reciter", "Réciter", "onde"], ["#/", "Accueil", "moon"], ["#/mediter", "Méditer", "eclat"], ["#/aimer", "Aimer", "heart"]];
   function drawPts(hide) {
     var el = $("#pts"); if (!el) return;
     if (hide || !STORE.active) { el.hidden = true; return; }
@@ -3201,7 +3247,7 @@
     /* v2.14 : touch-action: pan-y sur #main réserve déjà l'horizontale à ce geste ; l'écoute passive laisse la verticale partir sans attendre le script.
        Safari peut encore faire glisser la page en diagonale : l'écoute y reste active. */
     var IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    var on = false, lock = null, sx = 0, sy = 0, dx = 0, W = 0, i0 = -1, side = 0, peek = null, main = null, tabsEl = null, pts = [], busy = false;
+    var on = false, lock = null, sx = 0, sy = 0, dx = 0, W = 0, i0 = -1, side = 0, peek = null, main = null, pts = [], busy = false;
     function scrollsX(n) {
       for (; n && n.id !== "main"; n = n.parentElement) {
         if (n.scrollWidth > n.clientWidth + 2) { var ox = getComputedStyle(n).overflowX; if (ox === "auto" || ox === "scroll") return true; }
@@ -3217,6 +3263,7 @@
       if (t.closest("input,textarea,select,[contenteditable],[data-noswipe],audio,video")) return false;
       return !scrollsX(t);
     }
+    function sens() { return document.documentElement.dir === "rtl" ? -1 : 1; }
     function preview(dir) {
       if (peek) { peek.remove(); peek = null; }
       side = dir; var t = TABS[i0 + dir]; if (!t) return;
@@ -3230,35 +3277,30 @@
     function move(x) {
       var nb = TABS[i0 + side], d = nb ? x : x * .22;
       main.style.transform = "translate3d(" + d + "px,0,0)";
-      if (peek) peek.style.transform = "translate3d(" + (d + (side > 0 ? W : -W)) + "px,0,0)";
-      if (tabsEl && nb) tabsEl.style.setProperty("--sw", (-d / W).toFixed(4));
+      if (peek) peek.style.transform = "translate3d(" + (d + (side > 0 ? W : -W) * sens()) + "px,0,0)";
     }
     function begin() {
-      main = $("#main"); tabsEl = $("#tabs"); W = innerWidth; i0 = tabIdx(curH());
+      main = $("#main"); W = innerWidth; i0 = tabIdx(curH());
       TABCACHE[curH()] = main.innerHTML;
-      var cur = tabsEl.querySelector('[aria-current="page"]'); if (cur) tabsEl.style.setProperty("--tw", cur.offsetWidth + "px");
       main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");
       main.style.transition = "none"; main.style.willChange = "transform"; document.documentElement.classList.add("swiping");
     }
     function reset() {
       if (peek) { peek.remove(); peek = null; }
       if (main) { main.style.transform = ""; main.style.transition = ""; main.style.willChange = ""; }
-      if (tabsEl) { tabsEl.style.removeProperty("--sw"); tabsEl.classList.remove("swGo"); }
       document.documentElement.classList.remove("swiping"); busy = false; lock = null; on = false;
     }
     function finish() {
       var now = performance.now(), old = pts.filter(function (p) { return now - p[1] < 110; })[0] || pts[0] || [dx, now], dt = Math.max(16, now - old[1]);
-      var v = (dx - old[0]) / dt, nb = TABS[i0 + side], go = !!nb && (Math.abs(dx) > W * .3 || (Math.abs(v) > .3 && v * dx > 0 && Math.abs(dx) > 24)) && (dx < 0) === (side > 0);
-      var end = go ? (side > 0 ? -W : W) : 0, rest = Math.abs(end - (nb ? dx : dx * .22));
+      var v = (dx - old[0]) / dt, nb = TABS[i0 + side], go = !!nb && (Math.abs(dx) > W * .3 || (Math.abs(v) > .3 && v * dx > 0 && Math.abs(dx) > 24)) && (dx < 0) === (side * sens() > 0);
+      var end = go ? (side > 0 ? -W : W) * sens() : 0, rest = Math.abs(end - (nb ? dx : dx * .22));
       var dur = reduced() ? 0 : Math.round(go ? Math.min(320, Math.max(150, rest / Math.max(Math.abs(v), 1.3))) : 240);
       busy = true;
       var ease = "transform " + dur + "ms cubic-bezier(.2,.8,.2,1)";
       main.style.transition = ease; if (peek) peek.style.transition = ease;
-      if (tabsEl) { tabsEl.classList.add("swGo"); tabsEl.style.setProperty("--swd", dur + "ms"); }
       requestAnimationFrame(function () {
         main.style.transform = "translate3d(" + end + "px,0,0)";
-        if (peek) peek.style.transform = "translate3d(" + (end + (side > 0 ? W : -W)) + "px,0,0)";
-        if (tabsEl) tabsEl.style.setProperty("--sw", go ? String(side) : "0");
+        if (peek) peek.style.transform = "translate3d(" + (end + (side > 0 ? W : -W) * sens()) + "px,0,0)";
       });
       setTimeout(function () {
         if (!go) { reset(); return; }
@@ -3285,7 +3327,7 @@
         if (Math.abs(x) > Math.abs(y) * 1.2) { lock = "x"; begin(); } else { on = false; return; }
       }
       if (IOS && e.cancelable) e.preventDefault();
-      dx = x; var dir = dx < 0 ? 1 : -1; if (dir !== side || (!peek && TABS[i0 + dir] && TABCACHE[TABS[i0 + dir][0]] != null)) preview(dir);
+      dx = x; var dir = (dx < 0 ? 1 : -1) * sens(); if (dir !== side || (!peek && TABS[i0 + dir] && TABCACHE[TABS[i0 + dir][0]] != null)) preview(dir);
       pts.push([dx, performance.now()]); if (pts.length > 8) pts.shift();
       move(dx);
     }, { passive: !IOS });
@@ -3293,8 +3335,14 @@
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", function () { if (on && lock === "x") { dx = 0; finish(); } on = false; lock = null; }, { passive: true });
   })();
+  var ARC = (function () {
+    var R = 860, cx = 240, cy = R + 22, d = "";
+    for (var a = -64; a <= 64; a++) { var t = a * .25 * Math.PI / 180, l = a % 4 ? 5 : 10; d += "M" + (cx + Math.sin(t) * (R - 1)).toFixed(1) + " " + (cy - Math.cos(t) * (R - 1)).toFixed(1) + "L" + (cx + Math.sin(t) * (R - l)).toFixed(1) + " " + (cy - Math.cos(t) * (R - l)).toFixed(1); }
+    return '<svg class="arc" viewBox="0 0 480 200" aria-hidden="true"><circle class="rim" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/><path class="ln" d="' + d + '"/><path class="st" d="' + octo(cx, 31, 28) + '"/><path class="st2" d="' + octo(cx, 31, 12.5) + '"/></svg>';
+  })();
   function drawTabs(active) {
-    $("#tabs").innerHTML = TABS.map(function (t) { return '<a href="' + t[0] + '"' + (t[0] === active ? ' aria-current="page"' : "") + '><span class="g" aria-hidden="true">' + ic(t[2], 22) + '</span>' + t[1] + '</a>'; }).join("");
+    $("#tabs").classList.toggle("athome", active === "#/");
+    $("#tabs").innerHTML = ARC + TABS.map(function (t) { var h = t[0] === "#/"; return '<a href="' + t[0] + '"' + (h ? ' class="home" aria-label="Accueil"' : '') + (t[0] === active ? ' aria-current="page"' : "") + '><span class="g" aria-hidden="true">' + ic(t[2], 22) + '</span>' + t[1] + '</a>'; }).join("");
     $$("#tabs a").forEach(function (a) { a.onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); navTab(a.getAttribute("href")); }; });
   }
   /* ================================================================ v2.10 : historique juste (la flèche Retour et le geste du téléphone font la même chose),
@@ -3340,7 +3388,7 @@
   function anim(kind, from, to) {
     var a = tabIdx(from), b = tabIdx(to);
     if (kind === "same" || kind === "first") return "none";
-    if (a >= 0 && b >= 0 && a !== b) return b > a ? "tabR" : "tabL";
+    if (a >= 0 && b >= 0 && a !== b) return (b > a) === (document.documentElement.dir !== "rtl") ? "tabR" : "tabL";
     if (kind === "fwd") return b >= 0 ? "fade" : "push";
     if (kind === "back") return "pop";
     return "fade";
@@ -3371,17 +3419,17 @@
       var main = $("#main"); if (from && isTabRoot(from) && kind !== "same") TABCACHE[from] = main.innerHTML;
       main.innerHTML = v.html;
       document.title = (v.title && v.title !== "NÛR" ? tr(v.title) + " — " : "") + "NÛR";
-      $("#title").innerHTML = v.title === "NÛR" ? '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
+      $("#title").innerHTML = v.title === "NÛR" ? 'NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
       var back = $("#back"); back.hidden = !v.back; back.onclick = function () {
         if (v.kid && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
-        else if (v.back === "#/plus" && v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
+        else if (v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
         else navBack(v.back);
       };
       drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
-      $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); skyFx(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
+      $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); momBar(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
       var h20 = $("h2", main); if (h20 && h20.parentNode === main && h20.textContent.trim() === v.title) h20.remove(); /* l'en-tête porte déjà ce titre */
       if (v.bind) v.bind(main);
-      $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = '<img class="brand" src="icon-192.png" alt=""> NÛR <span class="ar" aria-hidden="true">نور</span>';
+      $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = 'NÛR <span class="ar" aria-hidden="true">نور</span>';
       sayBtn(); i18n(main); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
       main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");
       var calm = still || useVT || mv === "none";
@@ -3417,7 +3465,9 @@
   window.addEventListener("hashchange", render);
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-say]"); if (b) sayLetter(+b.dataset.say); });
 
-  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); var fs = S.settings.fs || 1; d.style.setProperty("--fs", fs); d.style.setProperty("--ui", Math.min(1.2, Math.max(1, fs))); fitPage(); }
+  var NIGHTQ = matchMedia("(prefers-color-scheme: dark)");
+  if (NIGHTQ.addEventListener) NIGHTQ.addEventListener("change", function () { if (S.settings.theme === "auto") { applyTheme(); barFromTop(); } });
+  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = NIGHTQ.matches ? "dark" : "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); var fs = S.settings.fs || 1; d.style.setProperty("--fs", fs); d.style.setProperty("--ui", Math.min(1.2, Math.max(1, fs))); fitPage(); }
   var notifTimers = [];
   function notify(title, body, tag) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
