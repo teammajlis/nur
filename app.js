@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.19.0";
+  var VERSION = "2.19.1";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -14,7 +14,7 @@
   function DEF() {
     return {
       settings: { method: "MWL", theme: "light", fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant" },
-      last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0,
+      last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0, kidStars: 0,
       tidj: { items: [], log: {} },
       days: {}, pts: { pratique: 0, prieres: 0 }, khatm: { read: {}, since: null },
       parcours: { lecons: {}, quiz: {}, opened: null, declared: {}, base: 0 }, temps: 0
@@ -43,10 +43,18 @@
   }
   var STORE = loadStore();
   function curData() { return STORE.active && STORE.data[STORE.active] ? merge(DEF(), STORE.data[STORE.active]) : DEF(); }
-  var S = curData();
+  var S = curData(), lastRaw = null;
+  try { lastRaw = localStorage.getItem(KEY2); } catch (e) {}
   function save() {
-    try { if (STORE.active) STORE.data[STORE.active] = S; localStorage.setItem(KEY2, JSON.stringify(STORE)); }
+    try { if (STORE.active) STORE.data[STORE.active] = S; var raw = JSON.stringify(STORE); localStorage.setItem(KEY2, raw); lastRaw = raw; }
     catch (e) { toast("Enregistrement local impossible (stockage plein ou désactivé)."); }
+  }
+  /* v2.19.1 : NÛR ouverte à la fois dans le navigateur et depuis l'icône : chaque fenêtre reprend ce que l'autre vient d'enregistrer au lieu de l'écraser */
+  function syncStore() {
+    var raw = null; try { raw = localStorage.getItem(KEY2); } catch (e) { return; }
+    if (raw === lastRaw) return;
+    var f = document.activeElement; if (raw !== null && f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && !/^(checkbox|radio|range|file)$/.test(f.type) && f.value) return; // une saisie en cours n'est pas perdue
+    lastRaw = raw; STORE = loadStore(); S = curData(); OPT = null; TABCACHE = {}; applyTheme(); applyLang(); scheduleNotifs(); render();
   }
   function toast(msg) { var t = $("#toast"); t.textContent = typeof tr === "function" ? tr(msg) : msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 2600); }
   var TYPES = { homme: "Homme", femme: "Femme", garcon: "Enfant (garçon)", fille: "Enfant (fille)", adulte: "Adulte" };
@@ -117,7 +125,15 @@
   function dayIndex() { var t = ymd(Date.now(), loc().tz); return Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 864e5); }
   function dayRec(k) { k = k || today(); if (!S.days[k]) S.days[k] = { f: {}, pr: {}, p: 0 }; return S.days[k]; }
   function pruneDays() { var ks = Object.keys(S.days).sort(); while (ks.length > 60) delete S.days[ks.shift()]; }
-  function stars() { if (!S.stars) S.stars = Object.keys(S.days).filter(function (k) { return Object.keys(S.days[k].f || {}).length; }).sort(); return S.stars; }
+  /* v2.19.1 : l'espace enfant ajoutait son compte à cette liste de dates et l'abîmait ; elle est réparée ici, et l'enfant a son propre compteur (kidStars) */
+  function stars() {
+    if (!Array.isArray(S.stars)) {
+      var L = typeof S.stars === "string" ? S.stars.match(/\d{4}-\d{2}-\d{2}/g) || [] : [];
+      Object.keys(S.days).forEach(function (k) { if (Object.keys(S.days[k].f || {}).length && L.indexOf(k) < 0) L.push(k); });
+      S.stars = L.sort();
+    }
+    return S.stars;
+  }
   function addStar() { var L = stars(), k = today(); if (L.indexOf(k) < 0) L.push(k); }
   function award(kind) {
     var d = dayRec(); if (d.f[kind]) return 0;
@@ -298,7 +314,7 @@
   function nextPrayer(now) {
     now = now || Date.now();
     var L = loc(), t0 = ymd(now, L.tz);
-    for (var off = 0; off < 2; off++) {
+    for (var off = -1; off < 2; off++) { // la veille d'abord : en été, ʿIshâʾ peut tomber après minuit
       var T = timesFor(L, addDays(t0, off));
       for (var i = 0; i < ORDER.length; i++) if (T[ORDER[i][0]] > now) return { k: ORDER[i][0], name: ORDER[i][1], ts: T[ORDER[i][0]], tz: L.tz };
     }
@@ -417,10 +433,14 @@
 
   /* ---------------------------------------------------------------- audio hors ligne (cache « nur-audio ») */
   var AUDC = "nur-audio", AUDK = "nur:audio";
-  function audIdx() { try { return JSON.parse(localStorage.getItem(AUDK)) || {}; } catch (e) { return {}; } }
+  function audIdx() {
+    var x; try { x = JSON.parse(localStorage.getItem(AUDK)) || {}; } catch (e) { return {}; }
+    if (!x.w) { x.w = 1; if (x[RECW]) { delete x[RECW]; audSave(x); } } // v2.19.1 : listes de fichiers établies avec la mauvaise numérotation ; les fichiers déjà là sont réutilisés
+    return x;
+  }
   function audSave(x) { try { localStorage.setItem(AUDK, JSON.stringify(x)); } catch (e) {} }
   function audHas(sn, rec) { var x = audIdx(), r = x[rec || reciter()[0]]; return !!(r && r[sn]); }
-  function audUrls(sn) { return loadHafs().then(function () { var n = (HAFS[sn] || []).length, out = []; for (var h = 1; h <= n; h++) out.push(plUrl(sn, h)); return out; }); }
+  function audUrls(sn) { return loadHafs().then(function () { var n = audMap(sn).length, out = []; for (var h = 1; h <= n; h++) out.push(plUrl(sn, h)); return out; }); }
   var audBusy = {};
   function audDownload(sn, onp) {
     if (!window.caches) { toast("Téléchargement impossible : ce navigateur ne permet pas le stockage hors ligne."); return Promise.resolve(false); }
@@ -437,7 +457,7 @@
       }
       return Promise.all([next(), next(), next(), next()]).then(function () {
         delete audBusy[sn];
-        if (fail) { toast("Téléchargement incomplet : vérifiez la connexion et réessayez."); return false; }
+        if (fail) { toast("Téléchargement incomplet : vérifie la connexion et réessaie."); return false; }
         var x = audIdx(); x[rec] = x[rec] || {}; x[rec][sn] = U.length; audSave(x); return true;
       });
     }).catch(function () { delete audBusy[sn]; toast("Téléchargement impossible."); return false; });
@@ -449,7 +469,7 @@
     if (!window.caches) return Promise.resolve();
     return caches.open(AUDC).then(function (c) {
       return loadHafs().then(function () {
-        var n = (HAFS[sn] || []).length, P2 = [];
+        var n = audMap(sn, rec).length, P2 = [];
         for (var h = 1; h <= n; h++) P2.push(c.delete("https://everyayah.com/data/warsh/" + rec + "/" + p3(sn) + p3(h) + ".mp3"));
         return Promise.all(P2);
       });
@@ -479,7 +499,7 @@
     return loadQ().then(function (q) {
       var x = audIdx(), rows = [];
       RECITERS.forEach(function (rc) { var m = x[rc[0]] || {}; Object.keys(m).sort(function (a, b) { return a - b; }).forEach(function (sn) { var s = q.byN[+sn]; if (s) rows.push([rc, s]); }); });
-      var html = '<h2>Récitations hors ligne</h2><p class="muted">Les sourates téléchargées s\'écoutent sans connexion. Pour en ajouter une, ouvrez-la dans « Réciter » et touchez « Télécharger ».</p>' +
+      var html = '<h2>Récitations hors ligne</h2><p class="muted">Les sourates téléchargées s\'écoutent sans connexion. Pour en ajouter une, ouvre-la dans « Réciter » et touche « Télécharger ».</p>' +
         (rows.length ? '<ul class="list">' + rows.map(function (z) { return '<li><a href="#/reciter/' + z[1].n + '"><span class="badge">' + z[1].n + '</span><span class="nm">' + esc(z[1].fr) + '<small>' + esc(z[0][1]) + '</small></span></a><button class="btn alt small" data-adel="' + z[1].n + '" data-arec="' + z[0][0] + '">Supprimer</button></li>'; }).join("") + '</ul>' : '<div class="callout">Aucune récitation téléchargée pour l\'instant.</div>');
       return { title: "Hors ligne", html: html, back: "#/reglages", bind: function (r) {
         $$("[data-adel]", r).forEach(function (b) { b.onclick = function () { audDelete(+b.dataset.adel, b.dataset.arec).then(function () { toast("Récitation supprimée de l'appareil."); render(); }); }; });
@@ -490,7 +510,7 @@
   /* ---------------------------------------------------------------- écoute en boucle (verset répété, passage répété) */
   function playLoop(sn, a1, a2, rep, loops) {
     return loadHafs().then(function () {
-      var A = HAFS[sn] || []; PL.sn = sn; PL.q = [];
+      var A = audMap(sn); PL.sn = sn; PL.q = [];
       A.forEach(function (fl, i) { if (fl[1] >= a1 && fl[0] <= a2) PL.q.push([i + 1, Math.max(fl[0], a1)]); });
       PL.rep = Math.max(1, rep || 1); PL.cnt = 0; PL.loops = loops || 0; PL.loopN = 1; PL.range = [a1, a2];
       plGo(0);
@@ -559,7 +579,7 @@
       var q = res[0], due = revDue(), tot = Object.keys(S.rev).length; save();
       var html = '<h2>Révision du jour</h2><p class="muted">Chaque verset mémorisé revient à intervalles croissants : 1, 3, 7, 14, 30, 60 puis 120 jours. Récite-le de mémoire, puis vérifie.</p>' +
         '<div class="row between"><span class="pill">' + due.length + ' à réviser</span><span class="muted">' + tot + ' versets suivis</span></div>';
-      if (!tot) html += '<div class="callout">Aucun verset mémorisé pour l\'instant. Dans « Réciter », touchez « ⋯ » sur un verset puis « Marquer comme mémorisé ».</div>';
+      if (!tot) html += '<div class="callout">Aucun verset mémorisé pour l\'instant. Dans « Réciter », touche « ⋯ » sur un verset puis « Marquer comme mémorisé ».</div>';
       else if (!due.length) html += '<div class="callout">Tout est révisé pour aujourd\'hui. Reviens demain.</div>';
       html += due.slice(0, 30).map(function (k) {
         var p = k.split(":"), sn = +p[0], a = +p[1], s = q.byN[sn], v = s && s.v.filter(function (x) { return x[0] === a; })[0];
@@ -597,7 +617,7 @@
           '<p><b>Gestes et regard :</b> ' + esc(e[2]) + '</p></li>';
       }).join("") + '</ol>';
     }
-    var html = '<h2>Ablutions et prière, pas à pas</h2>' + ECOLE() + '<div class="seg2"><button data-gt="wudu" aria-selected="' + (guideTab === "wudu") + '">Ablutions</button><button data-gt="salat" aria-selected="' + (guideTab === "salat") + '">Prière</button></div>';
+    var html = '<h2>Ablutions et prière, pas à pas</h2>' + ECOLE() + '<div class="seg2" role="tablist"><button role="tab" data-gt="wudu" aria-selected="' + (guideTab === "wudu") + '">Ablutions</button><button role="tab" data-gt="salat" aria-selected="' + (guideTab === "salat") + '">Prière</button></div>';
     if (guideTab === "wudu") {
       html += kidList(NC().enfantWudu, "Les ablutions expliquées simplement") + '<p>' + esc(W.intro) + '</p>' + steps(W.etapes) + '<div class="callout">' + esc(W.tout) + '</div>' +
         '<h3>Après les ablutions</h3>' + formule(W.apres[0], W.apres[1], W.apres[2], W.apres[3]) +
@@ -728,7 +748,17 @@
 
   /* ---------------------------------------------------------------- zakât sur les biens (calculateur) */
   var XOF = 655.957;
-  function num(v) { var x = parseFloat(String(v || "").replace(/\s/g, "").replace(",", ".")); return isFinite(x) && x > 0 ? x : 0; }
+  /* v2.19.1 : « 10 000,50 », « 10,000.50 », « 10.000 » et les chiffres arabes sont lus correctement ; un séparateur seul suivi de trois chiffres sépare les milliers */
+  function num(v) {
+    var t = String(v || "").replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; }).replace(/[\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) - 0x6F0; })
+      .replace(/\u066B/g, ",").replace(/[\u066C\u060C]/g, " ").replace(/[^\d.,-]/g, "");
+    var i = Math.max(t.lastIndexOf(","), t.lastIndexOf(".")), two = t.indexOf(",") >= 0 && t.indexOf(".") >= 0;
+    if (i >= 0) {
+      var sep = t.charAt(i), one = t.indexOf(sep) === i, mil = !two && (!one || (/^-?[1-9]\d{0,2}$/.test(t.slice(0, i)) && t.length - i === 4));
+      t = mil ? t.replace(/[.,]/g, "") : t.slice(0, i).replace(/[.,]/g, "") + "." + t.slice(i + 1);
+    }
+    var x = parseFloat(t); return isFinite(x) && x > 0 ? x : 0;
+  }
   function money(x, cur) { return new Intl.NumberFormat(UIL(), { maximumFractionDigits: 2 }).format(Math.round(x * 100) / 100) + " " + cur; }
   route(/^\/zakat$/, function () {
     var Z = NC().zakat; if (!Z) return { title: "Zakât", html: "", back: "#/plus" };
@@ -970,7 +1000,7 @@
     matin: ["Belle matinée", "Le bon moment pour apprendre une leçon.", "#/apprendre", "Ouvrir mon parcours", "scene-day"],
     jour: ["Au cœur de la journée", "Une pause brève : un dhikr, puis tu reprends.", "#/dhikr", "Faire mon dhikr", "scene-day"],
     soir: ["Le soleil se couche", "Le temps de la gratitude et du bilan du jour.", "#/aimer", "Gratitude et invocations", "scene-maghrib"],
-    nuit: ["Douce nuit", "Lis Âyat al-Koursî avant de dormir, puis repose-toi.", "#/reciter/2?a=255", "Lire Âyat al-Koursî", "scene-isha"]
+    nuit: ["Douce nuit", "Lis Âyat al-Koursî avant de dormir, puis repose-toi.", "#/reciter/2?a=253", "Lire Âyat al-Koursî", "scene-isha"]
   };
   var MOMK = {
     aube: "La lanterne s'allume avec le jour !", matin: "Prêt pour une petite leçon ?", jour: "Une étoile t'attend aujourd'hui.", soir: "Raconte ce qui t'a rendu heureux aujourd'hui.", nuit: "Récite Al-Ikhlâṣ avant de dormir."
@@ -1058,7 +1088,7 @@
     if (!jeu || jeu.t !== "l") { var i = Math.floor(Math.random() * 28), oth = shuf(GLY.map(function (_, k) { return k; }).filter(function (k) { return k !== i; })).slice(0, 3); jeu = { t: "l", i: i, op: shuf([i].concat(oth)), ok: null }; }
     var html = '<h2>Reconnais la lettre</h2><div class="glyph" lang="ar">' + GLY[jeu.i] + '</div><div class="ogrid">' + jeu.op.map(function (k) {
       return '<button class="ocell gopt' + (jeu.ok !== null && k === jeu.i ? " done" : "") + (jeu.ok === false && k === jeu.pick ? " bad" : "") + '" data-g="' + k + '"><span class="nar" lang="ar" dir="rtl">' + esc(Nm[k] || "") + '</span></button>';
-    }).join("") + '</div>' + (jeu.ok === null ? '' : '<p>' + (jeu.ok ? "Bravo, c'est juste !" : "Ce n'est pas celle-là : la bonne réponse est en vert.") + '</p><button class="btn" id="gn">Lettre suivante</button>');
+    }).join("") + '</div>' + (jeu.ok === null ? '' : '<p>' + (jeu.ok ? "Bravo, c'est juste !" : "Ce n'est pas celle-là : la bonne réponse est mise en évidence.") + '</p><button class="btn" id="gn">Lettre suivante</button>');
     return { title: "Jeux", html: html, back: "#/jeux", tab: "#/plus", bind: function (r) {
       $$("[data-g]", r).forEach(function (b) { b.onclick = function () { if (jeu.ok !== null) return; jeu.pick = +b.dataset.g; jeu.ok = jeu.pick === jeu.i; if (jeu.ok) jeuWin(); render(); }; });
       var gn = $("#gn", r); if (gn) gn.onclick = function () { jeu = null; render(); };
@@ -1153,7 +1183,7 @@
           var tm = '<span>' + o[1] + '</span><b>' + fmtT(T[o[0]], L.tz) + '</b>';
           return track ? '<button class="pq' + (d.pr[o[0]] ? " on" : "") + '" data-pr="' + o[0] + '" aria-pressed="' + !!d.pr[o[0]] + '" aria-label="' + o[1] + ', accomplie">' + tm + '<i aria-hidden="true"></i></button>' : '<div class="pq">' + tm + '</div>';
         }).join("") + '</div></div>';
-      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small">Source : ' + js[2] + '</div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
+      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
       if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu, sans perte de points.</div></a>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var pc = Math.min(100, Math.round(d.p * 100 / CAP));
@@ -1216,11 +1246,15 @@
       $("#rapr", r).onchange = function (e) { st.rappels.routine = e.target.checked; save(); if (e.target.checked) askNotif(); scheduleNotifs(); };
     } };
   });
-  function askNotif() {
+  function askNotif(ok) {
     if (!("Notification" in window)) { toast("Notifications indisponibles sur ce navigateur."); return; }
-    if (Notification.permission === "default") Notification.requestPermission().then(function () { scheduleNotifs(); });
+    if (Notification.permission === "default") Notification.requestPermission().then(function (p) { scheduleNotifs(); if (ok && p === "granted") ok(); });
     else if (Notification.permission === "denied") toast("Notifications refusées dans le navigateur.");
+    else if (ok) ok();
   }
+  /* une cloche n'est montrée allumée que si le téléphone peut vraiment prévenir */
+  function notifOK() { return !!S.settings.notif && "Notification" in window && Notification.permission === "granted"; }
+  function alertOn(k) { return notifOK() && (S.settings.alerts || {})[k] !== false; }
 
   /* ---------------------------------------------------------------- PRIÈRE */
   var FICHES = {
@@ -1244,7 +1278,7 @@
     html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div></div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
     html += '<div class="plist">' + ORDER.map(function (p) {
-      var on = st.alerts[p[0]] !== false, nx = dayOffP === 0 && np && np.k === p[0] && np.ts === T[p[0]];
+      var on = alertOn(p[0]), nx = dayOffP === 0 && np && np.k === p[0] && np.ts === T[p[0]];
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
       return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
@@ -1260,7 +1294,14 @@
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
-      $$("[data-al]", r).forEach(function (b) { b.onclick = function () { st.alerts[b.dataset.al] = !(st.alerts[b.dataset.al] !== false); save(); if (st.alerts[b.dataset.al]) { st.rappels.prieres = true; st.notif = true; save(); askNotif(); } scheduleNotifs(); render(); }; });
+      $$("[data-al]", r).forEach(function (b) { b.onclick = function () {
+        var k = b.dataset.al;
+        if (alertOn(k)) { st.alerts[k] = false; save(); scheduleNotifs(); return render(); }
+        askNotif(function () {
+          if (!st.notif) ORDER.forEach(function (o) { st.alerts[o[0]] = false; }); // les alertes étaient toutes coupées : seule celle-ci s'allume
+          st.alerts[k] = true; st.rappels.prieres = true; st.notif = true; save(); scheduleNotifs(); render();
+        });
+      }; });
       $$("[data-tab]", r).forEach(function (b) { b.onclick = function () { prTab = b.dataset.tab; render(); }; });
       function mois() {
         if ($("#mt", r).firstChild) return;
@@ -1333,7 +1374,7 @@
     var ticks = ""; for (var t = 0; t < 360; t += 30) ticks += '<span class="tk" style="transform:rotate(' + t + 'deg)"><i>' + ({ 0: "N", 90: "E", 180: "S", 270: "O" }[t] || t) + '</i></span>';
     var html = '<h2>Trouver la qibla</h2><div class="card center"><div class="qdeg">' + b.toFixed(0) + '°</div><p style="margin:.2rem 0">depuis le nord, vers ' + versC(b) + '</p><p class="muted" style="margin:0"><span data-v="1">' + esc(L.name) + '</span> · <span data-v="1">Kaaba à ' + Math.round(qb.distanceKm) + ' km</span> · <a href="#/priere/reglages">changer de lieu</a></p>' +
       '<div class="rose" id="rose" aria-label="Boussole de la qibla">' + ticks + '<svg class="dial" viewBox="-120 -120 240 240" aria-hidden="true"><g fill="none" stroke="#B8893A" stroke-linecap="round"><path stroke-width=".7" d="M9.8 -111.6L10.2 -116.6M19.4 -110.3L20.3 -115.2M29 -108.2L30.3 -113M38.3 -105.2L40 -109.9M47.3 -101.5L49.4 -106M64.2 -91.7L67.1 -95.8M72 -85.8L75.2 -89.6M79.2 -79.2L82.7 -82.7M85.8 -72L89.6 -75.2M91.7 -64.2L95.8 -67.1M101.5 -47.3L106 -49.4M105.2 -38.3L109.9 -40M108.2 -29L113 -30.3M110.3 -19.4L115.2 -20.3M111.6 -9.8L116.6 -10.2M111.6 9.8L116.6 10.2M110.3 19.4L115.2 20.3M108.2 29L113 30.3M105.2 38.3L109.9 40M101.5 47.3L106 49.4M91.7 64.2L95.8 67.1M85.8 72L89.6 75.2M79.2 79.2L82.7 82.7M72 85.8L75.2 89.6M64.2 91.7L67.1 95.8M47.3 101.5L49.4 106M38.3 105.2L40 109.9M29 108.2L30.3 113M19.4 110.3L20.3 115.2M9.8 111.6L10.2 116.6M-9.8 111.6L-10.2 116.6M-19.4 110.3L-20.3 115.2M-29 108.2L-30.3 113M-38.3 105.2L-40 109.9M-47.3 101.5L-49.4 106M-64.2 91.7L-67.1 95.8M-72 85.8L-75.2 89.6M-79.2 79.2L-82.7 82.7M-85.8 72L-89.6 75.2M-91.7 64.2L-95.8 67.1M-101.5 47.3L-106 49.4M-105.2 38.3L-109.9 40M-108.2 29L-113 30.3M-110.3 19.4L-115.2 20.3M-111.6 9.8L-116.6 10.2M-111.6 -9.8L-116.6 -10.2M-110.3 -19.4L-115.2 -20.3M-108.2 -29L-113 -30.3M-105.2 -38.3L-109.9 -40M-101.5 -47.3L-106 -49.4M-91.7 -64.2L-95.8 -67.1M-85.8 -72L-89.6 -75.2M-79.2 -79.2L-82.7 -82.7M-72 -85.8L-75.2 -89.6M-64.2 -91.7L-67.1 -95.8M-47.3 -101.5L-49.4 -106M-38.3 -105.2L-40 -109.9M-29 -108.2L-30.3 -113M-19.4 -110.3L-20.3 -115.2M-9.8 -111.6L-10.2 -116.6"/><path stroke-width="1.4" d="M0 -109L0 -117M54.5 -94.4L58.5 -101.3M94.4 -54.5L101.3 -58.5M109 0L117 0M94.4 54.5L101.3 58.5M54.5 94.4L58.5 101.3M0 109L0 117M-54.5 94.4L-58.5 101.3M-94.4 54.5L-101.3 58.5M-109 0L-117 0M-94.4 -54.5L-101.3 -58.5M-54.5 -94.4L-58.5 -101.3"/><path stroke-width=".7" opacity=".55" d="M-90 0a90 90 0 1 0 180 0a90 90 0 1 0 -180 0ZM0 -56L56 0L0 56L-56 0ZM39.6 -39.6L39.6 39.6L-39.6 39.6L-39.6 -39.6ZM19.1 -46.2L46.2 19.1L-19.1 46.2L-46.2 -19.1ZM46.2 -19.1L19.1 46.2L-46.2 19.1L-19.1 -46.2Z"/></g><g transform="rotate(' + b + ')"><path fill="var(--accent)" d="M0-58L5 0H-5z"/><path fill="#C9D2FF" d="M0 34L4 0H-4z"/><g transform="translate(0 -72)" stroke="#E9C46A" stroke-width=".8" stroke-linejoin="round"><path fill="#141833" d="M0 11L-10 6V-7L0-3zM0 11L10 6V-7L0-3z"/><path fill="#2B3160" d="M-10-7L0-11 10-7 0-3z"/><path fill="#E9C46A" d="M-10-3.5L0 .5 10-3.5V-.8L0 3.2-10-.8z"/></g></g><path fill="#E9C46A" d="M0 -9L2.6 -6.4L6.4 -6.4L6.4 -2.6L9 0L6.4 2.6L6.4 6.4L2.6 6.4L0 9L-2.6 6.4L-6.4 6.4L-6.4 2.6L-9 0L-6.4 -2.6L-6.4 -6.4L-2.6 -6.4Z"/><path fill="#1C2566" d="M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></svg>' + '</div>' +
-      '<p class="row" style="justify-content:center"><button class="btn" id="cb">Activer la boussole</button></p><p class="muted" id="cs">Tenez le téléphone à plat, loin des objets métalliques.</p></div>' +
+      '<p class="row" style="justify-content:center"><button class="btn" id="cb">Activer la boussole</button></p><p class="muted" id="cs">Tiens le téléphone à plat, loin des objets métalliques.</p></div>' +
       '<div class="card"><h3>Sur ordinateur ou sans boussole</h3>' + (sun.el > 0 ? '<p>Le soleil est en ce moment à <b>' + Math.round(sun.az) + '°</b> (' + cardinal(sun.az) + '). Place-toi face au soleil, puis tourne de <b>' + Math.abs(Math.round(rel)) + '°</b> vers la ' + (rel > 0 ? "droite" : "gauche") + ' : tu fais face à la qibla.</p>' :
         '<p>Le soleil est couché. Repère le nord (étoile Polaire, plan ou boussole) : la qibla est à <b>' + b.toFixed(0) + '°</b> dans le sens des aiguilles d\'une montre depuis le nord.</p>') +
       '<p class="muted">Sur un plan orienté nord en haut, la qibla part de ta position vers ' + versC(b) + '.</p>' + qVilles() + '</div>';
@@ -1344,7 +1385,7 @@
         if (h == null) return; got = true;
         rose.style.transform = "rotate(" + (-h) + "deg)";
         var off = ((b - h + 540) % 360) - 180;
-        if (!$("#cs", r)) return; $("#cs", r).textContent = Math.abs(off) < 5 ? "Tu fais face à la qibla." : "Tournez de " + Math.abs(Math.round(off)) + "° vers la " + (off > 0 ? "droite" : "gauche") + ".";
+        if (!$("#cs", r)) return; $("#cs", r).textContent = Math.abs(off) < 5 ? "Tu fais face à la qibla." : "Tourne de " + Math.abs(Math.round(off)) + "° vers la " + (off > 0 ? "droite" : "gauche") + ".";
       }
       function start() {
         window.addEventListener("deviceorientationabsolute", onOrient, true); window.addEventListener("deviceorientation", onOrient, true);
@@ -1389,7 +1430,7 @@
   route(/^\/signets$/, function () {
     return loadQ().then(function (q) {
       var L = S.bookmarks.slice().reverse();
-      var html = '<h2>Mes signets</h2>' + (L.length ? '<ul class="list">' + L.map(function (k) { var p = k.split(":"), s = q.byN[+p[0]]; return s ? '<li><a href="#/reciter/' + s.n + '?a=' + p[1] + '"><span class="badge">' + s.n + '</span><span class="nm">' + esc(s.fr) + '<small>Verset ' + p[1] + '</small></span></a></li>' : ''; }).join("") + '</ul>' : '<p class="muted">Aucun signet. Dans le lecteur, touchez l\'icône du signet sous un verset.</p>');
+      var html = '<h2>Mes signets</h2>' + (L.length ? '<ul class="list">' + L.map(function (k) { var p = k.split(":"), s = q.byN[+p[0]]; return s ? '<li><a href="#/reciter/' + s.n + '?a=' + p[1] + '"><span class="badge">' + s.n + '</span><span class="nm">' + esc(s.fr) + '<small>Verset ' + p[1] + '</small></span></a></li>' : ''; }).join("") + '</ul>' : '<p class="muted">Aucun signet. Dans le lecteur, touche l\'icône du signet sous un verset.</p>');
       return { title: "Signets", html: html, back: "#/reciter", tab: "#/reciter" };
     });
   });
@@ -1465,12 +1506,12 @@
       function verseHTML(v) {
           var a = v[0], lu = kRead(sn).indexOf(a) >= 0, bm = S.bookmarks.indexOf(sn + ":" + a) >= 0, mm = (S.hifz[sn] || []).indexOf(a) >= 0;
           return '<article class="vcard' + (lu ? " lu" : "") + '" id="v' + a + '" data-a="' + a + '">' + (showAr ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>' : '') + phonLine(sn, a, q) +
-            '<div class="vrow"><button class="vpill' + (lu ? " on" : "") + '" data-read="' + a + '" aria-pressed="' + lu + '" aria-label="Verset ' + a + ' sur ' + N + ', marquer comme lu">' + a + '/' + N + ' <span aria-hidden="true">✓</span></button>' + '<button class="pill mem' + (mm ? " on" : "") + '" data-mm="' + a + '" aria-pressed="' + mm + '">mémorisé</button><span class="sp"></span>' +
+            '<div class="vrow"><button class="vpill' + (lu ? " on" : "") + '" data-read="' + a + '" aria-pressed="' + lu + '" aria-label="Verset ' + a + ' sur ' + N + ', marquer comme lu">' + a + '/' + N + ' <span aria-hidden="true">✓</span></button>' + '<button class="pill mem' + (mm ? " on" : "") + '" data-mm="' + a + '" aria-pressed="' + mm + '">mémorisé</button><span class="vact">' +
             '<button class="ib" data-play="' + a + '" aria-label="Écouter le verset ' + a + '">▶</button>' +
             '<a class="ib" href="#/mediter/' + sn + '/' + a + '" aria-label="Méditer ce verset">' + ICO.note + '</a>' +
             '<button class="ib" data-bm="' + a + '" aria-pressed="' + bm + '" aria-label="' + (bm ? "Retirer le signet" : "Poser un signet") + '">' + (bm ? ICO.bmon : ICO.bm) + '</button>' +
             '<button class="ib" data-sh="' + a + '" aria-label="Partager ce verset">' + ICO.share + '</button>' +
-            '<button class="ib" data-more="' + a + '" aria-label="Mémoriser, répéter">' + ICO.more + '</button></div></article>';
+            '<button class="ib" data-more="' + a + '" aria-label="Mémoriser, répéter">' + ICO.more + '</button></span></div></article>';
       }
       html += '<div class="viewtog" role="group" aria-label="Affichage"><button data-view="liste" aria-pressed="' + (readView === "liste") + '" aria-label="Verset par verset">' + ICO.list + '</button><button data-view="page" aria-pressed="' + (readView === "page") + '" aria-label="Page en arabe">' + ICO.book + '</button></div>';
       html += '<div class="row between" style="margin-top:1rem">' + (sn > 1 ? '<a class="btn alt" href="#/reciter/' + (sn - 1) + '">Sourate précédente</a>' : '<span></span>') + (sn < 114 ? '<a class="btn alt" href="#/reciter/' + (sn + 1) + '">Sourate suivante</a>' : '<span></span>') + '</div>' +
@@ -1623,7 +1664,7 @@
     var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 24 décembre 2026.</p>' +
       '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, points, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
-      '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Ma position », tes coordonnées (latitude et longitude) sont envoyées à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
+      '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, tes coordonnées (latitude et longitude) sont envoyées à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
       '<li><b>Recherche de ville (Open-Meteo)</b> : le nom que tu tapes est envoyé à geocoding-api.open-meteo.com pour proposer des villes.</li>' +
       '<li><b>Récitations (EveryAyah)</b> : écouter ou télécharger une sourate demande le fichier audio à everyayah.com.</li>' +
       (OPT && OPT.conf && OPT.conf.presence ? '<li><b>Compteur de présence (Supabase)</b> : pour afficher le nombre de personnes connectées, l\'application envoie à un serveur Supabase un identifiant aléatoire de connexion et l\'endroit où tu te trouves (application ou page de présentation), ainsi qu\'un identifiant aléatoire d\'installation compté une seule fois. Aucun prénom, aucune position, aucune donnée de pratique.</li>' : '') +
@@ -1815,7 +1856,7 @@
         (kid ? '<div class="card" style="text-align:left"><h3>Profil enfant : accord de l\'adulte</h3><p class="muted">Un profil enfant se crée sous la responsabilité d\'un adulte, à partir de 7 ans.</p><label class="chk"><input type="checkbox" id="pok"> Je suis l\'adulte responsable de cet enfant et j\'autorise ce profil.</label>' +
           '<label class="f" for="pc">' + (STORE.pin ? "Code parental" : "Choisir un code parental (4 chiffres)") + '</label><input type="password" id="pc" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off"><p class="muted">Ce code sera demandé pour quitter le profil enfant, ouvrir ses réglages et valider ses paliers.</p></div>' : '') +
         '<p><button class="btn big" id="go9">Continuer</button></p>';
-    } else html = '<h2>Ton lieu</h2><p>Le lieu sert à calculer les heures de prière et la qibla, partout dans le monde. Il reste sur ton appareil.</p><div style="text-align:left">' + lieuHTML() + '</div><p style="margin-top:1rem"><button class="btn alt" id="later">Plus tard</button></p>';
+    } else html = '<h2>Ton lieu</h2><p>Le lieu sert à calculer les heures de prière et la qibla, partout dans le monde. Il est gardé sur ton appareil ; « Me localiser » demande seulement le nom de la ville à OpenStreetMap.</p><div style="text-align:left">' + lieuHTML() + '</div><p style="margin-top:1rem"><button class="btn alt" id="later">Plus tard</button></p>';
     return { title: "", html: '<div class="ob">' + bar + html + '</div>', bare: true, tab: null, bind: function (r) {
       var sk = $("#skip", r); if (sk) sk.onclick = function (ev) { ev.preventDefault(); finishOb(); };
       $$("[data-dose]", r).forEach(function (b) { b.onclick = function () { obDose = +b.dataset.dose; render(); }; });
@@ -1873,7 +1914,17 @@
   var HAFS = null;
   function loadHafs() { if (HAFS) return Promise.resolve(HAFS); return fetch("hafs.json").then(function (r) { return r.json(); }).then(function (j) { HAFS = j.suras; return HAFS; }); }
   function p3(n) { return String(n).padStart(3, "0"); }
-  function hafsCover(sn, w) { var A = HAFS[sn] || [], out = []; A.forEach(function (fl, i) { if (fl[0] <= w && w <= fl[1]) out.push(i + 1); }); return out; }
+  /* v2.19.1 : chez EveryAyah, les fichiers d'Abdul Basit suivent la numérotation de Warsh, les autres celle de Ḥafṣ (contrôlé sur les 114 sourates).
+     Exceptions d'Abdul Basit : 67 suit Ḥafṣ ; dans 26, le verset 210 occupe deux fichiers. Rend, pour chaque fichier, [premier, dernier] verset de Warsh. */
+  var RECW = "warsh_Abdul_Basit_128kbps";
+  function audMap(sn, rec) {
+    var A = HAFS[sn] || [], n = 0, out = [];
+    if ((rec || reciter()[0]) !== RECW || sn === 67) return A;
+    A.forEach(function (f) { n = Math.max(n, f[1]); });
+    for (var w = 1; w <= n; w++) { out.push([w, w]); if (sn === 26 && w === 210) out.push([w, w]); }
+    return out;
+  }
+  function hafsCover(sn, w) { var A = audMap(sn), out = []; A.forEach(function (fl, i) { if (fl[0] <= w && w <= fl[1]) out.push(i + 1); }); return out; }
   var PL = { a: null, sn: 0, q: [], i: 0, on: false };
   function plUrl(sn, h) { return "https://everyayah.com/data/warsh/" + reciter()[0] + "/" + p3(sn) + p3(h) + ".mp3"; }
   function plMark() {
@@ -1904,7 +1955,7 @@
       if (PL.i + 1 < PL.q.length) plGo(PL.i + 1);
       else if (PL.loops === 0 || (PL.loops > 1 && PL.loopN < PL.loops)) { PL.loopN++; plGo(0); }
       else { PL.on = false; plBar(); plMark(); }
-    }; PL.a.onerror = function () { toast("Récitation indisponible : vérifiez la connexion ou téléchargez la sourate pour l'écoute hors ligne."); PL.on = false; plBar(); }; }
+    }; PL.a.onerror = function () { toast("Récitation indisponible : vérifie la connexion ou télécharge la sourate pour l'écoute hors ligne."); PL.on = false; plBar(); }; }
     var tok = PL.tok = (PL.tok || 0) + 1;
     plSrc(plUrl(PL.sn, it[0])).then(function (src) {
       if (tok !== PL.tok) return;
@@ -1913,10 +1964,10 @@
     });
   }
   function plStop() { if (PL.a) PL.a.pause(); PL.on = false; PL.q = []; plBar(); plMark(); }
-  function playVerse(sn, w) { return loadHafs().then(function () { PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = (w === 0 ? [1] : hafsCover(sn, w)).map(function (h) { return [h, w]; }); plGo(0); }); }
+  function playVerse(sn, w) { return loadHafs().then(function () { if (w === 0 && reciter()[0] === RECW) return toast("Ce récitateur n'a pas d'enregistrement séparé pour la basmala."); PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = (w === 0 ? [1] : hafsCover(sn, w)).map(function (h) { return [h, w]; }); plGo(0); }); }
   function playFrom(sn, w) {
     return loadHafs().then(function () {
-      var A = HAFS[sn] || []; PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = [];
+      var A = audMap(sn); PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = [];
       A.forEach(function (fl, i) { if (fl[0] >= w || (fl[1] >= w && fl[0] < w)) PL.q.push([i + 1, Math.max(fl[0], w)]); });
       plGo(0);
     });
@@ -2364,8 +2415,8 @@
           $$(".hide", el).forEach(function (h) { h.classList.toggle("first"); });
           var box = $("#sheetBox", r);
           if (kid) {
-            S.stars += 1; save(); toast("Une étoile de plus : " + S.stars);
-            box.innerHTML = '<div class="stars" aria-live="polite">' + "★".repeat(Math.min(S.stars, 20)) + '</div>';
+            S.kidStars = (S.kidStars || 0) + 1; save(); toast("Une étoile de plus : " + S.kidStars);
+            box.innerHTML = '<div class="stars" aria-live="polite">' + "★".repeat(Math.min(S.kidStars || 0, 20)) + '</div>';
             return;
           }
           var isMem = (S.hifz[sn] || []).indexOf(a) >= 0, isBm = S.bookmarks.indexOf(sn + ":" + a) >= 0;
@@ -2418,7 +2469,7 @@
       if (m[1]) { sn = +m[1]; a = +m[2]; }
       else { var pool = versePool(q), L = loc(), t = ymd(Date.now(), L.tz); var idx = Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 864e5) % pool.length; sn = pool[idx][0]; a = pool[idx][1]; daily = true; }
       var html = '<h2>Méditer</h2><h3 style="margin-top:0">' + (daily ? "Verset du jour" : "Verset choisi") + '</h3>' + verseHTML(q, sn, a) + arSeulHTML() +
-        '<p class="muted">Ce verset est tiré des sourates courtes (91 à 114). Pour méditer un autre verset, ouvrez-le dans « Réciter » puis touchez « Méditer ».</p>' +
+        '<p class="muted">Ce verset est tiré des sourates courtes (91 à 114). Pour méditer un autre verset, ouvre-le dans « Réciter » puis touche « Méditer ».</p>' +
         '<label class="f" for="note">Ma méditation (enregistrée sur cet appareil)</label><textarea id="note" rows="5"></textarea>' +
         '<p><button class="btn" id="saveNote">Enregistrer</button></p><h3>Mon journal</h3><ul class="list" id="jl"></ul>';
       return { title: "Méditer", html: html, tab: "#/mediter", bind: function (r) {
@@ -2443,7 +2494,7 @@
   route(/^\/aimer$/, function () {
     var html = '<h2>Aimer</h2><div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
       '<div class="card"><h3>Mes invocations et intentions</h3><p class="muted">Écris tes propres invocations pour tes proches ou tes intentions. Elles restent privées sur ton appareil.</p><div class="row"><input type="text" id="ii" placeholder="Une invocation, une intention…" style="flex:1;min-width:180px"><button class="btn" id="ia">Ajouter</button></div><ul class="list" id="il" style="margin-top:.8rem"></ul></div>' +
-      '<div class="card"><h3>Transmettre</h3><p>Invitez un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>';
+      '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>';
     return { title: "Aimer", html: html, tab: "#/aimer", bind: function (r) {
       function list(key, ul) {
         $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card" style="margin:0 0 .45rem"><span>' + esc(t) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
@@ -2510,7 +2561,7 @@
   // Espace enfant
   route(/^\/enfant$/, function () {
     return loadQ().then(function (q) {
-      var html = '<div class="kid"><h2>Espace enfant</h2><p>Choisis une sourate, lis-la, puis touche chaque verset après l\'avoir répété.</p><div class="stars">' + "★".repeat(Math.min(S.stars, 20)) + '</div><ul class="list">' +
+      var html = '<div class="kid"><h2>Espace enfant</h2><p>Choisis une sourate, lis-la, puis touche chaque verset après l\'avoir répété.</p><div class="stars">' + "★".repeat(Math.min(S.kidStars || 0, 20)) + '</div><ul class="list">' +
         [112, 108, 103, 110, 113, 114, 109, 111, 105, 107].map(function (n) { var s = q.byN[n]; return '<li><a href="#/enfant/' + n + '"><span class="badge">' + n + '</span><span class="nm">' + esc(s.fr) + '</span><span class="ar">' + esc(s.ar) + '</span></a></li>'; }).join("") + '</ul></div>' +
         '<p class="muted">Un code parental (dans les réglages) protège la sortie de cet espace.</p>';
       return { title: "Espace enfant", html: html, back: "#/plus", bind: function () { document.body.classList.add("kid"); onLeave(function () { document.body.classList.remove("kid"); }); } };
@@ -2529,8 +2580,8 @@
       '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de l\'Ichâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
       '<details style="margin-top:.7rem"><summary>Ajustements en minutes (pour s\'aligner sur la mosquée locale)</summary>' + [["fajr", "Fajr"], ["sunrise", "Chourouq"], ["dhuhr", "Dhuhr"], ["asr", "ʿAsr"], ["maghrib", "Maghrib"], ["isha", "ʿIshâʾ"]].map(function (p) { return '<label class="f" for="o_' + p[0] + '">' + p[1] + '</label><input type="number" step="1" id="o_' + p[0] + '" data-o="' + p[0] + '" value="' + ((st.offsets && st.offsets[p[0]]) || 0) + '">'; }).join("") + '</details>' +
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
-      '<p><label><input type="checkbox" id="nt"' + (st.notif ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
-      '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Désactivé par défaut. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
+      '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
+      '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
       '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["auto", "Automatique"], ["light", "Clair"], ["dark", "Sombre"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
       '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
@@ -2569,7 +2620,14 @@
       $("#exp", r).onclick = function () { STORE.lastBackup = Date.now(); save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); };
       $("#imp", r).onchange = function (e) {
         var f = e.target.files[0]; if (!f) return; var fr = new FileReader();
-        fr.onload = function () { try { var j = JSON.parse(fr.result); if (j && j.store && j.store.data) { localStorage.setItem(KEY2, JSON.stringify(j.store)); STORE = loadStore(); S = curData(); } else S = merge(DEF(), j); save(); applyTheme(); toast("Données importées."); render(); } catch (x) { toast("Fichier invalide."); } };
+        fr.onload = function () { try { var j = JSON.parse(fr.result), st2 = j && j.store ? TF.clean(j.store, DEF, TYPES) : null; } catch (x) { st2 = null; }
+          e.target.value = ""; if (!st2) return toast("Fichier invalide.");
+          askOk("Remplacer tous les profils de cet appareil par ceux de cette sauvegarde ?").then(function (ok) {
+            if (!ok) return; var pin = STORE.pin;
+            STORE = { v: 2, active: st2.active, profiles: st2.profiles, data: st2.data, pin: st2.pin || pin, lang: st2.lang || STORE.lang, onboarded: true };
+            S = curData(); OPT = null; TABCACHE = {}; save(); applyTheme(); applyLang(); scheduleNotifs(); toast("Données importées."); render();
+          });
+        };
         fr.readAsText(f);
       };
       $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { localStorage.removeItem(KEY); localStorage.removeItem(KEY2); STORE = loadStore(); S = curData(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
@@ -2973,7 +3031,7 @@
       return { title: "Mon parcours", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
         var go = $("#dgo", r);
         if (go) go.onclick = function () {
-          if (!$("#dcl", r).checked) return toast("Cochez d'abord la déclaration.");
+          if (!$("#dcl", r).checked) return toast("Coche d'abord la déclaration.");
           var nom = $("#dim", r).value.trim().slice(0, 60);
           (kid ? askPin("Code parental (validation par l'adulte)") : Promise.resolve(true)).then(function (ok) {
             if (!ok) return;
@@ -3013,7 +3071,7 @@
         if (sd) sd.onclick = function () {
           var ans = [], good = 0, miss = false;
           et.quiz.forEach(function (qq, i) { var c = $('input[name="q' + i + '"]:checked', r); if (!c) miss = true; else { ans[i] = +c.value; if (+c.value === qq.r) good++; } });
-          if (miss) return toast("Répondez à toutes les questions.");
+          if (miss) return toast("Réponds à toutes les questions.");
           var pct = Math.round(100 * good / et.quiz.length), ok = pct >= B.quiz_seuil, prev = S.parcours.quiz[key] || { ok: false, best: 0 }, gain = ok && !prev.ok ? B.quiz : 0;
           S.parcours.quiz[key] = { ok: prev.ok || ok, best: Math.max(prev.best || 0, pct) }; save();
           lastQuiz = { key: key, ans: ans, good: good, pct: pct, ok: ok, gain: gain }; render(); $("#main").scrollTop = 0;
@@ -3375,7 +3433,7 @@
       var dd = timesFor(L, o).dhuhr - 3600e3 - now;
       if (dd > 0 && dd < 7 * 864e5 && dd < 2147483000) notifTimers.push(setTimeout(function () { notify("NÛR — Djoumouʿa", "Djoumouʿa aujourd'hui : grand lavage recommandé et lecture de la sourate Al-Kahf.", "nur-djoumoua"); }, dd));
     });
-    [0, 1].forEach(function (off) {
+    [-1, 0, 1].forEach(function (off) {
       var T = timesFor(L, addDays(t0, off));
       ORDER.forEach(function (p) {
         if (S.settings.alerts && S.settings.alerts[p[0]] === false) return;
@@ -3409,7 +3467,8 @@
   /* v2.12 : à l'ancienne adresse, l'invitation à partir n'apparaît que si la nouvelle sait recevoir la progression */
   if (TF.old && STORE.onboarded) TF.ready().then(function (ok) { tfReady = ok; if (ok && curH() === "#/") render(); });
   setTimeout(autoLocate, 1500);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { autoLocate(); scheduleNotifs(); } });
+  window.addEventListener("storage", function (e) { if (e.key === KEY2 || e.key === null) syncStore(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { syncStore(); autoLocate(); scheduleNotifs(); } });
   setInterval(function () {
     if (STORE.active && document.visibilityState !== "hidden") { S.temps = (S.temps || 0) + 60; if (isChild()) { kidUsed(); S.kidDay.s += 60; } save(); if (kidLocked() && location.hash.indexOf("#/profils") !== 0) render(); }
     if (location.hash === "" || location.hash === "#/") homeTick(); else if (location.hash === "#/tafsir") tafTick();
