@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.20.2";
+  var VERSION = "2.20.3";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -873,7 +873,7 @@
       el.innerHTML = '<div class="s-top"><span><span class="ar" lang="ar">نور</span> · NÛR</span><span class="s-hij" data-noi18n>' + esc(hijriStr()) + '</span></div>' +
         '<div class="s-mid"><div class="s-emb">' + NurEmblem.svg({}) + '</div><h1 class="s-name" data-noi18n>NÛR</h1><p class="s-tag">La lumière du Coran, à chaque heure du jour.</p>' +
         '<p class="s-mom" data-noi18n>' + esc(tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1])) + '</p></div>' +
-        '<div class="s-bot"><div class="s-pr"><div><small>Prochaine prière</small><b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
+        '<div class="s-bot"><div class="s-pr"><div><small>Prochaine prière</small>' + (L.def ? '<small data-noi18n> · ' + esc(court(tr(L.name))) + '</small>' : '') + '<b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
         '<button class="s-go" type="button"><span>Ouvrir NÛR</span>' + ICO.arrow + '</button>' +
         (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
           '<div class="s-how" hidden><strong>' + (seuilIOS() ? 'Sur iPhone et iPad' : 'Depuis ton navigateur') + '</strong><ol>' + (seuilIOS() ?
@@ -1264,6 +1264,7 @@
       var track = suivi(), ls = S.last;
       var html = '<div class="accq"><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="date" href="#/evenements" data-noi18n>' + esc(maj1(jourFmt(tj, { weekday: "long", day: "numeric", month: "long" }))) + ' · ' + esc(hijriStr()) + '</a></div><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a></div>';
+      if (L.def) html += '<a class="callout warn plain-link" id="lieuDef" href="#/priere/reglages">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</a>'; // sans lieu choisi, le cadran donne les heures de Paris : l'accueil doit le dire
       if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes points, tes lectures et tes prières cochées sont intacts. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
       html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
         '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp" aria-label="Prières cochées aujourd\'hui">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
@@ -1368,6 +1369,7 @@
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
       return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
+    if (ORDER.some(function (p) { return alertOn(p[0]); })) html += '<p class="muted small">Rappels de prière (uniquement lorsque l\'application est ouverte)</p>';
     var more = '<a class="card linkcard" href="#/priere/reglages"><span>Ta mosquée affiche d\'autres heures ?</span><b>Explications ' + ICO.arrow + '</b></a>';
     var k = prTab || (np ? np.k : "fajr"), F = FICHES[k], nm = ORDER.filter(function (o) { return o[0] === k; })[0][1];
     more = '<details class="card fold" open><summary><strong>Les cinq prières en détail</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
@@ -1982,7 +1984,7 @@
   function frLine(sn, a, q) {
     if (!frOn()) return "";
     var t = frOf(sn, a, q); if (t === null) return "";
-    return t ? '<div class="trfr" lang="fr">' + esc(t) + '</div>' : '<div class="trfr muted">Le sens de ce verset est donné avec le verset suivant.</div>';
+    return t ? '<div class="trfr" lang="fr">' + esc(t) + '</div>' : '<div class="trfr muted">' + esc(tr("Le sens de ce verset est donné avec le verset suivant.")) + '</div>';
   }
   var NOTE_FR = 'Traduction du sens : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.0), reproduite sans modification.';
 
@@ -2784,9 +2786,9 @@
   route(/^\/apropos$/, function () {
     var html = '<h2>À propos</h2><p>NÛR (نور) est une application islamique francophone, sans publicité, sans représentation d\'être vivant, conçue pour les croyants de tous niveaux, avec une attention particulière à la diaspora africaine de rite malikite.</p>' +
       '<div class="card"><h3>Riwaya</h3><p>Le texte est celui de la riwaya de Warsh ʿan Nâfiʿ, selon les données et la police du Complexe du Roi Fahd d\'impression du Noble Coran (KFGQPC), version 0.10 (5 août 2021).</p></div>' +
-      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li></ul></div>' +
-      '<div class="card"><h3>Points en attente</h3><ul><li>Contenus de la présente version (texte Warsh, tajwid, leçons, quiz, dhikr, hadiths, phonétique) : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Traduction française : à intégrer à partir d\'une source dont les droits sont établis (fichier traduction-fr.json).</li><li>Récitations audio : à intégrer après accord des ayants droit.</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
-      '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version ' + VERSION + '. Aucune donnée personnelle n\'est collectée ni transmise.</p>';
+      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
+      '<div class="card"><h3>Points en attente</h3><ul><li>Contenus de la présente version (texte Warsh, tajwid, leçons, quiz, dhikr, hadiths, phonétique) : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
+      '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version : ' + VERSION + '</p><p><a class="lnk" href="#/confidentialite">Politique de confidentialité</a></p>';
     return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       $("#expPh", r).onclick = function () {
         Promise.all([loadQ(), loadOpt()]).then(function (res) {
@@ -3564,6 +3566,7 @@
   function netState() { var n = $("#net"); n.textContent = navigator.onLine ? "" : "Hors ligne"; }
   window.addEventListener("online", netState); window.addEventListener("offline", netState);
 
+  if (!STORE.onboarded) autoLang(); // avant le premier affichage : sinon l'écran d'accueil reste en partie en français
   applyLang(); applyTheme(); netState(); startMO(); seuilBoot(); render(); setTimeout(prefetchLang, 4000); scheduleNotifs();
   /* v2.12 : à l'ancienne adresse, l'invitation à partir n'apparaît que si la nouvelle sait recevoir la progression */
   if (TF.old && STORE.onboarded) TF.ready().then(function (ok) { tfReady = ok; if (ok && curH() === "#/") render(); });
