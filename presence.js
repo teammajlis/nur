@@ -1,5 +1,6 @@
 /* NÛR — compteur de présence anonyme (application et page de présentation).
  * Actif seulement si config.json contient { "presence": { "url": "https://<projet>.supabase.co", "key": "<clé publique anon>" } }.
+ * Pour l'activer, ajouter aussi l'adresse exacte du projet (https://<projet>.supabase.co et wss://<projet>.supabase.co) à connect-src dans index.html et decouvrir/index.html.
  * Envoie uniquement : un identifiant aléatoire de connexion et le lieu ("app" ou "page"). Aucun prénom, aucune position.
  * Protocole : Supabase Realtime (Phoenix, vsn 1.0.0), canal de présence « nur ».
  * Total des installations : table nur_installs (colonne id uuid), insertion d'un identifiant aléatoire une seule fois par appareil. */
