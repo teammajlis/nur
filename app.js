@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.3";
+  var VERSION = "2.24.4";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -1949,7 +1949,7 @@
     var t = frOf(sn, a, q); if (t === null) return "";
     return t ? '<div class="trfr" lang="fr">' + esc(t) + '</div>' : '<div class="trfr muted">' + esc(tr("Le sens de ce verset est donné avec le verset suivant.")) + '</div>';
   }
-  var NOTE_FR = 'Traduction du sens : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.0), reproduite sans modification.';
+  var NOTE_FR = 'Traduction du sens : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.5), reproduite sans modification.';
 
   /* ---------------------------------------------------------------- audio verset par verset (Warsh, EveryAyah.com) */
   var RECITERS = [["warsh_ibrahim_aldosary_128kbps", "Ibrahim Al-Dosary"], ["warsh_yassin_al_jazaery_64kbps", "Yassin Al-Jazaery"], ["warsh_Abdul_Basit_128kbps", "Abdul Basit Abdul Samad"]];
