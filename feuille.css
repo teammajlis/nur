@@ -29,6 +29,11 @@
 .feuille .fmois footer p { margin-bottom: 0; }
 body > .feuille:not(#feuille) { min-height: 100vh; }
 #feuille { display: none; }
+@media screen and (max-width: 600px) {
+  .feuille .fmois { overflow-x: auto; }
+  .feuille table { font-size: 7.5pt; } .feuille th, .feuille td { padding: 1.4mm .4mm; }
+  .feuille td:nth-child(2) { white-space: normal; }
+}
 @page { margin: 12mm; }
 @media print {
   .feuille { padding: 0; max-width: none; }

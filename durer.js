@@ -91,7 +91,7 @@ window.NurDurer = function (N) {
           return '<a class="card plain-link hcard" href="#/transmettre/page?i=' + c.id + '"><span class="oi">' + N.ic("mail", 22) + '</span><div><strong' + (c.pour ? ' data-noi18n dir="auto">' + esc(c.pour) : '>Page sans nom') + '</strong><div class="muted small" data-noi18n>' + (c.s ? esc(tr(q.byN[c.s].fr) + " " + c.s + ", " + c.a) + " · " : "") + esc(jour(civil(c.d))) + '</div></div></a>';
         }).join("") +
         (C.length ? '<div class="card"><strong>Tout le carnet</strong><p>Le fichier s\'ouvre dans n\'importe quel navigateur. Donne-le, imprime-le, ou garde-le avec tes papiers de famille.</p>' + boutons("ct") + '</div>' : '') +
-        '<p class="muted small">Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles font partie de « Exporter mes données ».</p>';
+        '<p class="muted small">Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles sont comprises dans l\'export de tes données.</p>';
       return { title: "Mon carnet", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
         function tout() { return C.map(function (c) { return pageHTML(c, q); }).join(""); }
         if ($("#ctp", r)) { $("#ctp", r).onclick = function () { imprimer(tout()); }; $("#ctg", r).onclick = function () { garder("nur-carnet-" + N.dayKey(base()) + ".html", tr("Carnet de transmission"), tout()); }; }
@@ -257,7 +257,7 @@ window.NurDurer.TEXTES = {
     "Page sans nom": "Untitled page",
     "Tout le carnet": "The whole notebook",
     "Le fichier s'ouvre dans n'importe quel navigateur. Donne-le, imprime-le, ou garde-le avec tes papiers de famille.": "The file opens in any browser. Give it, print it, or keep it with your family papers.",
-    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles font partie de « Exporter mes données ».": "These pages stay on your device. NÛR sends them to no one. They are included in “Export my data”.",
+    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles sont comprises dans l'export de tes données.": "These pages stay on your device. NÛR sends them to no one. They are included in “Export my data”.",
     "Imprimer": "Print",
     "Garder en fichier": "Keep as a file",
     "Cette page s'ouvre dans le profil d'un adulte.": "This page opens in an adult profile.",
@@ -321,7 +321,7 @@ window.NurDurer.TEXTES = {
     "Page sans nom": "未命名页",
     "Tout le carnet": "整本手册",
     "Le fichier s'ouvre dans n'importe quel navigateur. Donne-le, imprime-le, ou garde-le avec tes papiers de famille.": "该文件可在任何浏览器中打开。你可以赠送、打印，或与家庭文件一起保存。",
-    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles font partie de « Exporter mes données ».": "这些内容只保存在你的设备上，NÛR 不会发送给任何人。“导出我的数据”会包含它们。",
+    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles sont comprises dans l'export de tes données.": "这些内容只保存在你的设备上，NÛR 不会发送给任何人。“导出我的数据”会包含它们。",
     "Imprimer": "打印",
     "Garder en fichier": "保存为文件",
     "Cette page s'ouvre dans le profil d'un adulte.": "此页面只能在成人资料中打开。",
@@ -385,7 +385,7 @@ window.NurDurer.TEXTES = {
     "Page sans nom": "صفحة بلا اسم",
     "Tout le carnet": "الدفتر كاملًا",
     "Le fichier s'ouvre dans n'importe quel navigateur. Donne-le, imprime-le, ou garde-le avec tes papiers de famille.": "يُفتح الملف في أي متصفح. أهدِه أو اطبعه أو احفظه مع أوراق عائلتك.",
-    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles font partie de « Exporter mes données ».": "تبقى هذه الصفحات على جهازك، ولا يرسلها NÛR إلى أحد. وهي مشمولة في «تصدير بياناتي».",
+    "Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles sont comprises dans l'export de tes données.": "تبقى هذه الصفحات على جهازك، ولا يرسلها NÛR إلى أحد. وهي مشمولة في «تصدير بياناتي».",
     "Imprimer": "طباعة",
     "Garder en fichier": "حفظ في ملف",
     "Cette page s'ouvre dans le profil d'un adulte.": "تُفتح هذه الصفحة في ملف شخص بالغ.",
