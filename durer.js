@@ -188,7 +188,7 @@ window.NurDurer = function (N) {
     return Promise.all([texte("index.html"), texte("sw.js")]).then(function (a) {
       var page = a[0], J = LANGUES.slice(), scripts = [], styles = [], m, re;
       a[1].replace(/"\.\/([\w./-]+\.json)"/g, function (z, f) { if (J.indexOf(f) < 0) J.push(f); return z; });
-      re = /<script src="([^"]+)"><\/script>/g; while ((m = re.exec(page))) scripts.push(m[1]);
+      re = /<script(?: defer)? src="([^"]+)"><\/script>/g; while ((m = re.exec(page))) scripts.push(m[1]);
       re = /<link rel="stylesheet" href="([^"]+)">/g; while ((m = re.exec(page))) styles.push(m[1]);
       if (styles.indexOf("feuille.css") < 0) J.push("feuille.css");
       total = 2 + J.length + scripts.length + styles.length;
@@ -221,7 +221,7 @@ window.NurDurer = function (N) {
           });
         })) + ')();\nwindow.__NUR_POLICE = "' + R[3] + '";\n</script>\n';
         var i = 0, prem = true;
-        page = page.replace(/<script src="[^"]+"><\/script>/g, function () { var o = (prem ? amorce : "") + "<script>\n" + js(R[1][i++]) + "\n</script>"; prem = false; return o; });
+        page = page.replace(/<script(?: defer)? src="[^"]+"><\/script>/g, function () { var o = (prem ? amorce : "") + "<script>\n" + js(R[1][i++]) + "\n</script>"; prem = false; return o; });
         avance(100); return page;
       });
     });

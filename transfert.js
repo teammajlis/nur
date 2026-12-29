@@ -96,6 +96,8 @@
     if (o.parcours && o.parcours.declared) keep(o.parcours.declared, function (x) { return isObj(x) && typeof x.date === "string"; });
     if (o.rev) keep(o.rev, function (x) { return isObj(x) && typeof x.d === "string"; });
     if (o.bookmarks) o.bookmarks = o.bookmarks.filter(function (x) { return /^\d+:\d+$/.test(x); });
+    if (o.reperes !== undefined) o.reperes = Array.isArray(o.reperes) ? o.reperes.filter(function (x) { return isObj(x) && typeof x.n === "string" && x.n && x.s >= 1 && x.s <= 114 && x.a >= 1 && x.a <= 286 && x.s % 1 === 0 && x.a % 1 === 0; }).slice(0, 12) : [];
+    if (o.revJ !== undefined && !(isObj(o.revJ) && typeof o.revJ.d === "string" && typeof o.revJ.n === "number")) delete o.revJ;
     if (o.journal) o.journal = o.journal.filter(isObj);
     if (o.carnet !== undefined) o.carnet = Array.isArray(o.carnet) ? o.carnet.filter(function (c) { return isObj(c) && /^c[a-z0-9]{1,20}$/.test(c.id) && /^\d{4}-\d\d-\d\d$/.test(c.d) && ["pour", "de", "inv", "mots"].every(function (k) { return typeof c[k] === "string"; }) && ["s", "a"].every(function (k) { return typeof c[k] === "number" && c[k] >= 0 && c[k] <= 286 && c[k] % 1 === 0; }) && c.s <= 114; }) : [];
     if (o.tidj && o.tidj.items) o.tidj.items = o.tidj.items.filter(isObj);

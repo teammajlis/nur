@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.26.0";
+  var VERSION = "2.27.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -580,44 +580,13 @@
   }
 
   /* ---------------------------------------------------------------- révision programmée des versets mémorisés */
-  var REVI = [1, 3, 7, 14, 30, 60, 120];
   function revSync() {
     S.rev = S.rev || {}; var keep = {}, t = today();
     Object.keys(S.hifz || {}).forEach(function (sn) { (S.hifz[sn] || []).forEach(function (a) { var k = sn + ":" + a; keep[k] = 1; if (!S.rev[k]) S.rev[k] = { e: 0, d: dayKey(addDays(ymd(Date.now(), loc().tz), 1)) }; }); });
     Object.keys(S.rev).forEach(function (k) { if (!keep[k]) delete S.rev[k]; });
     return t;
   }
-  function revDue() { var t = revSync(); return Object.keys(S.rev).filter(function (k) { return S.rev[k].d <= t; }).sort(function (a, b) { var x = a.split(":"), y = b.split(":"); return (+x[0] - +y[0]) || (+x[1] - +y[1]); }); }
-  function revMark(k, ok) {
-    var r = S.rev[k]; if (!r) return;
-    r.e = ok ? Math.min(REVI.length - 1, r.e + 1) : 0;
-    r.d = dayKey(addDays(ymd(Date.now(), loc().tz), REVI[ok ? r.e : 0]));
-    save();
-  }
-  var revShow = {};
-  route(/^\/revision$/, function () {
-    return Promise.all([loadQ(), loadOpt()]).then(function (res) {
-      var q = res[0], due = revDue(), tot = Object.keys(S.rev).length; save();
-      var html = '<h2>Révision du jour</h2><p class="muted">Chaque verset mémorisé revient à intervalles croissants : 1, 3, 7, 14, 30, 60 puis 120 jours. Récite-le de mémoire, puis vérifie.</p>' +
-        '<div class="row between"><span class="pill">' + due.length + ' à réviser</span><span class="muted">' + tot + ' versets suivis</span></div>';
-      if (!tot) html += '<div class="callout">Aucun verset mémorisé pour l\'instant. Dans « Réciter », touche « ⋯ » sur un verset puis « Marquer comme mémorisé ».</div>';
-      else if (!due.length) html += '<div class="callout">Tout est révisé pour aujourd\'hui. Reviens demain.</div>';
-      html += due.slice(0, 30).map(function (k) {
-        var p = k.split(":"), sn = +p[0], a = +p[1], s = q.byN[sn], v = s && s.v.filter(function (x) { return x[0] === a; })[0];
-        if (!v) return '';
-        return '<article class="vcard rev" data-k="' + k + '"><div class="row between" style="margin:0"><b>' + esc(s.fr) + ' · ' + a + '</b><button class="ib" data-rp="' + k + '" aria-label="Écouter le verset">▶</button></div>' +
-          (revShow[k] ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>' + phonLine(sn, a, q) : '<p class="muted">Récite le verset de mémoire, puis affiche-le.</p><button class="btn alt small" data-rs="' + k + '">Afficher le verset</button>') +
-          '<div class="row"><button class="btn small" data-ok="' + k + '">Je l\'ai su</button><button class="btn alt small" data-ko="' + k + '">À revoir</button></div></article>';
-      }).join("");
-      return { title: "Révision", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
-        $$("[data-rs]", r).forEach(function (b) { b.onclick = function () { revShow[b.dataset.rs] = 1; render(); }; });
-        $$("[data-rp]", r).forEach(function (b) { b.onclick = function () { var p = b.dataset.rp.split(":"); playVerse(+p[0], +p[1]); }; });
-        $$("[data-ok]", r).forEach(function (b) { b.onclick = function () { revMark(b.dataset.ok, true); delete revShow[b.dataset.ok]; toast("Bien. Prochaine révision plus tard."); render(); }; });
-        $$("[data-ko]", r).forEach(function (b) { b.onclick = function () { revMark(b.dataset.ko, false); delete revShow[b.dataset.ko]; toast("Ce verset reviendra demain."); render(); }; });
-        onLeave(function () { if (location.hash !== "#/revision") plStop(); });
-      } };
-    });
-  });
+  route(/^\/revision$/, function () { return COR.revision(); }); // v2.26 : le calcul est dans coran.js
 
   /* ---------------------------------------------------------------- guide des ablutions et de la prière */
   var guideTab = "wudu";
@@ -1268,7 +1237,7 @@
       else if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
       else if (wd === "Fri" && opt.quot && opt.quot.vendredi) obj += '<div class="callout">' + esc(opt.quot.vendredi) + '</div>';
       if (S.settings.converti && !kidP) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
-      var rd0 = revDue().length; if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
+      var rd0 = COR.aFaire(); if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
 
       html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Mon étape", CHEMIN.etapeHTML() + obj], ["Mon ciel", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
@@ -1348,7 +1317,7 @@
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
       return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
-    if (ORDER.some(function (p) { return alertOn(p[0]); })) html += '<p class="muted small">Rappels de prière (uniquement lorsque l\'application est ouverte)</p>';
+    if (ORDER.some(function (p) { return alertOn(p[0]); })) html += COR.agendaCarte();
     var more = '<a class="card linkcard" href="#/priere/reglages"><span>Ta mosquée affiche d\'autres heures ?</span><b>Explications ' + ICO.arrow + '</b></a>';
     var k = prTab || (np ? np.k : "fajr"), F = FICHES[k], nm = ORDER.filter(function (o) { return o[0] === k; })[0][1];
     more = '<details class="card fold" open><summary><strong>Les cinq prières en détail</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
@@ -1356,8 +1325,8 @@
       '<h4>Récitation</h4><p>' + esc(F.rec) + '</p><h4>Sunna (recommandé)</h4>' + F.sun.map(function (x) { return '<div class="rk"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join("") + '</div>' + ECOLE() + '</details>' +
       '<div class="card reco"><strong>Après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
       '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
-    html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>']]);
-    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) { VEI.methodeBind(r);
+    html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>' + (ORDER.some(function (p) { return alertOn(p[0]); }) ? "" : COR.agendaCarte())]]);
+    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) { VEI.methodeBind(r); COR.agendaBind(r);
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
@@ -1469,39 +1438,36 @@
   });
 
   /* ---------------------------------------------------------------- CORAN : liste des 114 sourates */
-  var coranQ = "", coranSearch = false;
+  route(/^\/chercher$/, function () { return COR.page(); });
   route(/^\/reciter$/, function () {
     return loadQ().then(function (q) {
       var last = S.last && q.byN[S.last.s] ? S.last : { s: 1, a: 1 }, s0 = q.byN[last.s], st = kStats(q);
       var nr = Math.min(kRead(s0.n).length, s0.v.length);
-      var html = '<div class="row between phead"><h2 style="margin:0">Le Saint Coran</h2><div class="row" style="margin:0"><button class="iconbtn" id="srch" aria-label="Rechercher une sourate" aria-pressed="' + coranSearch + '">' + ICO.search + '</button><a class="iconbtn" href="#/signets" aria-label="Mes signets">' + ICO.bm + '</a><button class="iconbtn" id="cset" aria-label="Paramètres de lecture">' + ICO.gear + '</button></div></div>';
-      if (coranSearch) html += '<input type="search" id="q" placeholder="Nom ou numéro de sourate" value="' + esc(coranQ) + '" aria-label="Rechercher une sourate" style="margin:.5rem 0">';
+      var html = '<div class="row between phead"><h2 style="margin:0">Le Saint Coran</h2><div class="row" style="margin:0"><a class="iconbtn" href="#/chercher" aria-label="Chercher dans le Coran">' + ICO.search + '</a><a class="iconbtn" href="#/signets" aria-label="Mes signets">' + ICO.bm + '</a><button class="iconbtn" id="cset" aria-label="Paramètres de lecture">' + ICO.gear + '</button></div></div>';
       html += '<a class="hero cont" href="#/reciter/' + s0.n + '?a=' + last.a + '"><div class="row between"><b>' + esc(s0.fr) + '</b><span class="ar">' + esc(s0.ar) + '</span></div><div class="hl">Continuer la lecture ' + ICO.arrow + '</div>' +
         '<div class="two"><div><b>' + nr + '</b> / ' + s0.v.length + ' versets<div class="bar"><i style="width:' + Math.round(100 * nr / s0.v.length) + '%"></i></div></div><div><b>' + st.s + '</b> / 114 sourates<div class="bar"><i style="width:' + Math.round(100 * st.s / 114) + '%"></i></div></div></div></a>';
-      html = CHEMIN.fil("#/reciter") + html + CHEMIN.reciterEcho();
+      html = CHEMIN.fil("#/reciter") + html + COR.reperesHTML(q, true) + CHEMIN.reciterEcho();
       html += '<div class="acces"><a href="#/khatm">' + ic("quran", 18) + '<span>Khatm</span></a><a href="#/audio">' + ic("audio", 18) + '<span>Hors ligne</span></a><a href="#/revision">' + ic("refresh", 18) + '<span>Révision</span></a></div>';
       var so = S.settings.sOrd || "len";
       var ordre = so === "n" ? q.suras.slice() : [q.byN[1]].concat(q.suras.filter(function (x) { return x.n !== 1; }).sort(function (x, y) { return sLen(x) - sLen(y); }));
-      html += '<div class="seg2 sord colle" role="group" aria-label="Ordre des sourates"><button data-so="len" aria-pressed="' + (so === "len") + '">Plus courtes d\'abord</button><button data-so="n" aria-pressed="' + (so === "n") + '">Ordre du Coran</button></div>';
-      html += '<ul class="slist" id="sg">' + ordre.map(function (s) {
+      html += '<div class="seg2 sord trio colle" role="group" aria-label="Ordre des sourates"><button data-so="len" aria-pressed="' + (so === "len") + '">Plus courtes d\'abord</button><button data-so="n" aria-pressed="' + (so === "n") + '">Ordre du Coran</button><button data-so="juz" aria-pressed="' + (so === "juz") + '">Juz et pages</button></div>';
+      if (so === "juz") html += COR.juzHTML(q);
+      else html += '<ul class="slist" id="sg">' + ordre.map(function (s) {
         var n = Math.min(kRead(s.n).length, s.v.length), full = n >= s.v.length;
         return '<li><a class="srow' + (full ? " done" : "") + '" href="#/reciter/' + s.n + '" data-k="' + esc((s.n + " " + s.en + " " + s.fr + " " + nomSens(s.n) + " " + s.ar).toLowerCase()) + '"><span class="badge">' + s.n + '</span><span class="nm"><b>' + esc(s.fr) + '</b><small class="dots"><span>' + esc(nomSens(s.n)) + '</span><span>' + s.v.length + (s.v.length > 1 ? ' versets' : ' verset') + '</span>' + (n && !full ? '<span>' + n + ' lus</span>' : '') + '</small></span><span class="ar" lang="ar" dir="rtl">' + esc(s.ar) + '</span><span class="ck" aria-label="' + (full ? "lue" : "") + '">' + (full ? ic("star", 16) : "") + '</span></a></li>';
       }).join("") + '</ul>';
       return { title: "Coran", html: html, tab: "#/reciter", bind: function (r) {
-        $("#srch", r).onclick = function () { coranSearch = !coranSearch; render(); setTimeout(function () { var i = $("#q"); if (i) i.focus(); }, 50); };
+        COR.juzBind(r, q);
         $("#cset", r).onclick = function () { coranSettings(q, null); };
         $$("[data-so]", r).forEach(function (b) { b.onclick = function () { S.settings.sOrd = b.dataset.so; save(); render(); }; });
-        var inp = $("#q", r);
-        function filt() { var v = inp.value.trim().toLowerCase(); coranQ = inp.value; $$(".srow", r).forEach(function (a) { a.parentNode.hidden = v && a.dataset.k.indexOf(v) < 0; }); }
-        if (inp) { inp.oninput = filt; filt(); }
       } };
     });
   });
   route(/^\/signets$/, function () {
     return loadQ().then(function (q) {
       var L = S.bookmarks.slice().reverse();
-      var html = '<h2>Mes signets</h2>' + (L.length ? '<ul class="list">' + L.map(function (k) { var p = k.split(":"), s = q.byN[+p[0]]; return s ? '<li><a href="#/reciter/' + s.n + '?a=' + p[1] + '"><span class="badge">' + s.n + '</span><span class="nm">' + esc(s.fr) + '<small>Verset ' + p[1] + '</small></span></a></li>' : ''; }).join("") + '</ul>' : '<p class="muted">Aucun signet. Dans le lecteur, touche l\'icône du signet sous un verset.</p>');
-      return { title: "Signets", html: html, back: "#/reciter", tab: "#/reciter" };
+      var html = COR.reperesHTML(q) + '<h2>Mes signets</h2>' + (L.length ? '<ul class="list">' + L.map(function (k) { var p = k.split(":"), s = q.byN[+p[0]]; return s ? '<li><a href="#/reciter/' + s.n + '?a=' + p[1] + '"><span class="badge">' + s.n + '</span><span class="nm">' + esc(s.fr) + '<small>Verset ' + p[1] + '</small></span></a></li>' : ''; }).join("") + '</ul>' : '<p class="muted">Aucun signet. Dans le lecteur, touche l\'icône du signet sous un verset.</p>');
+      return { title: "Signets", html: html, back: "#/reciter", tab: "#/reciter", bind: COR.reperesBind };
     });
   });
 
@@ -1573,15 +1539,16 @@
         for (var l0 = LOT; l0 < N; l0 += LOT) html += '<div class="lot"></div>';
         html += '</div>';
       }
-      function verseHTML(v) {
+      function verseHTML(v, i0) { return COR.marque(s, v[0] - 1) + carteV(v); }
+      function carteV(v) {
           var a = v[0], lu = kRead(sn).indexOf(a) >= 0, bm = S.bookmarks.indexOf(sn + ":" + a) >= 0, mm = (S.hifz[sn] || []).indexOf(a) >= 0;
           return '<article class="vcard' + (lu ? " lu" : "") + '" id="v' + a + '" data-a="' + a + '">' + (showAr ? '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>' : '') + phonLine(sn, a, q) +
             '<div class="vrow"><button class="vpill' + (lu ? " on" : "") + '" data-read="' + a + '" aria-pressed="' + lu + '" aria-label="Verset ' + a + ' sur ' + N + ', marquer comme lu">' + a + '/' + N + ' <span aria-hidden="true">✓</span></button>' + '<button class="pill mem' + (mm ? " on" : "") + '" data-mm="' + a + '" aria-pressed="' + mm + '">mémorisé</button><span class="vact">' +
             '<button class="ib" data-play="' + a + '" aria-label="Écouter le verset ' + a + '">▶</button>' +
-            '<a class="ib" href="#/mediter/' + sn + '/' + a + '" aria-label="Méditer ce verset">' + ICO.note + '</a>' +
-            '<button class="ib" data-bm="' + a + '" aria-pressed="' + bm + '" aria-label="' + (bm ? "Retirer le signet" : "Poser un signet") + '">' + (bm ? ICO.bmon : ICO.bm) + '</button>' +
-            '<button class="ib" data-sh="' + a + '" aria-label="Partager ce verset">' + ICO.share + '</button>' +
-            '<button class="ib" data-more="' + a + '" aria-label="Mémoriser, répéter">' + ICO.more + '</button></span></div></article>';
+            '<a class="ib" href="#/mediter/' + sn + '/' + a + '" aria-label="Méditer le verset ' + a + '">' + ICO.note + '</a>' +
+            '<button class="ib" data-bm="' + a + '" aria-pressed="' + bm + '" aria-label="' + (bm ? "Retirer le signet du verset " : "Poser un signet au verset ") + a + '">' + (bm ? ICO.bmon : ICO.bm) + '</button>' +
+            '<button class="ib" data-sh="' + a + '" aria-label="Partager le verset ' + a + '">' + ICO.share + '</button>' +
+            '<button class="ib" data-more="' + a + '" aria-label="Verset ' + a + ' : mémoriser, répéter, poser un repère">' + ICO.more + '</button></span></div></article>';
       }
       html += '<div class="viewtog" role="group" aria-label="Affichage"><button data-view="liste" aria-pressed="' + (readView === "liste") + '" aria-label="Verset par verset">' + ICO.list + '</button><button data-view="page" aria-pressed="' + (readView === "page") + '" aria-label="Page en arabe">' + ICO.book + '</button></div>';
       html += '<div class="row between" style="margin-top:1rem">' + (sn > 1 ? '<a class="btn alt" href="#/reciter/' + (sn - 1) + '">Sourate précédente</a>' : '<span></span>') + (sn < 114 ? '<a class="btn alt" href="#/reciter/' + (sn + 1) + '">Sourate suivante</a>' : '<span></span>') + '</div>' +
@@ -1608,7 +1575,7 @@
         var x = $("[data-read]", c), y = $("[data-mm]", c), w = $("[data-bm]", c);
         c.classList.toggle("lu", lu); x.classList.toggle("on", lu); x.setAttribute("aria-pressed", lu);
         y.classList.toggle("on", mm); y.setAttribute("aria-pressed", mm);
-        w.setAttribute("aria-pressed", bm); w.setAttribute("aria-label", tr(bm ? "Retirer le signet" : "Poser un signet")); w.innerHTML = bm ? ICO.bmon : ICO.bm;
+        w.setAttribute("aria-pressed", bm); w.setAttribute("aria-label", tr((bm ? "Retirer le signet du verset " : "Poser un signet au verset ") + a)); w.innerHTML = bm ? ICO.bmon : ICO.bm;
       }
       function refreshHead() { var c = $("#rcount"), l = $("#rline"); if (c) { c.innerHTML = countHTML(); i18n(c); } if (l) { l.innerHTML = readingLine(); i18n(l); } drawPts(false); }
       function toggleMem(a) { var L2 = S.hifz[sn] || [], i = L2.indexOf(a); if (i >= 0) L2.splice(i, 1); else L2.push(a); S.hifz[sn] = L2; revSync(); save(); toast(i >= 0 ? "Verset retiré de la révision." : "Verset mémorisé : il reviendra en révision demain."); refresh(a); }
@@ -1618,9 +1585,11 @@
           '<button class="tcard" id="mrep"><span><b>Répéter</b><small>Compte tes répétitions avant de réciter de mémoire.</small></span><span class="pill" id="rc">0 / 3</span></button>' +
           '<button class="tcard" id="mloop"><span><b>Écouter en boucle</b><small>Répéter ce verset ou un passage pour le mémoriser.</small></span></button>' +
           '<button class="tcard" id="mrec"><span><b>M\'enregistrer</b><small>Réciter, puis comparer avec le récitateur.</small></span></button>' +
+          '<button class="tcard" id="mrp"><span><b>Poser un repère ici</b><small>Pour retrouver ta place : lecture, mémorisation, en famille.</small></span></button>' +
           '<button class="tcard" id="mlu"><span><b>Marquer lus les versets 1 à ' + a + '</b></span></button>', function (w) {
           $("#mloop", w).onclick = function () { closeSheet(true); loopSheet(sn, N, a); };
           $("#mrec", w).onclick = function () { closeSheet(true); recSheet(sn, a); };
+          $("#mrp", w).onclick = function () { closeSheet(true); COR.repereSheet(sn, a); };
           $("#mmem", w).onclick = function () { closeSheet(); toggleMem(a); };
           $("#mrep", w).onclick = function () { rep++; $("#rc", w).textContent = rep + " / 3"; if (rep === 3) toast("Trois répétitions : essayez de mémoire."); };
           $("#mlu", w).onclick = function () { s.v.forEach(function (v) { if (v[0] <= a) kMark(sn, v[0], true); }); S.last = { s: sn, a: a }; save(); creditReading(); closeSheet(); s.v.forEach(function (v) { if (v[0] <= a) refresh(v[0]); }); refreshHead(); };
@@ -1647,7 +1616,7 @@
           else if (d.read) { a = +d.read; kMark(sn, a); S.last = { s: sn, a: a }; save(); creditReading(); refresh(a); refreshHead(); }
           else if (d.mm) toggleMem(+d.mm);
           else if (d.bm) { var k = sn + ":" + d.bm, i = S.bookmarks.indexOf(k); if (i >= 0) S.bookmarks.splice(i, 1); else S.bookmarks.push(k); save(); toast(i >= 0 ? "Signet retiré." : "Signet posé."); refresh(+d.bm); }
-          else if (d.sh) { a = +d.sh; var v = s.v.filter(function (x) { return x[0] === a; })[0]; share("NÛR", tr("Sourate " + s.fr + " (" + sn + "), verset " + a) + "\n" + (v ? v[1] : "") + "\n" + (phonOf(OPT, sn, a, q) || "")); }
+          else if (d.sh) { a = +d.sh; share("NÛR", COR.partage(q, sn, a)); }
           else if (d.more) verseSheet(+d.more);
         };
       }
@@ -2584,6 +2553,11 @@
   var VEI = window.NurVeille({ VERSION: VERSION, S: function () { return S; }, STORE: function () { return STORE; }, $: $, $$: $$, esc: esc, tr: tr, P: P, loc: loc, ymd: ymd, UIL: UIL, isChild: isChild, save: save, toast: toast, soleil: sunAzEl,
     moisH: function (m) { return (HMOIS[(UIL() || "fr").slice(0, 2)] || HMOIS.fr)[m]; }, refaire: function () { TABCACHE = {}; scheduleNotifs(); render(); } });
 
+  /* v2.26 : se retrouver dans le Coran, le garder en mémoire, les prières dans l'agenda (coran.js) */
+  var COR = window.NurCoran({ S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ICO: ICO, i18n: i18n, render: render, save: save, toast: toast, download: download, openSheet: openSheet, closeSheet: closeSheet, onLeave: onLeave, loadQ: loadQ, loadOpt: loadOpt, loadHafs: loadHafs,
+    LK: LK, frOf: frOf, frLect: frLect, noteFr: noteFr, nomSens: nomSens, phonLine: phonLine, phonOn: phonOn, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, playVerse: playVerse, plStop: plStop, kRead: kRead, revSync: revSync, isChild: isChild,
+    loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey, timesFor: timesFor, ORDER: ORDER, plusBtn: plusBtn, plusClic: plusClic });
+
   /* v2.22 : ce qui doit durer (durer.js) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure */
   var DUR = window.NurDurer({ VERSION: VERSION, S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ic: ic, route: route, save: save, toast: toast, askOk: askOk, download: download, prof: prof, isChild: isChild, loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey,
     fmtT: fmtT, timesFor: timesFor, hNum: hNum, hijriOf: hijriOf, loadQ: loadQ, loadOpt: loadOpt, frOf: frOf, frLect: frLect, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, ph: function (t) { return LK() === "fr" ? t : phIntl(t); }, noteFr: noteFr, UIL: UIL, i18n: i18n, txtDe: txtDe,
@@ -3497,5 +3471,5 @@
   try { var vk = new Date().toISOString().slice(0, 10); if (STORE.lastVisit !== vk) { STORE.lastVisit = vk; STORE.visits = (STORE.visits || 0) + 1; save(); } } catch (e) {}
   /* v2.6 : compteur de présence anonyme, seulement s'il est activé dans config.json */
   setTimeout(function () { loadOpt().then(function (opt) { var c = opt.conf && opt.conf.presence; if (!c || !c.url || !c.key || !window.NurPresence || !STORE.onboarded) return; NurPresence.start(c, "app", function () {}); NurPresence.installs(c, true); }).catch(function () {}); }, 3000);
-  window.__NUR__ = { render: render, state: function () { return S; }, store: function () { return STORE; } };
+  window.__NUR__ = { COR: COR, render: render, state: function () { return S; }, store: function () { return STORE; } };
 })();
