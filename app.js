@@ -3602,7 +3602,7 @@
     if (!STORE.active || !isChild() || document.visibilityState === "hidden") return;
     kidUsed(); S.kidDay.s += 10; save(); if (kidLocked() && !document.getElementById("kunl") && location.hash.indexOf("#/profils") !== 0) render();
   }, 10000);
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  if (!window.__NUR_COPIE && "serviceWorker" in navigator && location.protocol !== "file:") {
     /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir.
        v2.20.5 : seulement si la version installée et prête n'est pas déjà celle de la page. */
     navigator.serviceWorker.addEventListener("controllerchange", function () { var c = navigator.serviceWorker.controller; if (c) c.postMessage("nur-version"); });
