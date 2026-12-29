@@ -1744,7 +1744,7 @@
     });
   });
   route(/^\/conditions$/, function () {
-    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet, sauf ceux des paliers Flamme et Lanterne, en cours de validation ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
+    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
     return { title: "Conditions", html: html, back: "#/profil" };
   });
   route(/^\/confidentialite$/, function () {
@@ -2801,7 +2801,7 @@
     var html = '<h2>À propos</h2><p>NÛR (نور) est une application islamique francophone, sans publicité, sans représentation d\'être vivant, conçue pour les croyants de tous niveaux, avec une attention particulière à la diaspora africaine de rite malikite.</p>' +
       '<div class="card"><h3>Riwaya</h3><p>Le texte est celui de la riwaya de Warsh ʿan Nâfiʿ, selon les données et la police du Complexe du Roi Fahd d\'impression du Noble Coran (KFGQPC), version 0.10 (5 août 2021).</p></div>' +
       '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
-      '<div class="card"><h3>Points en attente</h3><ul><li>Texte Warsh, tajwid, leçons et quiz du palier Étincelle, dhikr, hadiths et phonétique : validés par l\'imam garant.</li><li>Leçons et quiz des paliers Flamme et Lanterne : en cours de validation par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
+      '<div class="card"><h3>Points en attente</h3><ul><li>Texte Warsh, tajwid, leçons et quiz des paliers Étincelle, Flamme et Lanterne, dhikr, hadiths et phonétique : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
       '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version : ' + VERSION + '</p><p><a class="lnk" href="#/confidentialite">Politique de confidentialité</a></p>';
     return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       $("#expPh", r).onclick = function () {
@@ -3228,7 +3228,7 @@
         }).join("") + '</div>' + arSeulHTML() + '<p class="muted"><span>Texte : riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + NOTE_PHON + '</span> <span>Le sens en français est une formulation approchée, rédigée pour NÛR.</span></p>';
       }
       html += motsHTML(lc.mots) + (lc.source ? '<p class="muted">Source : ' + esc(lc.source) + '</p>' : '') + '<div class="callout"><strong>À retenir.</strong> ' + esc(lc.retenir || "") + '</div>' +
-        (lc.lien ? '<p><a class="btn alt" href="' + esc(lc.lien.href) + '">' + esc(lc.lien.txt) + '</a></p>' : '') + '</div>' + (pal.id === "initie" ? NOTE_VALIDATION : '<p class="muted">Contenu sourcé, en cours de validation par l\'imam garant.</p>') +
+        (lc.lien ? '<p><a class="btn alt" href="' + esc(lc.lien.href) + '">' + esc(lc.lien.txt) + '</a></p>' : '') + '</div>' + (pal.id === "cheikh" ? "" : NOTE_VALIDATION) +
         '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p>' +
         '<p class="row">' + (done ? '<a class="btn" href="' + nextHref + '">' + (li < et.lecons.length ? "Leçon suivante" : "Retour à l'étape") + '</a><span class="pill">Leçon terminée</span>' : '<button class="btn" id="fin">J\'ai compris : leçon terminée</button>') + '<a class="btn alt" href="' + back + '">Retour à l\'étape</a></p>';
       return { title: "Leçon", html: html, back: back, tab: "#/apprendre", bind: function (r) {
@@ -3597,10 +3597,10 @@
     kidUsed(); S.kidDay.s += 10; save(); if (kidLocked() && !document.getElementById("kunl") && location.hash.indexOf("#/profils") !== 0) render();
   }, 10000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
-    var hadCtrl = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl) showUpdate(); });
-    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-update") showUpdate(); });
+    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir.
+       v2.20.5 : seulement si la version installée et prête n'est pas déjà celle de la page. */
+    navigator.serviceWorker.addEventListener("controllerchange", function () { var c = navigator.serviceWorker.controller; if (c) c.postMessage("nur-version"); });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-version" && e.data.version !== "nur-v" + VERSION) showUpdate(); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
       reg.update();
       document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") reg.update(); });
