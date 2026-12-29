@@ -64,15 +64,15 @@ window.NurProfils = function (A) {
   function jour(x, cle) {
     if (!x) return x; var p = A.fPause();
     if (kid()) {
-      if (cle === "arafa") return ["Jour de ʿArafa", "Les pèlerins prient aujourd'hui sur la plaine de ʿArafa. Beaucoup de grands jeûnent, chez eux.", "Muslim 1162b", 1];
-      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple. Beaucoup de grands jeûnent aujourd'hui.", "Bukhârî 2004", 1];
-      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "C'est le jour de la grande prière à la mosquée. Demande à tes parents si vous y allez ensemble.", "Coran 62:9"];
+      if (cle === "arafa") return ["Jour de ʿArafa", "Les pèlerins prient aujourd'hui sur la plaine de ʿArafa. Beaucoup de grands jeûnent, chez eux.", "Muslim 1162b", 1, 1];
+      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple. Beaucoup de grands jeûnent aujourd'hui.", "Bukhârî 2004", 1, 1];
+      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "C'est le jour de la grande prière à la mosquée. Demande à tes parents si vous y allez ensemble.", "Coran 62:9", 0, 1];
       return /^(tasoua|jeune)$/.test(cle) ? null : x;
     }
     if (p) {
-      if (cle === "arafa") return ["Jour de ʿArafa", "Il n'est pas de jour où Dieu libère plus de serviteurs du Feu. Un beau jour pour L'invoquer et L'évoquer.", "Muslim 1348", 1];
-      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple.", "Bukhârî 2004", 1];
-      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "Un jour béni : lis ou écoute la sourate Al-Kahf, et invoque Dieu à ton aise.", "al-Ḥâkim ; al-Bayhaqî"];
+      if (cle === "arafa") return ["Jour de ʿArafa", "Il n'est pas de jour où Dieu libère plus de serviteurs du Feu. Un beau jour pour L'invoquer et L'évoquer.", "Muslim 1348", 1, 1];
+      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple.", "Bukhârî 2004", 1, 1];
+      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "Un jour béni : lis ou écoute la sourate Al-Kahf, et invoque Dieu à ton aise.", "al-Ḥâkim ; al-Bayhaqî", 0, 1];
       return /^(tasoua|jeune)$/.test(cle) ? null : x;
     }
     return x;
@@ -292,7 +292,7 @@ window.NurProfils = function (A) {
   });
   function tuiles(gi) { return enfants().length ? gi("#/parent", "user", "Espace du parent") : ""; }
 
-  return { fem: fem, accord: accord, accords: accords, nc: nc, lecon: lecon, noteEnf: noteEnf, petit: petit, jour: jour, moment: moment, vendrediHTML: vendrediHTML, ligneFemme: ligneFemme, troisPas: troisPas, bindAccueil: bindAccueil, recitCarte: recitCarte, porte: porte, pas: pas, jeune: jeune, age: age, tuiles: tuiles,
+  return { fem: fem, accord: accord, accords: accords, nc: nc, lecon: lecon, noteEnf: noteEnf, NOTE: NOTE, petit: petit, jour: jour, moment: moment, vendrediHTML: vendrediHTML, ligneFemme: ligneFemme, troisPas: troisPas, bindAccueil: bindAccueil, recitCarte: recitCarte, porte: porte, pas: pas, jeune: jeune, age: age, tuiles: tuiles,
     couleur: function () { var t = type(); return t === "femme" ? "femme" : kid() ? "enfant" : ""; } };
 };
 /* TEXTES */
