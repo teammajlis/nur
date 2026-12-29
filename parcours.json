@@ -1445,7 +1445,6 @@
    "nom": "Flamme",
    "repere": "Intermédiaire",
    "seuil": 1200,
-   "etat": "Contenu relu selon les sources citées ; validation de l'imam garant en cours.",
    "titres": [
     "Les invocations quotidiennes",
     "La prière en détail",
@@ -2490,7 +2489,6 @@
    "nom": "Lanterne",
    "repere": "Disciple",
    "seuil": 1800,
-   "etat": "Contenu relu selon les sources citées ; validation de l'imam garant en cours.",
    "titres": [
     "Le credo",
     "Les transactions",
