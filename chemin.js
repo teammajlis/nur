@@ -337,7 +337,7 @@ window.NurChemin = function (A) {
       var jours = '<p class="muted">Chaque jour où tu fais un pas allume une étoile. Sept étoiles forment une constellation.</p>' + A.constSVG(Math.min(n, 63), true) + '<div class="projG" style="margin-top:.8rem"><div><b>' + n + "</b><span>étoiles allumées</span></div><div><b>" + Math.floor(n / 7) + "</b><span>constellations</span></div></div>" + (n > 63 ? '<p class="muted small">Les 63 dernières étoiles sont affichées.</p>' : "") + '<p class="muted small" style="margin-top:.8rem">Une étoile manquée ne s\'éteint jamais : ton ciel ne fait que grandir.</p><button class="btn alt" id="csh">Partager mon ciel</button>';
       return { title: "Mon ciel", html: A.segs("ciel", [["Mon palier", ciel], ["Mes badges", bad], ["Mes jours", jours]]), back: "#/", tab: "#/", bind: function (r) {
         $$("[data-im]", r).forEach(function (i) { i.onchange = function () { D[i.dataset.im].imam = i.value.trim().slice(0, 60); A.save(); toast("Enregistré."); }; });
-        $("#csh", r).onclick = function () { var t = tr("J'ai allumé {0} étoiles avec NÛR.").replace("{0}", n); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else { try { navigator.clipboard.writeText(t); toast("Texte copié."); } catch (e) {} } };
+        $("#csh", r).onclick = function () { var t = tr("J'ai allumé {0} étoiles avec NÛR.").replace("{0}", n); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast("Texte copié."); }, function () { toast("Copie impossible."); }); };
       } };
     });
   });
