@@ -40,16 +40,10 @@ self.addEventListener("activate", (e) => {
   );
 });
 /* Fichiers lourds et stables (texte du Coran, police, icônes) : lus dans le cache.
-   v2.11 : application et contenus servis aussitôt depuis le cache, puis rafraîchis en arrière-plan ; si un fichier a changé,
-   la page reçoit le message « nur-update » et propose d'ouvrir la nouvelle version (plus d'attente du réseau au lancement). */
+   v2.11 : application et contenus servis aussitôt depuis le cache, puis rafraîchis en arrière-plan (plus d'attente du réseau au lancement).
+   v2.20.5 : ce rafraîchissement est silencieux. L'étiquette (ETag) d'un fichier change à chaque dépôt sur le serveur, même à contenu égal :
+   elle ne dit pas qu'une nouvelle version existe. Seul le numéro de version décide du bandeau (message « nur-version », voir app.js). */
 const STABLE = /\/(quran\.json|KFGQPC-Warsh-Uthmanic\.ttf|icon-[^/]*\.png|apple-touch-icon\.png)$/;
-const APP = /(\/|\.html|\.js|\.css|\.json|\.webmanifest)$/;
-function sig(r) { return r && (r.headers.get("etag") || r.headers.get("last-modified") || ""); }
-let told = 0;
-async function tell() {
-  if (Date.now() - told < 10000) return; told = Date.now();
-  for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "nur-update" });
-}
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
@@ -66,9 +60,7 @@ self.addEventListener("fetch", (e) => {
     if (hit) {
       e.waitUntil(fresh().then(async (res) => {
         if (!res || !res.ok || res.type === "opaque") return;
-        const a = sig(hit), b = sig(res);
         await (await caches.open(VERSION)).put(key, res);
-        if (a && b && a !== b && APP.test(url.pathname)) await tell();
       }).catch(() => {}));
       return hit;
     }
@@ -81,7 +73,10 @@ self.addEventListener("fetch", (e) => {
     }
   })());
 });
-self.addEventListener("message", (e) => { if (e.data === "skipWaiting") self.skipWaiting(); });
+self.addEventListener("message", (e) => {
+  if (e.data === "skipWaiting") self.skipWaiting();
+  if (e.data === "nur-version" && e.source) e.source.postMessage({ type: "nur-version", version: VERSION });
+});
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "./#/priere";

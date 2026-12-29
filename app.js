@@ -3592,10 +3592,10 @@
     kidUsed(); S.kidDay.s += 10; save(); if (kidLocked() && !document.getElementById("kunl") && location.hash.indexOf("#/profils") !== 0) render();
   }, 10000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir. */
-    var hadCtrl = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", function () { if (hadCtrl) showUpdate(); });
-    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-update") showUpdate(); });
+    /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir.
+       v2.20.5 : seulement si la version installée et prête n'est pas déjà celle de la page. */
+    navigator.serviceWorker.addEventListener("controllerchange", function () { var c = navigator.serviceWorker.controller; if (c) c.postMessage("nur-version"); });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "nur-version" && e.data.version !== "nur-v" + VERSION) showUpdate(); });
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
       reg.update();
       document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") reg.update(); });
