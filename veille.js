@@ -110,7 +110,7 @@ window.NurVeille = function (N) {
 
   /* ---------------------------------------------------------------- 4. l'écran reste allumé pendant la lecture */
   /* Seulement sur les pages où l'on lit ou récite sans toucher l'écran, et vingt minutes au plus après le dernier geste. */
-  var LIT = /^\/(reciter\/\d|enfant\/\d|dhikr|guide|rencontre|priere\/apres|tidjaniya|revision|mediter|tafsir$|pas\/verset|parcours\/[a-z]+\/\d+\/|etoile\/\d)/;
+  var LIT = /^\/(reciter\/\d|enfant\/\d|dhikr|guide|rencontre|priere\/(apres|guide)|tidjaniya|revision|mediter|tafsir$|pas\/verset|parcours\/[a-z]+\/\d+\/|etoile\/\d)/;
   var veut = false, verrou = null, dernier = 0, pris = 0;
   function demander() {
     if (!veut || verrou || pris || document.visibilityState !== "visible" || !navigator.wakeLock) return;

@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.27.0";
+  var VERSION = "2.28.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -269,7 +269,7 @@
   }
 
   /* ------------------------------------------------------------ données du Coran */
-  var Q = null, OPT = null, CHEMIN = null, PROFILS = null, OPTX = false; // OPTX : un fichier a manqué (réseau coupé), on le redemandera
+  var Q = null, OPT = null, CHEMIN = null, PROFILS = null, PRIERES = null, OPTX = false; // OPTX : un fichier a manqué (réseau coupé), on le redemandera
   function loadOpt() {
     if (OPT && !OPTX) return Promise.resolve(OPT);
     function get(f) { return fetch(f).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }); }
@@ -611,14 +611,6 @@
         return '<li><div class="row between" style="margin:0"><b>' + (i + 1) + '. ' + esc(e[0]) + '</b>' + statPill(e[2]) + '</div><p>' + esc(e[1]) + '</p>' + (e[3] ? formule(e[3], e[4], e[5]) : '') + (e[6] ? '<p class="muted small">' + esc(e[6]) + '</p>' : '') + '</li>';
       }).join("") + '</ol>';
     }
-    function steps3(L) {
-      return '<ol class="guide">' + L.map(function (e, i) {
-        return '<li><div class="row between" style="margin:0"><b>' + (i + 1) + '. ' + esc(e[0]) + '</b>' + statPill(e[3]) + '</div>' +
-          '<p><b>Position :</b> ' + esc(e[1]) + '</p>' +
-          '<p><b>Ce que l\'on dit :</b> ' + esc(e[7]) + '</p>' + (e[4] ? formule(e[4], e[5], e[6]) : '') +
-          '<p><b>Gestes et regard :</b> ' + esc(e[2]) + '</p></li>';
-      }).join("") + '</ol>';
-    }
     var html = '<h2>Ablutions et prière, pas à pas</h2>' + ECOLE() + '<div class="seg2" role="tablist"><button role="tab" data-gt="wudu" aria-selected="' + (guideTab === "wudu") + '">Ablutions</button><button role="tab" data-gt="salat" aria-selected="' + (guideTab === "salat") + '">Prière</button></div>';
     if (guideTab === "wudu") {
       html += kidList(NC().enfantWudu, "Les ablutions expliquées simplement") + '<p>' + esc(W.intro) + '</p>' + steps(W.etapes) + '<div class="callout">' + esc(W.tout) + '</div>' +
@@ -630,8 +622,7 @@
     } else {
       html += kidList(NC().enfantPriere, "La prière expliquée simplement") + '<p>' + esc(P2.intro) + '</p><h3>Nombre de rakʿa</h3><table class="month rk5"><thead><tr><th>Prière</th><th>Rakʿa</th><th>Récitation</th></tr></thead><tbody>' +
         P2.tableau.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td><td>' + esc(x[2]) + '</td></tr>'; }).join("") + '</tbody></table>' +
-        '<h3>La prière du Soubḥ (Fajr), de A à Z</h3><p class="muted">' + esc(P2.ecole) + '</p>' + steps3(P2.fajr) +
-        '<div class="card"><h3>Pour les autres prières</h3><ol class="plain">' + P2.ajout.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ol></div>' +
+        '<h3>Chaque prière, de A à Z</h3><p class="muted">' + esc(P2.ecole) + '</p>' + PRIERES.liste() +
         '<h3>Al-Fâtiḥa</h3><p class="row"><button class="btn alt" id="gfat">▶ Écouter Al-Fâtiḥa</button><a class="btn alt" href="#/reciter/1">Lire avec la phonétique</a></p>' +
         '<h3>Le tachahhoud</h3>' + formule(P2.tachahhoud[0], P2.tachahhoud[1], P2.tachahhoud[2], P2.tachahhoud[3]) +
         '<h3>La prière sur le Prophète</h3>' + formule(P2.ibrahimiyya[0], P2.ibrahimiyya[1], P2.ibrahimiyya[2], P2.ibrahimiyya[3]) +
@@ -1186,7 +1177,7 @@
       if (p.ok) g += '<path d="M' + (q[0] - 4) + " " + q[1] + 'l3 3l5.5 -6" fill="none" stroke="' + (p.nx ? "var(--onor)" : "var(--bg)") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
       var t = pt(p.a, r + 19), y = mid ? (haut ? t[1] - 15 : t[1] + 9) : t[1] - 2, an = mid ? "middle" : c > 0 ? "start" : "end", f = p.nx ? "var(--gold)" : "var(--ink)";
       g += '<text class="kf" x="' + t[0].toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="' + f + '">' + esc(p.n) + '</text><text x="' + t[0].toFixed(1) + '" y="' + (y + 15).toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="var(--muted)">' + fmtT(p.ts, L.tz) + '</text>';
-      if (on) btn += '<button type="button" class="pstar" data-pr="' + p.k + '" aria-label="' + esc(p.n + (p.ok ? ", " + tr("accomplie") : "")) + '" style="left:' + (q[0] - 23).toFixed(0) + 'px;top:' + (q[1] - 23).toFixed(0) + 'px"></button>';
+      btn += '<button type="button" class="pstar" data-pr="' + p.k + '" aria-label="' + esc(p.n + (p.ok ? ", " + tr("accomplie") : "")) + '" style="left:' + (q[0] - 23).toFixed(0) + 'px;top:' + (q[1] - 23).toFixed(0) + 'px"></button>';
     });
     if (np) {
       var big = Math.max(24, Math.min(40, ri * .54)), nm = court(tr(np.name)), small = Math.max(12, Math.min(14, ri * .22)), hm = fmtT(np.ts, np.tz); if (hm.length > 5) big *= .72;
@@ -1200,7 +1191,7 @@
     var w = c.clientWidth, h = c.clientHeight; if (!force && c.dataset.d === w + "x" + h) return;
     CAD.w = w; CAD.h = h; c.dataset.d = w + "x" + h;
     var a = document.activeElement, k = a && a.dataset && a.dataset.pr; c.innerHTML = cadranHTML(w, h);
-    $$("[data-pr]", c).forEach(function (b) { b.onclick = function () { location.hash = "#/rencontre/" + b.dataset.pr; }; if (b.dataset.pr === k) b.focus({ preventScroll: true }); });
+    $$("[data-pr]", c).forEach(function (b) { b.onclick = function () { location.hash = "#/priere/guide/" + b.dataset.pr; }; if (b.dataset.pr === k) b.focus({ preventScroll: true }); });
   }
   function nPr() { var d = dayRec(), n = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n++; }); return n; }
   route(/^\/?$/, function () {
@@ -1263,7 +1254,7 @@
         var il = $("#iosLater", r); if (il) il.onclick = function () { STORE.installSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var ih = $("#instHide", r); if (ih) ih.onclick = function () { STORE.installHide = true; save(); render(); };
         var inn = $("#instNow", r); if (inn) inn.onclick = function () { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } STORE.installHide = true; save(); render(); };
-        var ph = $("#phelp", r); if (ph) ph.onclick = function () { toast("Touche une prière sur le cadran pour la cocher et ouvrir sa rencontre. Suivi privé, sur cet appareil."); };
+        var ph = $("#phelp", r); if (ph) ph.onclick = function () { toast("Touche une prière sur le cadran : son guide s'ouvre, avec tout ce qu'il faut dire et le bouton pour la cocher. Suivi privé, sur cet appareil."); };
       } };
     });
   });
@@ -1327,13 +1318,13 @@
     html += '<div class="plist">' + ORDER.map(function (p) {
       var on = alertOn(p[0]), nx = dayOffP === 0 && np && np.k === p[0] && np.ts === T[p[0]];
       var dk0 = dayKey(t0), dd0 = S.days[dk0], done0 = dd0 && dd0.pr[p[0]], ck = dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff) ? '<button class="pck' + (done0 ? " on" : "") + '" data-pk="' + p[0] + '" aria-pressed="' + !!done0 + '" aria-label="' + p[1] + ', accomplie"><i aria-hidden="true"></i></button>' : '';
-      return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><span class="pn">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></span><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
+      return '<div class="prow' + (nx ? " next" : "") + '">' + ck + '<button class="bell' + (on ? " on" : "") + '" data-al="' + p[0] + '" aria-pressed="' + on + '" aria-label="Alerte pour ' + p[1] + (on ? ' : activée' : ' : désactivée') + '">' + (on ? ICO.bell : ICO.belloff) + '</button><a class="pn" href="#/priere/guide/' + p[0] + '">' + p[1] + '<small class="bst">' + (on ? "alerte activée" : "alerte désactivée") + '</small></a><span class="t">' + fmtT(T[p[0]], L.tz) + '</span></div>';
     }).join("") + '</div>';
     if (ORDER.some(function (p) { return alertOn(p[0]); })) html += COR.agendaCarte();
     var more = '<a class="card linkcard" href="#/priere/reglages"><span>Ta mosquée affiche d\'autres heures ?</span><b>Explications ' + ICO.arrow + '</b></a>';
     var k = prTab || (np ? np.k : "fajr"), F = FICHES[k], nm = ORDER.filter(function (o) { return o[0] === k; })[0][1];
     more = '<details class="card fold" open><summary><strong>Les cinq prières en détail</strong></summary><div class="seg" role="tablist">' + ORDER.map(function (o) { return '<button role="tab" data-tab="' + o[0] + '" aria-selected="' + (o[0] === k) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
-      '<div class="fiche"><p>' + esc(F.d) + '</p><h4>Fardh (obligatoire)</h4><div class="rk"><b>' + F.fard + '</b><span>Pendant la prière</span></div>' +
+      '<div class="fiche"><p>' + esc(F.d) + '</p><a class="btn plein" href="#/priere/guide/' + k + '">Tout ce qu\'il faut dire et faire</a><h4>Fardh (obligatoire)</h4><div class="rk"><b>' + F.fard + '</b><span>Pendant la prière</span></div>' +
       '<h4>Récitation</h4><p>' + esc(F.rec) + '</p><h4>Sunna (recommandé)</h4>' + F.sun.map(function (x) { return '<div class="rk"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join("") + '</div>' + ECOLE() + '</details>' +
       '<div class="card reco"><strong>Après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
       '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
@@ -2006,14 +1997,14 @@
   }
   function plBar() {
     var b = document.getElementById("pbar");
-    if (!PL.q.length) { if (b) b.remove(); return; }
+    if (!PL.q.length || PL.nu) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("div"); b.id = "pbar"; b.className = "pbar"; document.body.appendChild(b); }
     var it = PL.q[PL.i];
     b.innerHTML = '<div class="pinfo"><b>' + esc(reciter()[1]) + '</b><span>Sourate ' + PL.sn + (it > 0 ? ', verset ' + it : it === 0 ? ', basmala' : '') + ((PL.rep || 1) > 1 ? ' · ' + (PL.cnt + 1) + ' / ' + PL.rep : '') + (PL.loops !== 1 && PL.loops != null ? ' · boucle ' + PL.loopN + (PL.loops ? ' / ' + PL.loops : '') : '') + '</span></div>' +
       '<button class="ib" id="pprev" aria-label="Verset précédent">⏮</button><button class="ib big" id="pplay" aria-label="' + (PL.on ? "Pause" : "Lecture") + '">' + (PL.on ? "❚❚" : "▶") + '</button><button class="ib" id="pnext" aria-label="Verset suivant">⏭</button><button class="ib" id="pstop" aria-label="Fermer le lecteur">×</button>';
     $("#pprev", b).onclick = function () { PL.cnt = 0; plGo(Math.max(0, PL.i - 1)); };
     $("#pnext", b).onclick = function () { PL.cnt = 0; plGo(Math.min(PL.q.length - 1, PL.i + 1)); };
-    $("#pplay", b).onclick = function () { if (PL.on) { PL.tok++; PL.a.pause(); PL.on = false; clearTimeout(PL.h); plBar(); plMark(); } else plGo(PL.i, true); };
+    $("#pplay", b).onclick = plBascule;
     $("#pstop", b).onclick = plStop;
     i18n(b);
   }
@@ -2031,7 +2022,10 @@
       a.src = URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" })); var p = a.play(); if (p) p.catch(function () {});
     } catch (e) {}
   }
-  function plEchec(m) { toast(m); PL.tok++; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; plBar(); plMark(); }
+  function plEchec(m) { toast(m); PL.tok++; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; plBar(); plMark(); plDire(0); }
+  /* v2.28 : le guide des prières (prieres.js) enchaîne récitations et paroles ; il est prévenu une fois, à la fin (1) ou en cas d'arrêt (0). PL.nu : son propre lecteur est affiché. */
+  function plDire(ok) { var f = PL.apres; PL.apres = null; if (f) f(ok); }
+  function plBascule() { if (PL.on) { PL.tok++; PL.a.pause(); PL.on = false; clearTimeout(PL.h); plBar(); plMark(); } else plGo(PL.i, true); }
   /* charge la sourate et ses minutages, une seule fois tant que ni l'une ni le récitateur ne changent */
   function plOuvre(tok) {
     var rc = reciter(), sn = PL.sn, k = rc[0] + ":" + sn; if (PL.k === k && (PL.t || PL.q[0] === -1)) return Promise.resolve();
@@ -2055,7 +2049,7 @@
       var p = a.currentTime * 1000, la = function () { a.onloadedmetadata = null; if (tok === PL.tok) a.currentTime = g[0] / 1000; };
       if (a.readyState < 1) a.onloadedmetadata = la; else if (!(reprise && p >= g[0] && p < g[1] - 50)) la();
       return a.play().then(function () { if (tok !== PL.tok) return; PL.on = true; plBar(); plMark(); plSuit(); });
-    }).catch(function () { if (tok !== PL.tok) return; PL.on = false; plBar(); plMark(); });
+    }).catch(function () { if (tok !== PL.tok) return; PL.on = false; plBar(); plMark(); plDire(0); });
   }
   /* surveille la fin du verset : l'événement timeupdate est trop lent pour s'arrêter juste, un minuteur vise l'instant exact */
   function plSuit() {
@@ -2072,11 +2066,12 @@
       PL.i++; plBar(); plMark(); return plSuit(); // verset suivant : le fichier continue, sans coupure
     }
     if (PL.loops === 0 || PL.loopN < PL.loops) { PL.loopN++; return plGo(0); }
-    PL.tok++; PL.a.pause(); PL.on = false; PL.i = 0; plBar(); plMark();
+    PL.tok++; PL.a.pause(); PL.on = false; PL.i = 0; plBar(); plMark(); plDire(1);
   }
-  function plStop() { PL.tok = (PL.tok || 0) + 1; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; PL.q = []; plBar(); plMark(); }
-  function plLance(sn, q, rep, loops, tout) { PL.rep = rep; PL.cnt = 0; PL.loops = loops; PL.loopN = 1; PL.sn = sn; PL.tout = tout; PL.q = q; plGo(0); }
+  function plStop() { PL.tok = (PL.tok || 0) + 1; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; PL.q = []; plBar(); plMark(); plDire(0); }
+  function plLance(sn, q, rep, loops, tout, apres) { PL.apres = apres || null; PL.nu = !!apres; PL.rep = rep; PL.cnt = 0; PL.loops = loops; PL.loopN = 1; PL.sn = sn; PL.tout = tout; PL.q = q; plGo(0); }
   function plTout() { var q = PL.sn === 9 ? [] : [0]; for (var w = PL.tout[0]; w <= PL.tout[1]; w++) q.push(w); return q; }
+  function playSuite(sn, a1, a2, apres) { var q = []; for (var w = a1; w <= a2; w++) q.push(w); plLance(sn, q, 1, 1, null, apres); }
   function playVerse(sn, w) { plLance(sn, [w], 1, 1); }
   /* la sourate entière, basmala comprise */
   function playFrom(sn) {
@@ -2632,6 +2627,11 @@
   var COR = window.NurCoran({ S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ICO: ICO, i18n: i18n, render: render, save: save, toast: toast, download: download, openSheet: openSheet, closeSheet: closeSheet, onLeave: onLeave, loadQ: loadQ, loadOpt: loadOpt, loadHafs: loadHafs,
     LK: LK, frOf: frOf, frLect: frLect, noteFr: noteFr, nomSens: nomSens, phonLine: phonLine, phonOn: phonOn, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, playVerse: playVerse, plStop: plStop, kRead: kRead, revSync: revSync, isChild: isChild,
     loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey, timesFor: timesFor, ORDER: ORDER, plusBtn: plusBtn, plusClic: plusClic });
+
+  /* v2.28 : les cinq prières, du début à la fin (prieres.js) */
+  PRIERES = window.NurPrieres({ $: $, $$: $$, S: function () { return S; }, NC: NC, esc: esc, tr: tr, ICO: ICO, i18n: i18n, render: render, save: save, toast: toast, route: route, onLeave: onLeave, navReplace: navReplace, reduced: reduced,
+    type: function () { var p = prof(); return (p && p.type) || "adulte"; }, isChild: isChild, CHEMIN: function () { return CHEMIN; }, NOTE: function () { return PROFILS.NOTE; }, ORDER: ORDER, FICHES: FICHES, ECOLE: ECOLE, statPill: statPill, formule: formule, srcList: srcList, ulist: ulist, kidList: kidList,
+    rang: rang, loadQ: loadQ, loadOpt: loadOpt, phonLine: phonLine, loc: loc, ymd: ymd, timesFor: timesFor, fmtT: fmtT, playSuite: playSuite, plStop: plStop, plPret: plPret, plBascule: plBascule, plEnPause: function () { return !PL.on && !!PL.q.length && !!PL.apres; }, audHas: audHas, audDownload: audDownload });
 
   /* v2.22 : ce qui doit durer (durer.js) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure */
   var DUR = window.NurDurer({ VERSION: VERSION, S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ic: ic, route: route, save: save, toast: toast, askOk: askOk, download: download, prof: prof, isChild: isChild, loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey,

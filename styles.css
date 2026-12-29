@@ -1022,3 +1022,15 @@ body.home .top h1 { display: block; line-height: 1.5; }
 .etat { list-style: none; margin: 0; padding: 0; } .etat li { padding: .55rem 0; border-top: 1px solid var(--line); } .etat li:first-child { border-top: 0; } .etat b, .etat span { display: block; overflow-wrap: anywhere; } .etat span { color: var(--muted); }
 .plusL { text-align: center; }
 #methP { margin-top: .9rem; }
+
+/* v2.28 : les cinq prières, du début à la fin (prieres.js) */
+#gbar { order: 3; flex: none; }
+.gpi { display: flex; gap: .5rem; margin: .8rem 0; } .gpi > div { flex: 1; min-width: 0; border-top: 2px solid var(--gold); padding: .4rem .1rem; display: flex; flex-direction: column; line-height: 1.3; } .gpi small { color: var(--muted); }
+.gacts { display: grid; gap: .5rem; margin: .8rem 0 .4rem; }
+details.fold > summary > span { display: flex; flex-direction: column; line-height: 1.35; } details.fold > summary small { color: var(--muted); font-weight: 400; }
+.mot { border-top: 1px solid var(--line); padding: .6rem .1rem; margin-top: .5rem; scroll-margin: 1rem; } .mot .formule { border: 0; background: none; padding: .2rem 0; margin: 0; } .mot .row { margin: 0; flex-wrap: nowrap; } .mot .row > .pill, .mot .row > .btn { flex: none; }
+.mot .gv { padding: .3rem 0; } .mot .gv .ar-line { font-size: var(--t-xl); line-height: 2.1; }
+.mot.joue { box-shadow: 0 0 0 2px var(--gold); border-radius: 10px; border-top-color: transparent; padding: .6rem .5rem; }
+.prow a.pn { color: inherit; text-decoration: none; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+details.fold ol.guide > li { padding: .7rem .2rem; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; margin: 0; }
+.fold ol.guide { padding: 0; } .fold ol.guide > li > .row { flex-wrap: nowrap; margin: 0 0 .2rem; } .fold ol.guide > li > .row > .pill { flex: none; } .fold ol.guide > li { padding-left: 0; padding-right: 0; }
