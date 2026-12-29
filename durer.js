@@ -68,9 +68,9 @@ window.NurDurer = function (N) {
   function boutons(id) { return '<div class="row durb"><button class="btn" id="' + id + 'p">Imprimer</button><button class="btn alt" id="' + id + 'g">Garder en fichier</button></div>'; }
   function versetHTML(q, sn, a, avecRef) {
     var s = q.byN[sn], v = s && s.v.filter(function (x) { return x[0] === a; })[0]; if (!v) return "";
-    var ph = N.phonOf(sn, a, q), f = N.frOf(sn, a, q);
+    var ph = N.phonOf(sn, a, q), f = N.frOf(sn, a, q), l = N.frLect(sn, a, f);
     return '<div class="fv"><p class="far" lang="ar" dir="rtl">' + esc(v[1]) + '</p>' + (ph ? '<p class="fph" data-noi18n>' + esc(N.ph(ph)) + '</p>' : '') +
-      (f ? '<p class="ffr" data-noi18n>' + esc(f) + '</p>' : '') + (avecRef ? '<p class="fref" data-noi18n>' + esc(tr(s.fr) + " · " + sn + ", " + a) + ' (Warsh)</p>' : '') + '</div>';
+      (f ? '<p class="ffr" data-noi18n>' + esc(f) + '</p>' : '') + (l ? '<p class="flect" lang="fr" data-noi18n>' + esc(l) + '</p>' : '') + (avecRef ? '<p class="fref" data-noi18n>' + esc(tr(s.fr) + " · " + sn + ", " + a) + ' (Warsh)</p>' : '') + '</div>';
   }
 
   /* ---------------------------------------------------------------- 2. le carnet de transmission */
