@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.20.6";
+  var VERSION = "2.20.7";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -329,9 +329,10 @@
   /* v2.19.2 : un fuseau que l'appareil ne connaît pas (téléphone ancien, nom récent) rendait tous les écrans d'horaires inutilisables */
   var TZOK = {}, TZALT = { "Europe/Kyiv": "Europe/Kiev", "America/Nuuk": "America/Godthab", "America/Ciudad_Juarez": "America/Ojinaga", "Asia/Qostanay": "Asia/Almaty", "Pacific/Kanton": "Pacific/Enderbury" };
   function tzOk(z) { if (TZOK[z] === undefined) { try { new Intl.DateTimeFormat("fr", { timeZone: z }); TZOK[z] = !!z; } catch (e) { TZOK[z] = false; } } return TZOK[z]; }
-  /* le Maroc est resté à l'heure GMT toute l'année depuis le 20 septembre 2026 : un téléphone non mis à jour ajoute encore une heure */
+  /* le Maroc est resté à l'heure GMT toute l'année depuis le 20 septembre 2026 : un téléphone non mis à jour ajoute encore une heure.
+     v2.20.7 : reconnu à une date passée (15 octobre 2026), pour ne pas prendre un futur changement de règle au Maroc pour un téléphone en retard. */
   var MAROC = { "Africa/Casablanca": 1, "Africa/El_Aaiun": 1 }, marocVieux = null;
-  function marocFaux() { if (marocVieux === null) marocVieux = tzOk("Africa/Casablanca") && new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(new Date(Date.UTC(2027, 5, 21, 12))) !== "12"; return marocVieux; }
+  function marocFaux() { if (marocVieux === null) marocVieux = tzOk("Africa/Casablanca") && new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(new Date(Date.UTC(2026, 9, 15, 12))) !== "12"; return marocVieux; }
   function tzFor(z) { return MAROC[z] && marocFaux() ? "Africa/Abidjan" : tzOk(z) ? z : tzOk(TZALT[z]) ? TZALT[z] : null; }
   function loc() { var l = S.settings.loc, z; if (l && (z = tzFor(l.tz)) !== l.tz) l = Object.assign({}, l, { tz: z || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }); return l || { name: "Paris (lieu par défaut)", lat: 48.8566, lng: 2.3522, tz: "Europe/Paris", def: true }; }
   function ymd(ts, tz) {
@@ -360,7 +361,7 @@
     zh: ["穆哈兰姆月", "色法尔月", "赖比尔·敖外鲁月", "赖比尔·阿色尼月", "主马达·敖外鲁月", "主马达·阿色尼月", "赖哲卜月", "舍尔邦月", "莱麦丹月", "闪瓦鲁月", "都尔喀尔德月", "都尔黑哲月"],
     ar: ["مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة"]
   };
-  /* v2.19 : date hégirienne d'un jour UTC ; la table officielle (hegire.js) d'abord, le calendrier du navigateur seulement hors de 1979-2077 */
+  /* v2.19 : date hégirienne d'un jour UTC ; la table de hegire.js d'abord, le calendrier du navigateur seulement hors de 1979-2106 */
   function hegDe(t) {
     var h = window.NurHegire && NurHegire(+t); if (h) return h;
     try {
@@ -2581,6 +2582,10 @@
     });
   });
 
+  /* v2.20.7 : une gratitude garde désormais son jour ({ t: texte, d: "2026-12-29" }), pour pouvoir la relire des années plus tard.
+     Les anciennes, de simples textes, restent telles quelles, sans date. Toute gratitude s'ajoute par addGrat. */
+  function addGrat(v) { S.gratitudes.push({ t: v, d: today() }); save(); }
+  function txtDe(x) { return typeof x === "string" ? x : (x && typeof x.t === "string" ? x.t : ""); }
   // Aimer
   route(/^\/aimer$/, function () {
     var kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
@@ -2593,10 +2598,10 @@
       fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), tab: "#/aimer", bind: function (r) {
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span>' + esc(t) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span data-noi18n>' + esc(txtDe(t)) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
-      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; S[key].push(v); save(); $(inp, r).value = ""; list(key, ul); }
+      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
       $("#ia", r).onclick = function () { add("#ii", "intentions", "#il"); };
       $("#sh", r).onclick = function () { share("NÛR", tr("Je vous invite à découvrir NÛR, une application sans publicité pour lire le Coran et suivre les heures de prière.")); };

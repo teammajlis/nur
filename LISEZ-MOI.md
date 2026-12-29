@@ -76,7 +76,7 @@ La répartition des quinze points quotidiens entre les quatre objectifs (5, 3, 4
 ## Contenu du dépôt
 - `index.html`, `styles.css`, `app.js` : application.
 - `prayer.js` : calcul astronomique des prières et de la qibla.
-- `hegire.js` : table du calendrier Umm al-Qourâ, 1400 à 1500 H.
+- `hegire.js` : table du calendrier hégirien, 1400 à 1530 H (fin 2106) : table officielle Umm al-Qourâ jusqu'à 1500 H (novembre 2077), prévision astronomique ensuite. `outils/hegire.py` la vérifie et permet de la prolonger.
 - `tafsir/` : sujets quotidiens (`index.json`), textes par mois (`01.json` à `12.json`) et textes liés au calendrier musulman (`hegire.json`).
 - `transfert.js`, `passage.html`, `passage.js` : transfert de la progression entre deux adresses, sans serveur.
 - `sw.js`, `manifest.webmanifest` : mode hors ligne et installation.
@@ -134,6 +134,7 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 - **2.20.4** : avant le lancement. Sur iPhone et iPad, dans Safari, NÛR invite à l'installer sur l'écran d'accueil dès le premier écran, puis sur l'accueil, car Safari peut effacer la progression après 7 jours sans visite (webkit.org/tracking-prevention) ; la page Transfert explique comment tout garder. Les pages À propos et Conditions d'utilisation distinguent le palier Étincelle, validé par l'imam garant, des paliers Flamme et Lanterne, en cours de validation. Contrôle automatique avant chaque mise en ligne (`outils/controle.js`).
 - **2.20.5** : bandeau « Nouvelle version de NÛR prête » fiable. Il ne se fie plus aux étiquettes du serveur (ETag), qui changent à chaque dépôt même sans nouveauté : il n'apparaît que si le service worker prêt porte un autre numéro de version que la page ouverte. Le bouton « Ouvrir » n'est donc proposé qu'une fois la version entièrement téléchargée, et le bandeau ne revient plus après la mise à jour. Une modification publiée sans nouveau numéro de version n'affiche aucun bandeau.
 - **2.20.6** : les leçons et les quiz des paliers Flamme et Lanterne sont validés par l'imam garant ; les mentions « en cours de validation » sont retirées. Le palier Étoile, encore vide, n'est pas présenté comme validé.
+- **2.20.7** : dates jusqu'en 2100. La table du calendrier musulman va jusqu'à la fin de 2106 (elle s'arrêtait en novembre 2077, fin de la table officielle Umm al-Qourâ) ; au-delà de 2077, c'est une prévision astronomique, que l'observation de la lune ou un changement de règle peut déplacer d'un jour. Le téléphone aux fuseaux horaires en retard pour le Maroc est reconnu à une date passée, et non future. Heures de prière contrôlées jusqu'en 2100 : à la minute près, face à un second calcul indépendant. Chaque gratitude garde désormais son jour (`addGrat`), pour pouvoir être relue des années plus tard ; les anciennes restent sans date.
 
 Contrôle avant mise en ligne : `node outils/controle.js [dossier du site]` signale un fichier manquant, une empreinte ou un numéro de version oubliés. GitHub le lance à chaque proposition de changement et à chaque publication (`.github/workflows/controle.yml`). Il peut aussi vérifier la copie déposée sur un autre serveur : il suffit d'indiquer son dossier.
 
