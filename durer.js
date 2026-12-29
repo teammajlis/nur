@@ -6,7 +6,8 @@ window.NurDurer = function (N) {
   var esc = N.esc, tr = N.tr, $ = N.$, $$ = N.$$;
   function S() { return N.S(); }
   function civil(k) { var a = k.split("-"); return { y: +a[0], m: +a[1], d: +a[2] }; }
-  function jour(o) { return new Intl.DateTimeFormat(N.UIL(), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(o.y, o.m - 1, o.d, 12))); }
+  var FJ = null, FL = ""; // créer un format de date est lent : un seul par langue
+  function jour(o) { if (!FJ || FL !== N.UIL()) { FL = N.UIL(); FJ = new Intl.DateTimeFormat(FL, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }); } return FJ.format(new Date(Date.UTC(o.y, o.m - 1, o.d, 12))); }
   function dates(k) { var o = civil(k), h = N.hijriOf(o); return jour(o) + (h ? " · " + h : ""); }
   function base() { return N.ymd(Date.now(), N.loc().tz); }
   function icone(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + N.ic(n, 26) + '</span><b>' + t + '</b></a>'; }
@@ -68,9 +69,9 @@ window.NurDurer = function (N) {
   function boutons(id) { return '<div class="row durb"><button class="btn" id="' + id + 'p">Imprimer</button><button class="btn alt" id="' + id + 'g">Garder en fichier</button></div>'; }
   function versetHTML(q, sn, a, avecRef) {
     var s = q.byN[sn], v = s && s.v.filter(function (x) { return x[0] === a; })[0]; if (!v) return "";
-    var ph = N.phonOf(sn, a, q), f = N.frOf(sn, a, q);
+    var ph = N.phonOf(sn, a, q), f = N.frOf(sn, a, q), l = N.frLect(sn, a, f);
     return '<div class="fv"><p class="far" lang="ar" dir="rtl">' + esc(v[1]) + '</p>' + (ph ? '<p class="fph" data-noi18n>' + esc(N.ph(ph)) + '</p>' : '') +
-      (f ? '<p class="ffr" data-noi18n>' + esc(f) + '</p>' : '') + (avecRef ? '<p class="fref" data-noi18n>' + esc(tr(s.fr) + " · " + sn + ", " + a) + ' (Warsh)</p>' : '') + '</div>';
+      (f ? '<p class="ffr" data-noi18n>' + esc(f) + '</p>' : '') + (l ? '<p class="flect" lang="fr" data-noi18n>' + esc(l) + '</p>' : '') + (avecRef ? '<p class="fref" data-noi18n>' + esc(tr(s.fr) + " · " + sn + ", " + a) + ' (Warsh)</p>' : '') + '</div>';
   }
 
   /* ---------------------------------------------------------------- 2. le carnet de transmission */
