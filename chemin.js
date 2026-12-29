@@ -242,7 +242,7 @@ window.NurChemin = function (A) {
         }).join("") + "</div>" + A.arSeulHTML() + '<p class="muted"><span>Texte : riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + A.NOTE_PHON + "</span> <span>Le sens en français est une formulation approchée, rédigée pour NÛR.</span></p>";
       }
       html += A.motsHTML(l.mots) + (l.source ? '<p class="muted">Source : ' + esc(l.source) + "</p>" : "") + '<div class="callout"><strong>À retenir.</strong> ' + esc(l.retenir || "") + "</div>" +
-        (l.lien ? '<p><a class="btn alt" href="' + esc(l.lien.href) + '">' + esc(l.lien.txt) + "</a></p>" : "") + "</div>" + A.NOTE_VALIDATION + '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p><button class="btn plein" id="fin">J\'ai compris</button>';
+        (l.lien ? '<p><a class="btn alt" href="' + esc(l.lien.href) + '">' + esc(l.lien.txt) + "</a></p>" : "") + "</div>" + (l.texte.some(function (p) { return A.lecon(p) !== p; }) ? NOTE : A.NOTE_VALIDATION) + '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p><button class="btn plein" id="fin">J\'ai compris</button>';
       return { title: "Leçon", html: html, back: b, tab: "#/apprendre", bind: function (r) {
         A.bindArSeul(r);
         $("#fin", r).onclick = function () {
@@ -321,7 +321,7 @@ window.NurChemin = function (A) {
     });
   });
   var LUM = { initie: "« Allah est la Lumière des cieux et de la terre. »", intermediaire: "« Un arbre béni […] dont l'huile semble éclairer sans même que le feu la touche. »", disciple: "« Sa lumière est semblable à une niche où se trouve une lampe. »", cheikh: "« Lumière sur lumière. »" };
-  function feteBadge(pid) { var pal = A.palById(opt(), pid), n = suite(); fete(badge(pid, true) + '<div class="mont"><h2>' + esc(pal.nom) + "</h2><p>" + LUM[pid] + '</p><p class="muted small">Sourate An-Nour, verset 35. Chaque palier dévoile une part du verset de la Lumière.</p></div><a class="btn" href="' + n.h + '">Ouvrir le palier suivant</a><a class="btn alt" href="#/constellation">Voir mon ciel</a>'); }
+  function feteBadge(pid) { var pal = A.palById(opt(), pid), n = suite(); fete(badge(pid, true) + '<div class="mont"><h2>' + esc(pal.nom) + "</h2><p>" + LUM[pid] + '</p><p class="muted small">Sourate An-Nour, verset 35. Chaque palier dévoile une part du verset de la Lumière.</p>' + NOTE + '</div><a class="btn" href="' + n.h + '">Ouvrir le palier suivant</a><a class="btn alt" href="#/constellation">Voir mon ciel</a>'); }
 
   /* ---------------------------------------------------------------- mon ciel */
   route(/^\/constellation$/, function () {
@@ -334,7 +334,7 @@ window.NurChemin = function (A) {
       var bad = A.paliers(opt()).map(function (x) {
         var d = D[x.id]; if (!d) return '<div class="fg">' + fig(x.id, allum(x.id), {}) + "<div><strong>" + esc(x.nom) + '</strong><div class="muted">' + (x.id === p.id ? "En cours" : x.etapes ? x.etapes.length + " étoiles" : "La figure de l'emblème de NÛR") + "</div></div></div>";
         return '<div class="fg">' + badge(x.id) + "<div><strong>" + esc(x.nom) + "</strong><div>" + LUM[x.id] + '</div><div class="muted small">Obtenu le ' + dt(d.date) + "</div>" + (kid ? "" : '<details><summary>Récitation entendue par un imam</summary><p class="muted small">Facultatif. Tu peux noter le nom de l\'imam ou du cheikh qui a écouté ta récitation.</p><input type="text" maxlength="60" autocomplete="off" data-im="' + x.id + '" aria-label="Nom de l\'imam ou du cheikh" placeholder="Nom de l\'imam ou du cheikh" value="' + esc(d.imam || "") + '"></details>') + "</div></div>";
-      }).join("") + '<p class="muted small">Les badges reprennent le verset de la Lumière, sourate An-Nour, verset 35.</p>';
+      }).join("") + '<p class="muted small">Les badges reprennent le verset de la Lumière, sourate An-Nour, verset 35.</p>' + NOTE;
       var jours = '<p class="muted">Chaque jour où tu fais un pas allume une étoile. Sept étoiles forment une constellation.</p>' + A.constSVG(Math.min(n, 63), true) + '<div class="projG" style="margin-top:.8rem"><div><b>' + n + "</b><span>étoiles allumées</span></div><div><b>" + Math.floor(n / 7) + "</b><span>constellations</span></div></div>" + (n > 63 ? '<p class="muted small">Les 63 dernières étoiles sont affichées.</p>' : "") + '<p class="muted small" style="margin-top:.8rem">Une étoile manquée ne s\'éteint jamais : ton ciel ne fait que grandir.</p><button class="btn alt" id="csh">Partager mon ciel</button>';
       return { title: "Mon ciel", html: A.segs("ciel", [["Mon palier", ciel], ["Mes badges", bad], ["Mes jours", jours]]), back: "#/", tab: "#/", bind: function (r) {
         $$("[data-im]", r).forEach(function (i) { i.onchange = function () { D[i.dataset.im].imam = i.value.trim().slice(0, 60); A.save(); toast("Enregistré."); }; });
