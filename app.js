@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.1";
+  var VERSION = "2.25.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -1683,7 +1683,7 @@
         regl = lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
         lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages"),
         prop = '<a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
-        '<div class="lcardM"><span>Nous contacter</span><span class="muted">en construction</span></div>' +
+        (MENT(opt) ? '<a class="lcardM" href="mailto:' + esc(MENT(opt).courriel) + '"><span>Nous contacter</span>' + ICO.arrow + '</a>' + lc("#/mentions", "Mentions légales") : '<div class="lcardM"><span>Nous contacter</span><span class="muted">en construction</span></div>') +
         lc("#/conditions", "Conditions d\'utilisation") + lc("#/confidentialite", "Politique de confidentialité") + lc("#/apropos", "Sources et licences") +
         '<a class="lcardM danger" href="#/reglages"><span>Supprimer mes données</span>' + ICO.arrow + '</a>' +
         '<p class="muted center">Version : ' + VERSION + '</p><p class="muted center appid">Identifiant d\'installation<br><code id="aid">' + esc(appId()) + '</code> <button class="btn alt" id="cpid">Copier</button></p>';
@@ -1696,11 +1696,17 @@
     });
   });
   route(/^\/conditions$/, function () {
-    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
+    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet, sauf ceux que l\'application signale comme non relus ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
     return { title: "Conditions", html: html, back: "#/profil" };
   });
-  route(/^\/confidentialite$/, function () {
-    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 28 décembre 2026.</p>' +
+  /* v2.25 : mentions légales, visibles seulement quand « editeur » est complet dans config.json (mentions.js) */
+  function MENT(opt) { return NurMentions.lire(opt && opt.conf); }
+  route(/^\/mentions$/, function () { return loadOpt().then(function (opt) {
+    var e = MENT(opt);
+    return { title: "Mentions légales", html: e ? NurMentions.page(e) : '<h2>Mentions légales</h2><p class="muted">en construction</p>', back: "#/profil" };
+  }); });
+  route(/^\/confidentialite$/, function () { return loadOpt().then(function (opt) {
+    var e = MENT(opt), html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 28 décembre 2026.</p>' +
       '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, étapes, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
       '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, ta position arrondie à environ un kilomètre est envoyée à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
@@ -1711,9 +1717,9 @@
       '<li><b>Transfert de ta progression</b> : pour passer d\'une adresse de NÛR à une autre, tes données voyagent dans un lien que tu ouvres ou copies toi-même. Elles y sont placées dans une partie que le navigateur n\'envoie à aucun serveur.</li>' +
       '<li><b>Liens que tu ouvres</b> : Mawaqit et WhatsApp ne sont contactés que si tu touches le lien correspondant.</li></ul>' +
       '<p>Ces services reçoivent, comme tout site, ton adresse IP et la requête. NÛR ne leur transmet ni prénom ni identifiant. Leurs propres politiques s\'appliquent : <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>.</p></div>' +
-      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Tout effacer » supprime tout ce que NÛR a gardé sur cet appareil. Les fichiers exportés et l\'historique du navigateur restent à effacer par toi-même. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>';
+      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Tout effacer » supprime tout ce que NÛR a gardé sur cet appareil. Les fichiers exportés et l\'historique du navigateur restent à effacer par toi-même. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>' + (e ? NurMentions.donnees(e) : '');
     return { title: "Confidentialité", html: html, back: "#/profil" };
-  });
+  }); });
 
   /* ---------------------------------------------------------------- Les dhikr */
   route(/^\/dhikr$/, function () {
@@ -2223,7 +2229,7 @@
   var DX = {};
   function loadDict() {
     var k = LK(); if (k === "fr") return Promise.resolve(); if (DX[k]) return dicoF();
-    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
+    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurMentions.TEXTES[k] || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
   }
   /* v2.23 : en arabe, une femme ou une fille lit les verbes au féminin ; seules les phrases qui changent sont dans i18n-ar-f.json */
   function dicoF() {

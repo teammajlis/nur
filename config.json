@@ -1,5 +1,14 @@
 {
  "note": "Réglages de l'éditeur. Renseigner don_url avec le lien de paiement de l'association pour faire apparaître l'encart de don (jamais affiché dans les profils enfants).",
+ "editeur_note": "Mentions légales, voir mentions.js. forme : particulier, discret ou association. Tant qu'un champ obligatoire est vide, rien ne s'affiche.",
+ "editeur": {
+  "forme": "",
+  "nom": "", "adresse": "", "telephone": "", "courriel": "", "directeur": "", "rna": "", "hebergeur_informe": false,
+  "hebergeurs": [
+   { "site": "nur-app.org", "nom": "", "adresse": "", "telephone": "" },
+   { "site": "teammajlis.github.io", "nom": "GitHub, Inc.", "adresse": "88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis", "telephone": "" }
+  ]
+ },
  "don_url": null,
  "don_min_eur": 2
 }
