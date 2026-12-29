@@ -36,13 +36,13 @@ NÛR reprend la structure fonctionnelle de l'application MAARIFA (version Androi
 - Coran : continuer la lecture, progression du khatm, grille des 114 sourates avec leur nom français, recherche, signets ; lecteur verset par verset ou page, paramètres Récitateur et Khatm (arabe, phonétique, taille de police) ;
 - Apprendre : thèmes, cours à poursuivre, rubriques avec durée, quiz et fiches ;
 - Plus : tafsir du jour, cartes de vœux, dhikr, scanner halal (bêta), événements à venir, qibla ;
-- Profil : prénom et lieu, partage, points, paramètres, conditions, confidentialité, suppression des données, version et identifiant d'installation ;
+- Profil : prénom et lieu, partage, ciel, paramètres, conditions, confidentialité, suppression des données, version et identifiant d'installation ;
 - premier lancement : présentation, projection à 21 jours, rappels, prénom, profil, âge, lieu.
 
 ## Nouveautés des versions 1.2.0 et 1.2.1
 - **Accueil au premier lancement** : présentation en quatre écrans, choix du profil, choix du lieu.
 - **Profils** : jusqu'à cinq par appareil. Choix « Homme », « Femme », et sous chacun « Enfant (garçon) » ou « Enfant (fille) ». Un profil enfant demande l'âge (7 ans au moins), l'accord de l'adulte responsable et un code parental. Ce code est ensuite exigé pour quitter le profil enfant, ouvrir ses réglages et déclarer ses paliers.
-- **Objectifs du jour** : lecture du jour, verset du jour, dhikr du jour, hadith du jour. Quinze points de pratique au plus par jour.
+- **Objectifs du jour** : lecture du jour, verset du jour, dhikr du jour, hadith du jour.
 - **Lecture complète du Coran (khatm)** : versets marqués comme lus, progression par sourate, ordre « débutant » (Al-Fâtiha et sourates courtes d'abord) ou ordre du Coran.
 - **Mon parcours** : premier palier, Étincelle (Initié), en neuf étapes ; chaque étape comporte quatre leçons, un quiz de cinq questions et des fiches de révision. Les paliers Flamme (Intermédiaire), Lanterne (Disciple) et Étoile (Cheikh Premium) sont annoncés, leur contenu reste à écrire.
 - **Phonétique sur tout le Coran** : chaque verset est accompagné de sa phonétique (lecteur, lecture du jour, verset du jour, leçons, méditation). Une case « Lire en arabe seul » la masque. Elle est produite automatiquement à partir du texte Warsh par `translit.js`.
@@ -50,22 +50,15 @@ NÛR reprend la structure fonctionnelle de l'application MAARIFA (version Androi
 - Les données d'une installation en version 1.1 sont reprises automatiquement dans un premier profil.
 
 ## Affichage
-L'application garde la même présentation sur ordinateur et sur téléphone : une colonne de la largeur d'un téléphone, centrée à l'écran. Le compteur de points est visible en permanence en haut de l'écran.
+L'application garde la même présentation sur ordinateur et sur téléphone : une colonne de la largeur d'un téléphone, centrée à l'écran. En haut de l'écran, la figure du palier en cours mène à « Mon ciel ».
 
-## Barème des points
-| Action | Points |
-| --- | --- |
-| Leçon terminée | 10 |
-| Quiz réussi (80 % au moins), une fois par étape | 30 |
-| Lecture du jour (objectif du jour, ou 5 versets marqués « lu » dans « Réciter ») | 5 |
-| Verset du jour | 3 |
-| Dhikr du jour | 4 |
-| Hadith du jour | 3 |
-| Prière cochée (suivi facultatif, désactivé par défaut) | 2, soit 10 par jour au plus |
-
-Seuils des paliers : Étincelle 800, Flamme 1 200, Lanterne 1 800. Le passage de palier demande toutes les étapes terminées, le seuil atteint et la déclaration d'une validation orale auprès d'un imam ou d'un cheikh.
-
-La répartition des quinze points quotidiens entre les quatre objectifs (5, 3, 4, 3) est provisoire ; elle se règle dans `quotidien.json`.
+## Le chemin (depuis la version 2.21.0)
+- Une **étape** réunit ses leçons, un acte essentiel (réciter, méditer, aimer ou prier) et un quiz ; elle allume une étoile. Le quiz peut se passer sans avoir suivi les leçons.
+- Le **quiz de passage** (dix questions, huit bonnes réponses) ouvre le palier suivant et donne le badge. Il se refait à volonté. La récitation devant un imam reste facultative.
+- Le **palier Étoile** suit la Lanterne : huit stations qui recommencent sans fin, et trois actes chaque jour.
+- Les **cinq rencontres** proposent un pas court après chaque prière. Aucune série, aucun rappel promis.
+- Un acte accompli n'importe où dans l'application est reconnu dans le chemin. Code : `chemin.js` ; contenu : `chemin.json` et `parcours.json`.
+- Les **points** ne sont plus affichés. Ceux déjà acquis restent enregistrés (`S.pts`), sans effet.
 
 ## Publier (GitHub Pages)
 1. Settings > Pages > Deploy from a branch > `main` / `(root)` > Save.
@@ -84,7 +77,8 @@ La répartition des quinze points quotidiens entre les quatre objectifs (5, 3, 4
 - `translit.js` : phonétique automatique du texte Warsh (ou = « ou » français ; â, î, oû = voyelles longues ; forme de pause en fin de verset).
 - `phonetique.json` : corrections de phonétique validées par l'imam garant ; vide pour l'instant, la phonétique automatique s'applique partout.
 - `parcours.json` : paliers, étapes, leçons et quiz du parcours.
-- `quotidien.json` : dhikr et hadiths du jour, points des objectifs.
+- `chemin.json` : actes essentiels, versets et gestes associés aux étapes, rencontres de prière, palier Étoile.
+- `quotidien.json` : dhikr et hadiths du jour, objectifs.
 - `contenus.js` : guides de la version 1.6 (ablutions, prière, glossaire, nouveau musulman, espace femme, jeûne, zakât, vendredi), en français.
 - `i18n-en.json`, `i18n-zh.json`, `i18n-ar.json` : traductions de tous les textes de l'application (clé = texte français ; les nombres sont notés {0}, {1}…). Une correction de traduction se fait dans ces fichiers.
 - `traduction-en.json` (Rowwad, QuranEnc), `traduction-zh.json` (Muhammad Makin, QuranEnc), `tafsir-ar.json` (al-Tafsîr al-Muyassar, tanzil.net) : sens du Coran selon la langue choisie.
@@ -102,7 +96,7 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 
 ## Points en attente
 - Contenus validés par l'imam garant (leçons, quiz, hadiths, dhikr, phonétique) : d'éventuelles corrections de phonétique s'ajoutent dans `phonetique.json`. La phonétique automatique a été comparée aux 105 versets rédigés à la main dans la version 1.1 : 89 versets identiques ; les écarts restants tiennent à des choix de notation ou corrigent l'ancien brouillon. Les particularités de Warsh (hamza adoucie, imâla) y sont rendues de façon simplifiée.
-- Contenu des paliers Flamme, Lanterne et Étoile.
+- Relecture, par l'imam garant, du palier Étoile, des rencontres de prière et des actes associés aux étapes (`chemin.json`).
 - Traduction française.
 - Audio (récitations, lettres, leçons) et accord des ayants droit.
 - Lien de don de l'association.
@@ -135,6 +129,7 @@ Les leçons, les questions, les dhikr et les hadiths se corrigent directement da
 - **2.20.5** : bandeau « Nouvelle version de NÛR prête » fiable. Il ne se fie plus aux étiquettes du serveur (ETag), qui changent à chaque dépôt même sans nouveauté : il n'apparaît que si le service worker prêt porte un autre numéro de version que la page ouverte. Le bouton « Ouvrir » n'est donc proposé qu'une fois la version entièrement téléchargée, et le bandeau ne revient plus après la mise à jour. Une modification publiée sans nouveau numéro de version n'affiche aucun bandeau.
 - **2.20.6** : les leçons et les quiz des paliers Flamme et Lanterne sont validés par l'imam garant ; les mentions « en cours de validation » sont retirées. Le palier Étoile, encore vide, n'est pas présenté comme validé.
 - **2.20.7** : dates jusqu'en 2100. La table du calendrier musulman va jusqu'à la fin de 2106 (elle s'arrêtait en novembre 2077, fin de la table officielle Umm al-Qourâ) ; au-delà de 2077, c'est une prévision astronomique, que l'observation de la lune ou un changement de règle peut déplacer d'un jour. Le téléphone aux fuseaux horaires en retard pour le Maroc est reconnu à une date passée, et non future. Heures de prière contrôlées jusqu'en 2100 : à la minute près, face à un second calcul indépendant. Chaque gratitude garde désormais son jour (`addGrat`), pour pouvoir être relue des années plus tard ; les anciennes restent sans date.
+- **2.21.0** : un seul chemin pour les cinq onglets. Chaque étape réunit leçons, acte essentiel et quiz, et allume une étoile ; un quiz de passage ouvre le palier suivant et donne un badge, sans seuil de points ni déclaration orale obligatoire ; « Mon ciel » remplace « Ma constellation » ; une rencontre courte suit chaque prière ; le palier Étoile (huit stations, perpétuel) est ouvert après la Lanterne. Les étapes déjà terminées restent allumées (`S.chemin`, repris une fois par profil). Les actes associés aux étapes, les rencontres et l'Étoile sont sourcés mais pas encore relus par l'imam garant, ce que l'application indique.
 
 Contrôle avant mise en ligne : `node outils/controle.js [dossier du site]` signale un fichier manquant, une empreinte ou un numéro de version oubliés. GitHub le lance à chaque proposition de changement et à chaque publication (`.github/workflows/controle.yml`). Il peut aussi vérifier la copie déposée sur un autre serveur : il suffit d'indiquer son dossier.
 

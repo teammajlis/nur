@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.20.7";
+  var VERSION = "2.21.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -17,7 +17,7 @@
       last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0, kidStars: 0,
       tidj: { items: [], log: {} },
       days: {}, pts: { pratique: 0, prieres: 0 }, khatm: { read: {}, since: null },
-      parcours: { lecons: {}, quiz: {}, opened: null, declared: {}, base: 0 }, temps: 0
+      parcours: { lecons: {}, quiz: {}, opened: null, declared: {}, base: 0 }, chemin: {}, temps: 0
     };
   }
   function merge(d, r) {
@@ -144,8 +144,8 @@
   }
 
   /* ------------------------------------------------------------ points, objectifs du jour, khatm */
-  /* Barème validé : leçon 10, quiz 30, pratique quotidienne plafonnée à 15, prière déclarée 2 (10 par jour). */
-  var PTS = { lecture: 5, verset: 3, dhikr: 4, hadith: 3 }, CAP = 15, PRI = 2;
+  /* v2.21 : les points ne sont plus affichés, une prière ne se compte pas. d.p reste tenu : il dit seulement si un jour a été pratiqué. Les points déjà acquis restent enregistrés. */
+  var PTS = { lecture: 5, verset: 3, dhikr: 4, hadith: 3 }, CAP = 15;
   var OBJ = [["lecture", "Lecture du jour"], ["verset", "Verset du jour"], ["dhikr", "Dhikr du jour"], ["hadith", "Hadith du jour"]];
   function today() { return dayKey(ymd(Date.now(), loc().tz)); }
   function dayIndex() { var t = ymd(Date.now(), loc().tz); return Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 864e5); }
@@ -169,8 +169,7 @@
   }
   function togglePrayer(k, dk) {
     var d = dayRec(dk);
-    if (d.pr[k]) { delete d.pr[k]; S.pts.prieres = Math.max(0, (S.pts.prieres || 0) - PRI); }
-    else { d.pr[k] = 1; S.pts.prieres = (S.pts.prieres || 0) + PRI; }
+    if (d.pr[k]) delete d.pr[k]; else { d.pr[k] = 1; CHEMIN.priere(); }
     save();
   }
   
@@ -190,17 +189,17 @@
     if (on && i < 0) m.push(a);
     if (!on && i >= 0) m.splice(i, 1);
     S.khatm.read[sn] = m; if (!S.khatm.since) S.khatm.since = today();
-    if (on && i < 0) { var d = dayRec(); d.lu = (d.lu || 0) + 1; }
+    if (on && i < 0) { var d = dayRec(); d.lu = (d.lu || 0) + 1; CHEMIN.versets(); }
   }
   /* Les versets marqués comme lus dans « Réciter » valident la lecture du jour une fois la dose atteinte. */
   function creditReading() {
     var d = dayRec(), dose = S.settings.dose || 5;
     if (d.f.lecture || (d.lu || 0) < dose) return;
-    var p = award("lecture"); toast(p ? "Lecture du jour validée : +" + p + " points" : "Lecture du jour validée.");
+    award("lecture"); toast("Lecture du jour validée.");
   }
   function readingLine() {
     var d = dayRec(), dose = S.settings.dose || 5, n = Math.min(d.lu || 0, dose);
-    return '<p class="ptsline"><strong>Lecture du jour</strong> : ' + (d.f.lecture ? 'validée aujourd\'hui (+' + PTS.lecture + ' points).' : n + ' / ' + dose + ' versets marqués « lu » aujourd\'hui ; à ' + dose + ', +' + PTS.lecture + ' points.') + '</p>';
+    return '<p class="ptsline"><strong>Lecture du jour</strong> : ' + (d.f.lecture ? 'validée aujourd\'hui.' : n + ' / ' + dose + ' versets marqués « lu » aujourd\'hui.') + '</p>';
   }
   function kStats(q) {
     var v = 0, su = 0, tot = 0;
@@ -252,35 +251,9 @@
   var NOTE_PHON = 'Phonétique : aide à la lecture produite automatiquement à partir du texte Warsh, avec la forme de pause en fin de verset. Elle ne remplace pas l\'écoute d\'un enseignant.';
 
   /* ------------------------------------------------------------ parcours : paliers, étapes, leçons, quiz */
-  function bareme(opt) { return (opt.parcours && opt.parcours.bareme) || { lecon: 10, quiz: 30, quiz_seuil: 80 }; }
   function paliers(opt) { return (opt.parcours && opt.parcours.paliers) || []; }
   function palById(opt, id) { var P = paliers(opt); for (var i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
   function curPalier(opt) { var P = paliers(opt); for (var i = 0; i < P.length; i++) if (!S.parcours.declared[P[i].id]) return P[i]; return P[P.length - 1] || null; }
-  function etapeState(pid, et) {
-    var done = 0; et.lecons.forEach(function (x, i) { if (S.parcours.lecons[pid + "." + et.n + "." + (i + 1)]) done++; });
-    var qz = S.parcours.quiz[pid + "." + et.n];
-    return { lec: done, tot: et.lecons.length, quiz: !!(qz && qz.ok), best: qz ? qz.best : null, complete: done === et.lecons.length && !!(qz && qz.ok) };
-  }
-  function etapeOpen() { return true; }
-  function etapeConseil(pal, n) {
-    if (n <= 1) return true;
-    for (var i = 0; i < pal.etapes.length; i++) if (pal.etapes[i].n === n - 1) return etapeState(pal.id, pal.etapes[i]).complete;
-    return false;
-  }
-  function lessonPts(opt) {
-    var B = bareme(opt), qz = 0;
-    Object.keys(S.parcours.quiz).forEach(function (k) { if (S.parcours.quiz[k].ok) qz++; });
-    return Object.keys(S.parcours.lecons).length * B.lecon + qz * B.quiz;
-  }
-  function totalPts(opt) { return (S.pts.pratique || 0) + (S.pts.prieres || 0) + lessonPts(opt); }
-  function palierPts(opt) { return Math.max(0, totalPts(opt) - (S.parcours.base || 0)); }
-  function parcoursNow(opt) {
-    var pal = curPalier(opt); if (!pal) return null;
-    var done = 0, cur = null;
-    (pal.etapes || []).forEach(function (et) { if (etapeState(pal.id, et).complete) done++; else if (!cur) cur = et; });
-    return { pal: pal, done: done, tot: (pal.etapes || []).length, cur: cur, pts: palierPts(opt) };
-  }
-  function durTxt(sec) { var m = Math.round((sec || 0) / 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); }
   function motsHTML(mots) {
     if (!mots || !mots.length) return "";
     return '<h3>Les mots à connaître</h3><table class="mots"><tbody>' + mots.map(function (w) {
@@ -289,12 +262,12 @@
   }
 
   /* ------------------------------------------------------------ données du Coran */
-  var Q = null, OPT = null;
+  var Q = null, OPT = null, CHEMIN = null;
   function loadOpt() {
     if (OPT) return Promise.resolve(OPT);
     function get(f) { return fetch(f).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }); }
-    return Promise.all([get("phonetique.json"), get(TRF()), Promise.resolve(null), get("parcours.json"), get("quotidien.json"), get("config.json")]).then(function (a) {
-      OPT = { phon: a[0], fr: a[1], audio: a[2], parcours: a[3], quot: a[4], conf: a[5] || {} }; return OPT;
+    return Promise.all([get("phonetique.json"), get(TRF()), Promise.resolve(null), get("parcours.json"), get("quotidien.json"), get("config.json"), get("chemin.json")]).then(function (a) {
+      OPT = { phon: a[0], fr: a[1], audio: a[2], parcours: a[3], quot: a[4], conf: a[5] || {}, chemin: a[6] }; CHEMIN.init(); return OPT;
     });
   }
   /* Nom de sourate écrit avec les conventions de la phonétique (â, î, oû, ou, ch, dj, ʿ). */
@@ -732,7 +705,7 @@
     var f = S.femme, t = today(), jours = f.pause && f.debut ? daysBetween(f.debut, t) + 1 : 0, max = f.type === "nifas" ? 60 : 15;
     var html = '<h2>Espace femme</h2>' + ECOLE() + '<p>' + esc(F.intro) + '</p>' +
       '<div class="card' + (f.pause ? ' gold' : '') + '"><h3>Pause : règles ou lochies</h3>' +
-      (f.pause ? '<p><b>Pause en cours</b> · ' + (f.type === "nifas" ? "lochies" : "règles") + ' · jour ' + jours + '</p><p class="muted">Le suivi des prières est suspendu, sans perte de points ni de régularité. La lecture et l\'écoute du Coran restent disponibles.</p>' +
+      (f.pause ? '<p><b>Pause en cours</b> · ' + (f.type === "nifas" ? "lochies" : "règles") + ' · jour ' + jours + '</p><p class="muted">Le suivi des prières est suspendu, sans rien perdre de ton chemin. La lecture et l\'écoute du Coran restent disponibles.</p>' +
         (jours > max ? '<div class="callout warn">La durée maximale (' + max + ' jours) est dépassée : le sang qui continue n\'est plus celui des ' + (f.type === "nifas" ? "lochies" : "règles") + ' ; la prière et le jeûne reprennent (voir « saignements hors des règles »).</div>' : '') +
         '<p><button class="btn" id="fend">Fin de la pause</button></p>' :
         '<p class="muted">Pendant la pause, NÛR ne demande pas de marquer les prières et ne compte aucun manque.</p><div class="seg3"><button data-ft="hayd" aria-pressed="' + (f.type !== "nifas") + '">Règles</button><button data-ft="nifas" aria-pressed="' + (f.type === "nifas") + '">Lochies</button></div><p><button class="btn" id="fgo">Commencer la pause</button></p>') +
@@ -1102,16 +1075,6 @@
       '<path d="' + bg + '" fill="#D5DFEA" opacity=".4"/><path d="' + ghost + '" fill="none" stroke="#D5DFEA" stroke-width=".7" stroke-dasharray="1.5 2.5" opacity=".75"/>' +
       '<path d="' + line + '" fill="none" stroke="#E6BE6A" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/><path d="' + dots + '" fill="#FAF6EC"/><g fill="#E6BE6A">' + tw + '</g></svg>';
   }
-  route(/^\/constellation$/, function () {
-    var n = stars().length, nc = Math.floor(n / 7);
-    var html = '<h2>Ma constellation</h2><p class="muted">Chaque jour où tu accomplis au moins un objectif allume une étoile. Sept étoiles forment une constellation.</p>' + constSVG(Math.min(n, 63), true) +
-      '<div class="projG" style="margin-top:.8rem"><div><b>' + n + '</b><span>étoiles allumées</span></div><div><b>' + nc + '</b><span>constellations</span></div></div>' +
-      (n > 63 ? '<p class="muted small">Les 63 dernières étoiles sont affichées.</p>' : '') +
-      '<p class="muted small" style="margin-top:.8rem">Une étoile manquée ne s\'éteint jamais : ton ciel ne fait que grandir.</p><button class="btn alt" id="csh">Partager mon ciel</button>';
-    return { title: "Constellation", html: html, back: "#/", tab: "#/", bind: function (r) {
-      $("#csh", r).onclick = function () { var t = tr("J'ai allumé {0} étoiles avec NÛR.").replace("{0}", n); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else { try { navigator.clipboard.writeText(t); toast("Texte copié."); } catch (e) {} } };
-    } };
-  });
   route(/^\/noms$/, function () {
     var N = NC().noms || [], k = Math.min(99, stars().length + 1);
     var html = '<h2>Les 99 noms de Dieu</h2><p class="muted">Un nom se dévoile pour chaque jour de régularité. Médite-le, puis invoque Dieu par ce nom.</p><p class="muted small">« Dieu a quatre-vingt-dix-neuf noms. » Source : Bukhârî 2736. Liste rapportée par at-Tirmidhî (3507).</p>' +
@@ -1245,7 +1208,7 @@
       if (p.ok) g += '<path d="M' + (q[0] - 4) + " " + q[1] + 'l3 3l5.5 -6" fill="none" stroke="' + (p.nx ? "var(--onor)" : "var(--bg)") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
       var t = pt(p.a, r + 19), y = mid ? (haut ? t[1] - 15 : t[1] + 9) : t[1] - 2, an = mid ? "middle" : c > 0 ? "start" : "end", f = p.nx ? "var(--gold)" : "var(--ink)";
       g += '<text class="kf" x="' + t[0].toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="' + f + '">' + esc(p.n) + '</text><text x="' + t[0].toFixed(1) + '" y="' + (y + 15).toFixed(1) + '" text-anchor="' + an + '" font-size="13" fill="var(--muted)">' + fmtT(p.ts, L.tz) + '</text>';
-      if (on) btn += '<button type="button" class="pstar" data-pr="' + p.k + '" aria-pressed="' + p.ok + '" aria-label="' + esc(p.n + ", " + tr("accomplie")) + '" style="left:' + (q[0] - 23).toFixed(0) + 'px;top:' + (q[1] - 23).toFixed(0) + 'px"></button>';
+      if (on) btn += '<button type="button" class="pstar" data-pr="' + p.k + '" aria-label="' + esc(p.n + (p.ok ? ", " + tr("accomplie") : "")) + '" style="left:' + (q[0] - 23).toFixed(0) + 'px;top:' + (q[1] - 23).toFixed(0) + 'px"></button>';
     });
     if (np) {
       var big = Math.max(24, Math.min(40, ri * .54)), nm = court(tr(np.name)), small = Math.max(12, Math.min(14, ri * .22)), hm = fmtT(np.ts, np.tz); if (hm.length > 5) big *= .72;
@@ -1253,32 +1216,33 @@
     }
     return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + g + '</svg><a class="pcent" href="#/priere" style="left:' + (cx - ri).toFixed(0) + 'px;top:' + (cy - ri).toFixed(0) + 'px;width:' + (2 * ri).toFixed(0) + 'px;height:' + (2 * ri).toFixed(0) + 'px" aria-label="' + (np ? esc(tr("Prochaine prière") + " : " + tr(np.name) + ", " + fmtT(np.ts, np.tz) + ", " + dansT(np.ts)) : esc(tr("Prière"))) + '"></a>' + btn;
   }
+  function rang(href, k, t, id) { return '<a class="rang" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="' + octo(13, 13, 11.5) + '" fill="none" stroke="var(--gold)" stroke-width="1.4"/></svg><span><small>' + k + '</small>' + t + '</span><svg class="fl" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></a>'; }
   function cadran(force) {
     var c = $("#main .cadran"); if (!c || !c.clientWidth) return;
     var w = c.clientWidth, h = c.clientHeight; if (!force && c.dataset.d === w + "x" + h) return;
     CAD.w = w; CAD.h = h; c.dataset.d = w + "x" + h;
     var a = document.activeElement, k = a && a.dataset && a.dataset.pr; c.innerHTML = cadranHTML(w, h);
-    $$("[data-pr]", c).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pr); if (navigator.vibrate) navigator.vibrate(10); cadran(true); var n5 = $("#npr"); if (n5) n5.textContent = nPr() + " / 5"; }; if (b.dataset.pr === k) b.focus({ preventScroll: true }); });
+    $$("[data-pr]", c).forEach(function (b) { b.onclick = function () { location.hash = "#/rencontre/" + b.dataset.pr; }; if (b.dataset.pr === k) b.focus({ preventScroll: true }); });
   }
   function nPr() { var d = dayRec(), n = 0; ORDER.forEach(function (o) { if (d.pr[o[0]]) n++; }); return n; }
   route(/^\/?$/, function () {
     return Promise.all([loadOpt(), loadTaf()]).then(function (res) {
       var opt = res[0], st = stt(), p = prof(), L = loc(), np = nextPrayer(), d = dayRec(), T = timesFor(L, ymd(Date.now(), L.tz));
       var obj = "", prog = "", mo = moment(T), M = MOM[mo], kidP = isChild(), js = jourSpecial(L), tj = ymd(Date.now(), L.tz), tf0 = tafDe(tj)[0], tfr = LK() === "fr"; HOMESIG = homeSig();
-      var track = suivi(), ls = S.last;
+      var track = suivi();
       var html = '<div class="accq"><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="date" href="#/evenements" data-noi18n>' + esc(maj1(jourFmt(tj, { weekday: "long", day: "numeric", month: "long" }))) + ' · ' + esc(hijriStr()) + '</a></div><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a></div>';
       if (L.def) html += '<a class="callout warn plain-link" id="lieuDef" href="#/priere/reglages">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</a>'; // sans lieu choisi, le cadran donne les heures de Paris : l'accueil doit le dire
       else if (iosWeb() && !TF.old && !kidP && (STORE.installSnooze || 0) < Date.now()) html += '<a class="callout warn plain-link" id="iosDef" href="#/transfert">Protège ta progression : installe NÛR sur l\'écran d\'accueil.</a>';
-      if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes points, tes lectures et tes prières cochées sont intacts. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
+      if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes lectures, tes étapes et tes prières cochées sont intactes. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
       html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
         '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp" aria-label="Prières cochées aujourd\'hui">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
-      obj += '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
-      if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu, sans perte de points.</div></a>';
+      obj = '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
+      if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu. Ton chemin t\'attend.</div></a>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
-      var pc = Math.min(100, Math.round(d.p * 100 / CAP));
+      var fo = A.filter(function (x) { return d.f[x[0]]; }).length, pc = Math.round(100 * fo / A.length);
       if (tfReady && (STORE.moveSnooze || 0) < Date.now()) html += '<div class="card bkp"><strong>NÛR a une nouvelle adresse</strong><p>L\'application s\'ouvre désormais sur nur-app.org. Emporte tes profils et ta progression avec toi.</p><div class="row between"><a class="btn" href="#/transfert">Emporter ma progression</a><button class="lnk" id="mvLater">Plus tard</button></div></div>';
-      obj += '<div class="card objM"><div class="row between"><div><strong>Objectifs du jour</strong><div class="muted small">Avec une intention sincère, pour Dieu.</div></div><span class="astro" style="--p:' + pc + '" aria-label="' + d.p + ' / ' + CAP + ' pts"><b>' + d.p + '</b><small>/ ' + CAP + '</small></span></div>' +
+      obj += '<div class="card objM"><div class="row between"><div><strong>Ma routine du jour</strong><div class="muted small">Avec une intention sincère, pour Dieu.</div></div><span class="astro" style="--p:' + pc + '" aria-label="' + fo + ' / ' + A.length + '"><b>' + fo + '</b><small>/ ' + A.length + '</small></span></div>' +
         '<div class="ogrid">' + A.map(function (s, i) {
           return '<a class="ocell' + (d.f[s[0]] ? " done" : "") + '" href="#/jour?e=' + (i + 1) + '"><span class="oi">' + (d.f[s[0]] ? ic("star", 18) : ic(SI[s[0]] || "doc", 18)) + '</span><span>' + s[1] + '</span></a>';
         }).join("") + '</div><div class="row between" style="margin-top:.5rem"><a class="btn" href="#/jour?e=' + Math.min(fp, A.length + 1) + '">' + (alldone ? "Voir mon bilan" : (fp > 1 ? "Continuer" : "Commencer")) + '</a><a class="lnk" href="#/routine">Personnaliser</a></div></div>';
@@ -1289,13 +1253,11 @@
         if ((STORE.installSnooze || 0) < nowD) obj += '<div class="card inst" id="iosw"><strong>Protège ta progression</strong><p>Sur iPhone et iPad, Safari peut effacer ta progression après 7 jours sans visite. Installée sur l\'écran d\'accueil, NÛR n\'est pas concernée.</p><div class="row between"><a class="btn" href="#/transfert">Installer et tout garder</a><button class="lnk" id="iosLater">Plus tard</button></div></div>'; }
       else if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
         obj += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
-      var Qq = quete(), ns = stars().length;
-      prog = '<a class="card plain-link qcard" href="#/constellation"><div class="row between"><div><strong>' + Qq[0] + '</strong><div class="muted small">' + Qq[1] + '</div></div><span class="pill gold">' + Math.min(Qq[2], Qq[3]) + ' / ' + Qq[3] + '</span></div><div class="bar"><i style="width:' + Math.round(100 * Math.min(Qq[2], Qq[3]) / Qq[3]) + '%"></i></div>' + constSVG(Math.min(ns, 21), false) + '<div class="muted small dots"><span>' + ns + ' étoiles allumées</span><span>Voir ma constellation</span></div></a>' + prog;
+      prog = CHEMIN.cielHTML(quete()) + prog;
       if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
       else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
-      function rang(href, k, t, id) { return '<a class="rang" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="' + octo(13, 13, 11.5) + '" fill="none" stroke="var(--gold)" stroke-width="1.4"/></svg><span><small>' + k + '</small>' + t + '</span><svg class="fl" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></a>'; }
-      html += rang("#/reciter/" + (ls ? ls.s + "?a=" + ls.a : 1), "Réciter", ls ? '<b class="dots"><span id="lsn">' + esc(Q ? Q.byN[ls.s].fr : nomSens(ls.s)) + '</span><span>Verset ' + ls.a + '</span></b>' : '<b>Al-Fâtiḥa</b>') +
+      html += CHEMIN.rdv() + CHEMIN.fil("#/") +
         (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '');
       if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
       if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
@@ -1306,10 +1268,10 @@
       if (S.settings.converti) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
       var rd0 = revDue().length; if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
 
-      html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Objectifs", obj], ["Progression", prog]]);
+      html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Mon étape", CHEMIN.etapeHTML() + obj], ["Mon ciel", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
         var tb = $("#tafj", r); if (tb) tb.onclick = function () { tafOff = 0; tafAlt = false; };
-        cadran(true); if (ls && !Q) loadQ().then(function (q) { var e = $("#lsn", r); if (e && q.byN[ls.s]) e.textContent = q.byN[ls.s].fr; }).catch(function () {});
+        cadran(true); CHEMIN.complete(r); CHEMIN.bindTour(r);
         var lo = $("#lookOk", r); if (lo) { lo.onclick = function () { delete st.lookNote; save(); render(); }; $("#lookClair", r).onclick = function () { delete st.lookNote; st.theme = "light"; save(); applyTheme(); render(); }; }
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
         var ml = $("#mvLater", r); if (ml) ml.onclick = function () { STORE.moveSnooze = Date.now() + 7 * 864e5; save(); render(); };
@@ -1317,7 +1279,7 @@
         var il = $("#iosLater", r); if (il) il.onclick = function () { STORE.installSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var ih = $("#instHide", r); if (ih) ih.onclick = function () { STORE.installHide = true; save(); render(); };
         var inn = $("#instNow", r); if (inn) inn.onclick = function () { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } STORE.installHide = true; save(); render(); };
-        var ph = $("#phelp", r); if (ph) ph.onclick = function () { toast("Touche une prière pour la cocher quand tu l'as accomplie. Suivi privé, sur cet appareil."); };
+        var ph = $("#phelp", r); if (ph) ph.onclick = function () { toast("Touche une prière sur le cadran pour la cocher et ouvrir sa rencontre. Suivi privé, sur cet appareil."); };
       } };
     });
   });
@@ -1506,6 +1468,7 @@
       if (coranSearch) html += '<input type="search" id="q" placeholder="Nom ou numéro de sourate" value="' + esc(coranQ) + '" aria-label="Rechercher une sourate" style="margin:.5rem 0">';
       html += '<a class="hero cont" href="#/reciter/' + s0.n + '?a=' + last.a + '"><div class="row between"><b>' + esc(s0.fr) + '</b><span class="ar">' + esc(s0.ar) + '</span></div><div class="hl">Continuer la lecture ' + ICO.arrow + '</div>' +
         '<div class="two"><div><b>' + nr + '</b> / ' + s0.v.length + ' versets<div class="bar"><i style="width:' + Math.round(100 * nr / s0.v.length) + '%"></i></div></div><div><b>' + st.s + '</b> / 114 sourates<div class="bar"><i style="width:' + Math.round(100 * st.s / 114) + '%"></i></div></div></div></a>';
+      html = CHEMIN.fil("#/reciter") + html + CHEMIN.reciterEcho();
       html += '<div class="acces"><a href="#/khatm">' + ic("quran", 18) + '<span>Khatm</span></a><a href="#/audio">' + ic("audio", 18) + '<span>Hors ligne</span></a><a href="#/revision">' + ic("refresh", 18) + '<span>Révision</span></a></div>';
       var so = S.settings.sOrd || "len";
       var ordre = so === "n" ? q.suras.slice() : [q.byN[1]].concat(q.suras.filter(function (x) { return x.n !== 1; }).sort(function (x, y) { return sLen(x) - sLen(y); }));
@@ -1550,7 +1513,7 @@
     function bind(w) {
       $$("[data-st]", w).forEach(function (b) { b.onclick = function () { setTab = b.dataset.st; $(".msheet", w).lastChild.remove(); refresh(w); }; });
       var kr = $("#kraz", w); if (kr) kr.onclick = async function () {
-        if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
+        if (!(await askOk("Remettre la progression du khatm à zéro ? Les étoiles de ton chemin restent allumées."))) return;
         (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Progression remise à zéro."); closeSheet(); render(); });
       };
       var la = $("#lar", w), lp = $("#lph", w);
@@ -1682,23 +1645,12 @@
   });
 
   /* ---------------------------------------------------------------- APPRENDRE (catalogue) */
-  function dureeEtape(et) {
-    var w = 0; et.lecons.forEach(function (l) { w += (l.texte || []).join(" ").split(/\s+/).length + 40; }); w += et.quiz.length * 30;
-    return Math.max(5, Math.round(w / 120 / 5) * 5);
-  }
   var apPal = null;
   route(/^\/apprendre$/, function (m, params) {
     return loadOpt().then(function (opt) {
       if (params && params.p) apPal = params.p;
-      var PL = opt.parcours ? paliers(opt) : [], pal = opt.parcours ? (palById(opt, apPal || "") || curPalier(opt) || palById(opt, "initie")) : null, E = pal && pal.etapes ? pal.etapes : [];
-      var cur = null; E.forEach(function (et) { if (!cur && etapeOpen(pal, et.n) && !etapeState(pal.id, et).complete) cur = et; });
-      var html = '<div class="palsel" role="group" aria-label="Paliers">' + PL.map(function (p) { var on = pal && p.id === pal.id; return '<a class="chip' + (on ? " on" : "") + '" href="#/apprendre?p=' + p.id + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(p.nom.replace(/ \(.*\)$/, "")) + '</a>'; }).join("") + '</div>' +
-        '<div class="lhead"><img src="img/ill-parcours.svg" alt=""><div><strong>Mon parcours : ' + esc(pal ? pal.nom : "") + '</strong><div class="muted">De l\'Étincelle à l\'Étoile, une étape après l\'autre.</div></div><a class="pill gold" href="#/parcours">' + (opt.parcours ? totalPts(opt) : 0) + ' pts</a></div>';
-      if (cur) html += '<a class="ccard cbig" href="#/parcours/' + pal.id + '/' + cur.n + '"><span class="dur">≈ ' + dureeEtape(cur) + ' min</span><b>' + esc(cur.titre) + '</b><span>' + esc(cur.resume || "") + '</span><span class="muted2">Étape ' + cur.n + ' · ' + etapeState(pal.id, cur).lec + ' / ' + cur.lecons.length + ' leçons ' + ICO.arrow + '</span></a>';
-      html += '<ol class="etl">' + E.map(function (et) {
-        var stt2 = etapeState(pal.id, et);
-        return '<li><a class="' + (stt2.complete ? "done" : "") + '" href="#/parcours/' + pal.id + '/' + et.n + '"><span class="badge">' + (stt2.complete ? "✓" : et.n) + '</span><span class="nm"><b>' + esc(et.titre) + '</b><small>' + (stt2.complete ? "Terminé" : stt2.lec + " / " + stt2.tot + " leçons · ≈ " + dureeEtape(et) + " min") + '</small></span></a></li>';
-      }).join("") + '</ol>' + (!E.length ? '<div class="callout">' + esc(pal && pal.etat || "Contenu en préparation.") + '</div>' + (pal && pal.titres ? '<ol class="plainol">' + pal.titres.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ol>' : '') : '') + '<a class="lnk" href="#/parcours">Voir tous les paliers</a>';
+      var PL = opt.parcours ? paliers(opt) : [], pal = opt.parcours ? (palById(opt, apPal || "") || curPalier(opt) || palById(opt, "initie")) : null;
+      var html = CHEMIN.fil("#/apprendre") + '<div class="palsel" role="group" aria-label="Paliers">' + PL.map(function (p) { var on = pal && p.id === pal.id; return '<a class="chip' + (on ? " on" : "") + '" href="#/apprendre?p=' + p.id + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(p.nom) + '</a>'; }).join("") + '</div>' + (pal ? CHEMIN.cheminHTML(pal) : "") + (CHEMIN.pret() ? "" : '<div class="callout warn">Le parcours n\'a pas pu être chargé : une connexion est nécessaire au premier chargement.</div>');
       var lib = '<div class="ggrid">' + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/niveaux", "path", "Repères de mémorisation") + gi("#/revision", "refresh", "Révision du jour") +
         gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/glossaire", "book", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/jeux", "path", "Jeux") + '</div>';
       return { title: "Apprendre", html: segs("apprendre", [["Mon parcours", html], ["Bibliothèque", lib]]), tab: "#/apprendre" };
@@ -1713,21 +1665,21 @@
   function gi(href, n, t) { return '<a class="gico" href="' + href + '"><span>' + ic(n, 26) + '</span><b>' + t + '</b></a>'; }
   route(/^\/plus$/, function () {
     var kid = isChild();
-    var app = '<div class="ggrid">' + gi("#/parcours", "path", "Mon parcours") + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/jeux", "star", "Jeux") + '</div>',
+    var app = '<div class="ggrid">' + gi("#/apprendre", "path", "Mon parcours") + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/jeux", "star", "Jeux") + '</div>',
       rec = '<h3>Réciter</h3><div class="ggrid">' + gi("#/reciter", "quran", "Coran") + gi("#/khatm", "book", "Khatm") + gi("#/revision", "refresh", "Révision") + gi("#/audio", "audio", "Récitations hors ligne") + '</div><h3>Prière</h3><div class="ggrid">' + gi("#/priere", "mosque", "Horaires") + gi("#/qibla", "compass", "Qibla") + gi("#/priere/apres", "beads", "Après la prière") + '</div>',
       med = '<h3>Méditer</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Verset du jour") + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>' +
-        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Ma constellation") + gi("#/profil", "user", "Profil") + '</div>';
+        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Mon ciel") + gi("#/profil", "user", "Profil") + '</div>';
     return { title: "Tout NÛR", html: segs("plus", [["Apprendre", app], ["Réciter, prier", rec], ["Méditer, aimer", med]]), back: "#/", tab: "#/" };
   });
 
   /* ---------------------------------------------------------------- PROFIL */
   route(/^\/profil$/, function () {
     return loadOpt().then(function (opt) {
-      var p = prof(), L = loc(), st2 = opt.parcours ? parcoursNow(opt) : null;
+      var p = prof(), L = loc();
       function lc(href, t, id) { return '<a class="lcardM" href="' + href + '"' + (id ? ' id="' + id + '"' : '') + '><span>' + t + '</span>' + ICO.arrow + '</a>'; }
       var html = '<div class="qhead"><span class="avatar big">' + avat() + '</span><div><div class="salutM">' + esc(p && p.nom ? p.nom : "Mon profil") + '</div><a class="hchip light" href="#/priere/reglages">' + ICO.pin + ' ' + esc(L.name) + '</a></div></div>' +
         '<div class="card gold"><strong>Fais connaître NÛR</strong><p>Un proche veut apprendre le Coran ? Envoie-lui NÛR, gratuite et sans publicité.</p><button class="btn alt" id="shapp">Partager à un proche ' + ICO.arrow + '</button></div>' +
-        lc("#/plus", "Tout NÛR") + '<h3>Mes points</h3><a class="card plain-link" href="#/parcours"><div class="row between"><strong>' + (opt.parcours ? totalPts(opt) : 0) + ' points</strong><span class="pill">' + esc(st2 ? st2.pal.nom : "") + '</span></div>' + (st2 && st2.pal.seuil ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * st2.pts / st2.pal.seuil)) + '%"></i></div><div class="muted">' + st2.pts + ' / ' + st2.pal.seuil + ' pour le palier suivant</div>' : '') + '</a>',
+        lc("#/plus", "Tout NÛR") + '<h3>Mon ciel</h3>' + CHEMIN.cielHTML(quete()),
         regl = lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
         lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages"),
         prop = '<a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
@@ -1749,7 +1701,7 @@
   });
   route(/^\/confidentialite$/, function () {
     var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 28 décembre 2026.</p>' +
-      '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, points, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
+      '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, étapes, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
       '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, ta position arrondie à environ un kilomètre est envoyée à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
       '<li><b>Recherche de ville (Open-Meteo)</b> : le nom que tu tapes est envoyé à geocoding-api.open-meteo.com pour proposer des villes.</li>' +
@@ -1928,7 +1880,7 @@
       '<p><a class="btn big" href="#/bienvenue?e=5">Commencer</a></p><p class="muted small" style="margin:.8rem 0 .2rem">Langue</p>' + langChipsOb() + '<p><a class="lnk" href="#" id="skip">Passer l\'introduction</a></p><p><a class="lnk" href="#/transfert">J\'ai déjà une progression NÛR</a></p>'; }
     else if (e === 2) html = slide("Construis ta routine", "Quelques minutes par jour : un verset, un dhikr, un hadith et ta lecture du Coran.", "☾");
     else if (e === 3) html = slide("Suivi des prières", "Les horaires selon ton lieu, la qibla, et tes prières marquées chaque jour.", "◎");
-    else if (e === 4) html = slide("Apprendre pas à pas", "Des leçons courtes, des quiz et des points, de l\'Étincelle à l\'Étoile.", "✦");
+    else if (e === 4) html = slide("Apprendre pas à pas", "Des leçons courtes, un acte à vivre et un quiz : chaque étape allume une étoile.", "✦");
     else if (e === 5) html = '<h2>Ton objectif</h2><p class="muted">Combien de versets veux-tu lire chaque jour ?</p><div class="chipsH" role="group" aria-label="Versets par jour">' + [3, 5, 10, 20].map(function (n) { return '<button class="chip' + (obDose === n ? " on" : "") + '" data-dose="' + n + '" aria-pressed="' + (obDose === n) + '">' + n + ' versets</button>'; }).join("") + '</div>' +
       '<label class="tcard" style="text-align:left"><span><b>Suivre mes prières</b><small>Cocher chaque prière accomplie, en privé.</small></span><input type="checkbox" class="sw" id="obtr"' + (obTrack ? " checked" : "") + '></label>' +
       '<h3>En trois semaines</h3><div class="projG">' + (obTrack ? '<div><b>' + (21 * 5) + '</b><span>prières cochées</span></div>' : '') + '<div><b>' + (21 * obDose) + '</b><span>versets lus</span></div><div><b>21</b><span>dhikr du jour</span></div><div><b>21</b><span>hadiths médités</span></div></div><p class="muted small">Si tu suis ta routine chaque jour.</p><p><a class="btn big" href="#/bienvenue?e=7">C\'est parti</a></p>';
@@ -2215,10 +2167,10 @@
     ["Tout afficher", "Show all", "全部显示", "عرض الكل"], ["Lire et réciter", "Read and recite", "阅读与诵读", "القراءة والتلاوة"], ["Alphabet et lecture", "Alphabet and reading", "字母与阅读", "الحروف والقراءة"], ["Tajwid", "Tajwid", "诵读规则", "التجويد"],
     ["Repères de mémorisation", "Memorization milestones", "背诵进度", "مراحل الحفظ"], ["Les règles de la récitation", "The rules of recitation", "诵读规则", "أحكام التلاوة"], ["Sourate par sourate", "Surah by surah", "逐章", "سورة سورة"],
     ["Les lettres, les voyelles, la phonétique", "Letters, vowels, phonetics", "字母、元音、音译", "الحروف والحركات والنطق"], ["Tafsir (exégèse du Coran)", "Tafsir (Quran exegesis)", "经注（古兰经注释）", "التفسير"], ["Les dhikr", "Dhikr", "记主词", "الأذكار"],
-    ["Scanner halal", "Halal scanner", "清真扫描", "ماسح الحلال"], ["Événements à venir", "Upcoming events", "即将到来的节日", "المناسبات القادمة"], ["Mon parcours et mes points", "My path and points", "我的学习路径与积分", "مساري ونقاطي"],
+    ["Scanner halal", "Halal scanner", "清真扫描", "ماسح الحلال"], ["Événements à venir", "Upcoming events", "即将到来的节日", "المناسبات القادمة"],
     ["Ma lecture complète du Coran", "My complete Quran reading", "我的古兰经通读", "ختمتي للقرآن"], ["Méditer", "Meditate", "沉思", "تدبّر"], ["Aimer", "Love", "爱", "المحبّة"], ["Espace enfant", "Children's area", "儿童空间", "ركن الأطفال"],
     ["Profil et paramètres", "Profile and settings", "个人资料与设置", "الملف والإعدادات"], ["Partager à un proche", "Share with a loved one", "分享给亲人", "شاركه مع قريب"],
-    ["Mes points", "My points", "我的积分", "نقاطي"], ["Langue", "Language", "语言", "اللغة"], ["Profils de l'appareil", "Device profiles", "设备上的个人资料", "ملفات الجهاز"], ["Tous les réglages", "All settings", "全部设置", "كل الإعدادات"], ["À propos", "About", "关于", "حول"],
+    ["Langue", "Language", "语言", "اللغة"], ["Profils de l'appareil", "Device profiles", "设备上的个人资料", "ملفات الجهاز"], ["Tous les réglages", "All settings", "全部设置", "كل الإعدادات"], ["À propos", "About", "关于", "حول"],
     ["Partager NÛR", "Share NÛR", "分享 NÛR", "شارك نور"], ["Nous contacter", "Contact us", "联系我们", "اتصل بنا"], ["en construction", "under construction", "建设中", "قيد الإنشاء"], ["Conditions d'utilisation", "Terms of use", "使用条款", "شروط الاستخدام"],
     ["Politique de confidentialité", "Privacy policy", "隐私政策", "سياسة الخصوصية"], ["Sources et licences", "Sources and licences", "来源与许可", "المصادر والتراخيص"], ["Supprimer mes données", "Delete my data", "删除我的数据", "حذف بياناتي"], ["Copier", "Copy", "复制", "نسخ"],
     ["Personnalisation de la routine", "Customize the routine", "自定义日常", "تخصيص الروتين"], ["Verset du jour", "Verse of the day", "今日经文", "آية اليوم"], ["Hadith du jour", "Hadith of the day", "今日圣训", "حديث اليوم"], ["Dhikr du jour", "Dhikr of the day", "今日记主", "ذكر اليوم"],
@@ -2228,7 +2180,7 @@
     ["Passer", "Skip", "跳过", "تخطَّ"], ["Suivant", "Next", "下一步", "التالي"], ["Construis ta routine", "Build your routine", "建立你的日常", "ابنِ روتينك"], ["Suivi des prières", "Prayer tracking", "礼拜记录", "متابعة الصلوات"], ["Apprendre pas à pas", "Learn step by step", "循序渐进地学习", "تعلّم خطوة بخطوة"],
     ["Quelques minutes par jour : un verset, un dhikr, un hadith et ta lecture du Coran.", "A few minutes a day: a verse, a dhikr, a hadith and your Quran reading.", "每天几分钟：一节经文、一句记主词、一段圣训和你的古兰经诵读。", "دقائق كل يوم: آية وذكر وحديث وورد من القرآن."],
     ["Les horaires selon ton lieu, la qibla, et tes prières marquées chaque jour.", "Prayer times for your location, the qibla, and your prayers marked every day.", "依据你所在地的礼拜时间、朝向，以及每天的礼拜记录。", "مواقيت مدينتك، والقبلة، وتسجيل صلواتك كل يوم."],
-    ["Des leçons courtes, des quiz et des points, de l'Étincelle à l'Étoile.", "Short lessons, quizzes and points, from Spark to Star.", "简短的课程、测验和积分，从火花到星辰。", "دروس قصيرة واختبارات ونقاط، من الشرارة إلى النجمة."],
+   
     ["C'est parti !", "Let's go!", "出发！", "هيا بنا!"],
     ["Heures des prières", "Prayer times", "礼拜时间", "مواقيت الصلاة"], ["Une alerte pour chaque prière", "An alert for each prayer", "每次礼拜提醒", "تنبيه لكل صلاة"], ["Routine quotidienne", "Daily routine", "日常", "الروتين اليومي"],
     ["Un rappel pour tes objectifs du jour", "A reminder for today's goals", "今日目标提醒", "تذكير بأهداف اليوم"], ["Un verset chaque jour", "A verse every day", "每日一节经文", "آية كل يوم"],
@@ -2246,21 +2198,17 @@
     [/^Assalâmou ʿalaykoum(.*)$/, ["As-salamu alaykum$1", "愿你平安$1", "السلام عليكم$1"]],
     [/^Marque tes prières (\d+) \/ 5$/, ["Mark your prayers $1 / 5", "记录礼拜 $1 / 5", "سجّل صلواتك $1 / 5"]],
     [/^dans (\d+) h (\d+)$/, ["in $1 h $2", "$1 小时 $2 分后", "بعد $1 س $2 د"]],
-    [/^(\d+) \/ (\d+) pts$/, ["$1 / $2 pts", "$1 / $2 分", "$1 / $2 نقطة"]],
-    [/^(\d+) pts · (.+)$/, ["$1 pts · $2", "$1 分 · $2", "$1 نقطة · $2"]], [/^(\d+) pts$/, ["$1 pts", "$1 分", "$1 نقطة"]],
     [/^Aujourd'hui, (.+)$/, ["Today, $1", "今天，$1", "اليوم، $1"]],
     [/^Hadiths sur la prière du (.+)$/, ["Hadiths on the $1 prayer", "关于$1礼拜的圣训", "أحاديث عن صلاة $1"]],
+    [/^Réciter (.+)$/, ["Recite $1", "诵读$1", "تلاوة $1"]],
     [/^Mon parcours : (.+)$/, ["My path: $1", "我的学习路径：$1", "مساري: $1"]],
     [/^(.+) · (\d+) versets · (\d+) lus$/, ["$1 · $2 verses · $3 read", "$1 · $2 节 · 已读 $3", "$1 · $2 آية · قُرئ $3"]],
-    [/^: (\d+) \/ (\d+) versets marqués « lu » aujourd'hui ; à (\d+), \+(\d+) points\.$/, [": $1 / $2 verses marked as read today; at $3, +$4 points.", "：今天已标记 $1 / $2 节；满 $3 节得 +$4 分。", ": $1 / $2 آيات مقروءة اليوم؛ عند $3 تحصل على +$4 نقاط."]],
-    [/^: validée aujourd'hui \(\+(\d+) points\)\.$/, [": done today (+$1 points).", "：今日已完成（+$1 分）。", ": أُنجز اليوم (+$1 نقاط)."]],
     [/^translittération : (.+)$/, ["transliteration: $1", "转写：$1", "النقحرة: $1"]],
     [/^Sens du hadith, dans une formulation simplifiée\. Les Quarante hadiths de l'imam an-Nawawî, n° (\d+)\. Rapporté par (.+?) ; recueils : (.+)\.$/, ["Meaning of the hadith, in a simplified wording. Imam an-Nawawī's Forty Hadiths, no. $1. Reported by $2; collections: $3.", "圣训大意（简化表述）。伊玛目努威《四十段圣训》第 $1 段。$2 传述；辑录于 $3。", "معنى الحديث بصياغة مبسَّطة. الأربعون النووية، رقم $1. رواه $2؛ أخرجه $3."]],
     [/^Lieu enregistré : (.+)$/, ["Location saved: $1", "地点已保存：$1", "تم حفظ الموقع: $1"]],
     [/^Lieu mis à jour : (.+)$/, ["Location updated: $1", "地点已更新：$1", "تم تحديث الموقع: $1"]],
     [/^Ajouter un à (.+)$/, ["Add one to $1", "为 $1 加一", "إضافة واحد إلى $1"]],
     [/^(.+) \(lieu par défaut\)$/, ["$1 (default location)", "$1（默认地点）", "$1 (الموقع الافتراضي)"]],
-    [/^(\d+) points par prière marquée\. Suivi privé, sur cet appareil\.$/, ["$1 points per prayer marked. Private, on this device.", "每记录一次礼拜得 $1 分。仅保存在本设备。", "$1 نقاط لكل صلاة مسجّلة. متابعة خاصة على هذا الجهاز."]],
     [/^C'est l'heure de la prière\.$/, ["It is time for prayer.", "礼拜时间到了。", "حان وقت الصلاة."]],
     [/^Tes objectifs du jour t'attendent\.$/, ["Today's goals are waiting for you.", "今日目标在等你。", "أهداف اليوم في انتظارك."]],
     [/^Ton verset du jour t'attend\.$/, ["Your verse of the day is waiting.", "今日经文在等你。", "آية اليوم في انتظارك."]],
@@ -2553,18 +2501,18 @@
     if (!v) return "";
     return '<div class="card"><div class="muted">' + esc(s.fr) + ', verset ' + a + '</div><div class="mushaf" style="margin-top:.5rem">' + esc(v[1]) + '</div>' + phonLine(sn, a, q) + '</div>';
   }
-  route(/^\/mediter(?:\/(\d+)\/(\d+))?$/, function (m) {
+  route(/^\/mediter(?:\/(\d+)\/(\d+))?$/, function (m, params) {
     return Promise.all([loadQ(), loadOpt()]).then(function (res0) {
-      var q = res0[0], sn, a, daily = false;
+      var q = res0[0], sn, a, MD = null;
       if (m[1]) { sn = +m[1]; a = +m[2]; }
-      else { var pool = versePool(q), L = loc(), t = ymd(Date.now(), L.tz); var idx = Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 864e5) % pool.length; sn = pool[idx][0]; a = pool[idx][1]; daily = true; }
-      var html = (daily ? '' : '<h3 style="margin-top:0">Verset choisi</h3>') + verseHTML(q, sn, a) + arSeulHTML() +
-        '<p class="muted">Ce verset est tiré des sourates courtes (91 à 114). Pour méditer un autre verset, ouvre-le dans « Réciter » puis touche « Méditer ».</p>' +
+      else if (CHEMIN.pret()) { MD = CHEMIN.mediterHTML(q, params && params.e); sn = 1; a = 1; } // le verset de l'étape ; celui du jour reste dans la routine
+      else { var dv0 = dailyVerse(q); sn = dv0.sn; a = dv0.a; }
+      var html = '<h3 style="margin-top:0">Verset choisi</h3>' + verseHTML(q, sn, a) + arSeulHTML() +
         '<label class="f" for="note">Ma méditation (enregistrée sur cet appareil)</label><textarea id="note" rows="5"></textarea>' +
         '<p><button class="btn" id="saveNote">Enregistrer</button></p>', jn = '<ul class="list" id="jl"></ul>';
-      var ex = '<a class="card plain-link gold" href="#/tafsir"><strong>Tafsir du jour</strong><div class="muted">Un passage du Coran, expliqué</div></a><div class="ggrid">' + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + gi("#/constellation", "star", "Ma constellation") + (isChild() ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>';
-      html = daily ? segs("mediter", [["Verset", html], ["Mon journal", jn], ["Explorer", ex]]) : html + '<h3>Mon journal</h3>' + jn;
-      return { title: "Méditer", html: html, back: daily ? null : "#/reciter", tab: "#/mediter", bind: function (r) {
+      var ex = '<a class="card plain-link gold" href="#/tafsir"><strong>Tafsir du jour</strong><div class="muted">Un passage du Coran, expliqué</div></a><div class="ggrid">' + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + gi("#/constellation", "star", "Mon ciel") + (isChild() ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>';
+      html = MD ? segs("mediter", [["Verset", MD.html], ["Mon journal", jn], ["Explorer", ex]]) : html + '<h3>Mon journal</h3>' + jn;
+      return { title: "Méditer", html: html, back: MD ? (params && params.e ? "#/parcours/" + params.e.replace(".", "/") : null) : "#/reciter", tab: "#/mediter", bind: function (r) {
         bindArSeul(r);
         function drawJ() {
           $("#jl", r).innerHTML = S.journal.slice().reverse().slice(0, 30).map(function (e) {
@@ -2573,8 +2521,9 @@
           }).join("") || '<li class="muted">Aucune entrée.</li>';
           $$("button[data-id]", r).forEach(function (b) { b.onclick = function () { S.journal = S.journal.filter(function (x) { return String(x.id) !== b.dataset.id; }); save(); drawJ(); }; });
         }
-        $("#saveNote", r).onclick = function () {
-          var v = $("#note", r).value.trim(); if (!v) return toast("Écrivez d'abord quelques mots.");
+        if (MD) CHEMIN.bindMediter(r, MD.t, function (v, s0, a0) { S.journal.push({ id: Date.now(), date: today(), s: s0, a: a0, text: v }); });
+        else $("#saveNote", r).onclick = function () {
+          var v = $("#note", r).value.trim(); if (!v) return toast("Écris d'abord quelques mots.");
           S.journal.push({ id: Date.now(), date: dayKey(ymd(Date.now(), loc().tz)), s: sn, a: a, text: v }); save(); $("#note", r).value = ""; toast("Enregistré."); drawJ();
         };
         drawJ();
@@ -2587,28 +2536,29 @@
   function addGrat(v) { S.gratitudes.push({ t: v, d: today() }); save(); }
   function txtDe(x) { return typeof x === "string" ? x : (x && typeof x.t === "string" ? x.t : ""); }
   // Aimer
-  route(/^\/aimer$/, function () {
-    var kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
-    var html = '<div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
+  route(/^\/aimer$/, function (m, params) { return loadOpt().then(function () {
+    var pe = (params && params.e) || "", kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
+    var html = CHEMIN.aimerHTML(pe) + '<div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
       '<div class="card"><h3>Mes invocations et intentions</h3><p class="muted">Écris tes propres invocations pour tes proches ou tes intentions. Elles restent privées sur ton appareil.</p><div class="row"><input type="text" id="ii" placeholder="Une invocation, une intention…" style="flex:1;min-width:180px"><button class="btn" id="ia">Ajouter</button></div><ul class="list" id="il" style="margin-top:.8rem"></ul></div>',
       par = '<div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
       '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>' +
       (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
       '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>',
       fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
-    return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), tab: "#/aimer", bind: function (r) {
+    return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), back: pe ? "#/parcours/" + pe.replace(".", "/") : null, tab: "#/aimer", bind: function (r) {
+      CHEMIN.bindAimer(r, pe);
       function list(key, ul) {
         $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span data-noi18n>' + esc(txtDe(t)) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
-      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); }
+      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); CHEMIN.ecrit(key); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
       $("#ia", r).onclick = function () { add("#ii", "intentions", "#il"); };
       $("#sh", r).onclick = function () { share("NÛR", tr("Je vous invite à découvrir NÛR, une application sans publicité pour lire le Coran et suivre les heures de prière.")); };
       if (deferredPrompt) { $("#install", r).hidden = false; $("#doInstall", r).onclick = function () { deferredPrompt.prompt(); deferredPrompt = null; $("#install", r).hidden = true; }; }
       list("gratitudes", "#gl"); list("intentions", "#il");
     } };
-  });
+  }); });
 
   // Prières et qibla
   var monthOpen = false, dayOff = 0, compassOn = false;
@@ -2683,10 +2633,10 @@
       '<details style="margin-top:.7rem"><summary>Ajustements en minutes (pour s\'aligner sur la mosquée locale)</summary>' + [["fajr", "Fajr"], ["sunrise", "Chourouq"], ["dhuhr", "Dhuhr"], ["asr", "ʿAsr"], ["maghrib", "Maghrib"], ["isha", "ʿIshâʾ"]].map(function (p) { return '<label class="f" for="o_' + p[0] + '">' + p[1] + '</label><input type="number" step="1" id="o_' + p[0] + '" data-o="' + p[0] + '" value="' + ((st.offsets && st.offsets[p[0]]) || 0) + '">'; }).join("") + '</details>' +
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
-      '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (privé, ' + PRI + ' points par prière)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
+      '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (suivi privé)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
       '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
-      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs, points et parcours du profil actif : stockés uniquement sur cet appareil.</p><p class="muted small">Le fichier exporté se lit sans mot de passe et contient tous les profils, journal compris : ne l\'envoie à personne.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
+      '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs et parcours du profil actif : stockés uniquement sur cet appareil.</p><p class="muted small">Le fichier exporté se lit sans mot de passe et contient tous les profils, journal compris : ne l\'envoie à personne.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
       '<div class="card"><h3>Hors ligne</h3><p id="offl" class="muted">Vérification…</p></div>';
     return { title: "Réglages", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       function setLoc(l) { S.settings.loc = l; save(); toast("Lieu enregistré : " + l.name); render(); }
@@ -2763,7 +2713,7 @@
         } else {
           html = '<h2>Transférer ma progression</h2>';
           if (raw) html += '<div class="callout warn">Cette progression est illisible. Recommence la copie depuis ton ancienne application.</div>';
-          if (TF.old && !(ios && seuilStandalone())) html += '<div class="card" id="tfGoC"><h3>Continuer sur nur-app.org</h3><p>Tes profils, tes points, ta lecture et ton journal te suivent. Rien n\'est effacé ici.</p><p><a class="btn" id="tfGo" href="' + esc(TF.home) + '">Ouvrir nur-app.org avec ma progression</a></p></div>';
+          if (TF.old && !(ios && seuilStandalone())) html += '<div class="card" id="tfGoC"><h3>Continuer sur nur-app.org</h3><p>Tes profils, tes étapes, ta lecture et ton journal te suivent. Rien n\'est effacé ici.</p><p><a class="btn" id="tfGo" href="' + esc(TF.home) + '">Ouvrir nur-app.org avec ma progression</a></p></div>';
           if (!TF.old) html += '<div class="card"><h3>Retrouver ma progression</h3><p>Colle ici le lien copié dans ton ancienne application, ou choisis un fichier de sauvegarde NÛR.</p><label class="f" for="tfIn">Lien copié</label><textarea id="tfIn" rows="3" autocomplete="off" spellcheck="false"></textarea>' +
             '<p class="row"><button class="btn" id="tfRd">Continuer</button><label class="btn alt" for="tfF" style="margin:0">Choisir un fichier</label><input type="file" id="tfF" accept="application/json,.json" hidden></p></div>';
           if (STORE.profiles.length) html += '<div class="card"><h3>Copier ma progression</h3><p>' + (ios || !TF.old ? 'Sur iPhone, l\'icône de l\'écran d\'accueil garde sa propre mémoire, séparée de Safari.' : 'Utile si NÛR est déjà installée depuis nur-app.org.') + '</p><ol class="plainol">' + (TF.old ? '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre nur-app.org dans ton navigateur et ajoute NÛR à ton écran d\'accueil.</li><li>Ouvre NÛR depuis cette nouvelle icône, touche « J\'ai déjà une progression NÛR » et colle.</li>' : '<li>Copie ta progression avec le bouton ci-dessous.</li>' + (iosWeb() ? IOS_PAS : '') + '<li>Ouvre NÛR depuis l\'icône, touche « J\'ai déjà une progression NÛR » et colle.</li>') + '</ol>' +
@@ -2900,7 +2850,7 @@
   }
   route(/^\/niveaux$/, function () {
     return loadQ().then(function (q) {
-      var html = '<h2>Repères de mémorisation</h2><div class="callout">Repères de mémorisation validés par l\'imam garant. Ils se calculent à partir des versets marqués comme mémorisés. Les points et les paliers se trouvent dans « Mon parcours ».</div>';
+      var html = '<h2>Repères de mémorisation</h2><div class="callout">Repères de mémorisation validés par l\'imam garant. Ils se calculent à partir des versets marqués comme mémorisés. Les paliers se trouvent dans « Apprendre ».</div>';
       var current = null;
       LEVELS.forEach(function (l) { var p = levelProgress(l, q); if (!current && (!p || p.pct < 100)) current = l.id; });
       html += LEVELS.map(function (l, i) {
@@ -2963,7 +2913,7 @@
 
   route(/^\/profils$/, function () {
     return guardParent(function () {
-      var html = '<h2>Profils</h2><p class="muted">Jusqu\'à ' + MAXP + ' profils sur cet appareil. Chacun garde ses points, sa lecture et son parcours.</p>';
+      var html = '<h2>Profils</h2><p class="muted">Jusqu\'à ' + MAXP + ' profils sur cet appareil. Chacun garde sa lecture et son parcours.</p>';
       html += STORE.profiles.map(function (p, i) {
         var act = p.id === STORE.active;
         return '<div class="card"><div class="row between"><div><strong>' + esc(p.nom || ("Profil " + (i + 1))) + '</strong><div class="muted">' + esc(TYPES[p.type] || "Adulte") + (p.age ? ", " + p.age + " ans" : "") + '</div></div>' +
@@ -2971,7 +2921,7 @@
           (act ? '' : '<button class="btn" data-use="' + p.id + '">Utiliser ce profil</button>') + (STORE.profiles.length > 1 ? '<button class="btn danger" data-del="' + p.id + '">Supprimer</button>' : '') + '</p></div>';
       }).join("");
       html += STORE.profiles.length < MAXP ? '<p><a class="btn alt" href="#/profils/nouveau">Ajouter un profil</a></p>' : '<p class="muted">Le nombre maximal de profils est atteint.</p>';
-      html += '<p class="muted">Quitter un profil enfant, ouvrir ses réglages ou valider ses paliers demande le code parental.</p>';
+      html += '<p class="muted">Quitter un profil enfant ou ouvrir ses réglages demande le code parental.</p>';
       return { title: "Profils", html: html, back: "#/profil", tab: "#/", bind: function (r) {
         $$("[data-use]", r).forEach(function (b) { b.onclick = function () { switchProfile(b.dataset.use); toast("Profil changé."); location.hash = "#/"; }; });
         $$("[data-del]", r).forEach(function (b) { b.onclick = async function () {
@@ -3008,7 +2958,7 @@
       var html = e <= 4 ? '<div class="prog"><div class="bar"><i style="width:' + Math.round(pos * 100 / AS.length) + '%"></i></div><span class="muted">' + pos + ' / ' + AS.length + '</span></div>' : '';
       var doneNote = done ? '<div class="callout">Objectif déjà validé aujourd\'hui.</div>' : '';
       function nav(lbl) { return '<p class="row">' + (done ? '<a class="btn" href="' + nextHref + '">Suivant</a>' : '<button class="btn" id="ok">' + lbl + '</button><a class="btn alt" href="' + nextHref + '">Passer</a>') + '</p>'; }
-      function give() { var p = award(key); toast(p ? "+" + p + " points" : "Objectif validé."); location.hash = nextHref; }
+      function give() { award(key); toast("Objectif validé."); location.hash = nextHref; }
       function validate(r, before) { var b = $("#ok", r); if (b) b.onclick = function () { if (before) before(); give(); }; }
       if (e === 1) {
         var nx = done ? [] : kNext(q, S.settings.dose || 5);
@@ -3057,10 +3007,10 @@
         bind = function (r) { validate(r); };
       } else {
         var n5 = 0, NA = AS.length; AS.forEach(function (o) { if (d.f[o[0]]) n5++; });
-        html += '<h2>Bilan du jour</h2><div class="card"><p class="big" style="font-size:var(--t-2xl)">' + n5 + ' objectif' + (n5 > 1 ? "s" : "") + ' sur ' + NA + '</p><p>' + d.p + ' points de pratique aujourd\'hui (plafond quotidien : ' + CAP + ').</p>' + weekHTML() +
-          '<p class="muted" style="margin-top:.8rem">Les points sont privés : ni classement, ni pénalité. Ce qui compte, c\'est la régularité.</p></div>' +
+        html += '<h2>Bilan du jour</h2><div class="card"><p class="big" style="font-size:var(--t-2xl)">' + n5 + ' objectif' + (n5 > 1 ? "s" : "") + ' sur ' + NA + '</p>' + weekHTML() +
+          '<p class="muted" style="margin-top:.8rem">Aucune série à tenir : ce qui compte, c\'est de revenir.</p></div>' +
           (n5 < NA ? '<p class="row"><a class="btn" href="#/jour?e=' + firstPos(d) + '">Reprendre mes objectifs</a></p>' : '<p>À demain, si Dieu le veut.</p>') +
-          '<p class="row"><a class="btn' + (n5 < NA ? " alt" : "") + '" href="#/parcours">Continuer mon parcours</a><a class="btn alt" href="#/">Retour à l\'accueil</a></p>';
+          '<p class="row"><a class="btn' + (n5 < NA ? " alt" : "") + '" href="#/apprendre">Continuer mon parcours</a><a class="btn alt" href="#/">Retour à l\'accueil</a></p>';
       }
       return { title: "Objectifs du jour", html: html, back: "#/", tab: "#/", bind: bind };
     });
@@ -3075,7 +3025,7 @@
         '<p class="row"><a class="btn" href="#/jour?k=lecture">Lecture du jour</a><a class="btn alt" href="#/reciter">Choisir une sourate</a></p></div>' +
         '<div class="card"><h3>Réglage de la lecture du jour</h3><label class="f" for="kd">Nombre de versets par jour</label><select id="kd">' + [3, 5, 10, 20].map(function (n) { return '<option value="' + n + '"' + (dose === n ? " selected" : "") + '>' + n + ' versets</option>'; }).join("") + '</select>' +
         '<label class="f" for="km">Ordre de lecture</label><select id="km"><option value="debutant"' + (mode === "debutant" ? " selected" : "") + '>Débutant : Al-Fâtiha et sourates courtes d\'abord</option><option value="mushaf"' + (mode === "mushaf" ? " selected" : "") + '>Ordre du Coran, de la sourate 1 à la sourate 114</option></select>' +
-        '<p class="muted">La lecture du jour rapporte ' + PTS.lecture + ' points, une fois par jour. Dans le lecteur, le bouton « Marquer lu » fait aussi avancer le khatm.</p></div>';
+        '<p class="muted">Dans le lecteur, le bouton « Marquer lu » fait aussi avancer le khatm.</p></div>';
       var prog = q.suras.filter(function (s) { return kRead(s.n).length > 0; });
       html += '<h3>Sourates commencées</h3><ul class="list">' + (prog.map(function (s) {
         var n = Math.min(kRead(s.n).length, s.v.length);
@@ -3085,7 +3035,7 @@
         $("#kd", r).onchange = function (ev) { S.settings.dose = +ev.target.value; save(); toast("Réglage enregistré."); };
         $("#km", r).onchange = function (ev) { S.settings.lecture = ev.target.value; save(); toast("Réglage enregistré."); };
         $("#kr", r).onclick = async function () {
-          if (!(await askOk("Remettre la progression du khatm à zéro ? Les points acquis sont conservés."))) return;
+          if (!(await askOk("Remettre la progression du khatm à zéro ? Les étoiles de ton chemin restent allumées."))) return;
           (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Khatm remis à zéro."); render(); });
         };
       } };
@@ -3098,96 +3048,17 @@
     for (var i = 0; i < pal.etapes.length; i++) if (pal.etapes[i].n === n) return { pal: pal, et: pal.etapes[i] };
     return null;
   }
+  /* v2.21 : le chemin (étapes, quiz, badge, ciel, rencontres, palier Étoile) vit dans chemin.js ; il relie les cinq onglets */
+  CHEMIN = window.NurChemin({ $: $, $$: $$, S: function () { return S; }, OPT: function () { return OPT; }, Q: function () { return Q; }, NOTE_VALIDATION: NOTE_VALIDATION, NOTE_PHON: NOTE_PHON, LETTERS: LETTERS, ORDER: ORDER,
+    route: route, esc: esc, tr: tr, i18n: i18n, octo: octo, segs: segs, toast: toast, onLeave: onLeave, navReplace: navReplace, curH: curH, render: render, save: save, loadQ: loadQ, loadOpt: loadOpt,
+    today: today, ymd: ymd, addDays: addDays, dayKey: dayKey, dayRec: dayRec, dayIndex: dayIndex, timesFor: timesFor, loc: loc, fmtT: fmtT, fPause: fPause, suivi: suivi, court: court, isChild: isChild, togglePrayer: togglePrayer, award: award, addStar: addStar, stars: stars, constSVG: constSVG, addGrat: addGrat,
+    kRead: kRead, kMark: kMark, creditReading: creditReading, paliers: paliers, palById: palById, curPalier: curPalier, phonLine: phonLine, basmalaHTML: basmalaHTML, motsHTML: motsHTML, arSeulHTML: arSeulHTML, bindArSeul: bindArSeul, playVerse: playVerse });
   var NO_PARCOURS = { title: "Mon parcours", html: '<div class="callout warn">Le parcours n\'a pas pu être chargé : une connexion est nécessaire au premier chargement.</div><p><a class="btn" href="#/">Retour à l\'accueil</a></p>', back: "#/apprendre", tab: "#/apprendre" };
-  function lockedView(back) { return { title: "Mon parcours", html: '<div class="callout">Cette partie s\'ouvrira quand la précédente sera terminée. Rien ne presse.</div><p><a class="btn" href="' + back + '">Retour</a></p>', back: back, tab: "#/apprendre" }; }
-
-  route(/^\/parcours$/, function () {
-    return loadOpt().then(function (opt) {
-      if (!opt.parcours) return NO_PARCOURS;
-      if (!S.parcours.opened) { S.parcours.opened = today(); save(); }
-      var st = parcoursNow(opt), pal = st.pal, kid = isChild(), seuil = pal.seuil || 0, pct = seuil ? Math.min(100, Math.round(100 * st.pts / seuil)) : 0;
-      var html = '<h2>Mon parcours</h2><div class="card"><div class="row between"><h3 style="margin:0">Palier : ' + esc(pal.nom) + '</h3>' + (seuil ? '<span class="pill">' + st.pts + ' / ' + seuil + ' points</span>' : '') + '</div>' +
-        (pal.but ? '<p>' + esc(pal.but) + '</p>' : '') + (seuil ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
-        '<p class="muted" style="margin-top:.6rem">Leçons et quiz : ' + lessonPts(opt) + ' · Objectifs du jour : ' + (S.pts.pratique || 0) + ' · Prières : ' + (S.pts.prieres || 0) + '</p>' +
-        (kid ? '' : '<p class="muted">Parcours ouvert le ' + esc(S.parcours.opened.split("-").reverse().join("/")) + ' · temps passé dans NÛR : ' + durTxt(S.temps) + ' (pour information seulement).</p>') + '</div>';
-      if (pal.etapes) {
-        html += '<h3>Les étapes</h3><ul class="list">' + pal.etapes.map(function (et) {
-          var s = etapeState(pal.id, et), open = true, cs = etapeConseil(pal, et.n);
-          var sub = s.complete ? "Étape terminée" : (s.lec + " / " + s.tot + " leçons · quiz " + (s.quiz ? "réussi" : "à faire"));
-          return '<li class="' + (open ? "" : "locked") + '"><a href="#/parcours/' + pal.id + '/' + et.n + '"><span class="badge">' + (s.complete ? "✓" : et.n) + '</span><span class="nm">' + esc(et.titre) + '<small>' + esc(sub) + '</small>' + (!s.complete && !cs ? '<small class="cons">Conseillée après l\'étape ' + (et.n - 1) + '</small>' : '') + '</span></a></li>';
-        }).join("") + '</ul>';
-        var c1 = st.done === st.tot, c2 = st.pts >= seuil;
-        html += '<div class="card"><h3>Passer au palier suivant</h3><ul class="plain"><li>' + (c1 ? "✓" : "○") + ' Toutes les étapes terminées : ' + st.done + ' / ' + st.tot + '</li><li>' + (c2 ? "✓" : "○") + ' Seuil de points atteint : ' + st.pts + ' / ' + seuil + '</li><li>○ Validation orale auprès d\'un imam ou d\'un cheikh, déclarée ci-dessous</li></ul>';
-        if (c1 && c2) html += '<label class="chk" style="margin-top:.6rem"><input type="checkbox" id="dcl"> Je déclare avoir validé ce palier oralement auprès d\'un imam ou d\'un cheikh.</label>' +
-          '<label class="f" for="dim">Nom de l\'imam ou du cheikh (facultatif)</label><input type="text" id="dim" maxlength="60" autocomplete="off"><p class="row" style="margin-top:.8rem"><button class="btn" id="dgo">Déclarer le palier</button></p>' +
-          (kid ? '<p class="muted">Pour un profil enfant, le code parental est demandé.</p>' : '');
-        else html += '<p class="muted">La déclaration s\'ouvrira lorsque les deux premières conditions seront remplies. Les points manquants se gagnent avec les objectifs du jour.</p>';
-        html += '</div>';
-      } else html += '<div class="callout">' + esc(pal.etat || "Contenu en préparation.") + '</div>';
-      html += '<h3>Les paliers</h3>' + paliers(opt).map(function (p) {
-        var dc = S.parcours.declared[p.id], cur = p.id === pal.id, titres = p.titres || (p.etapes || []).map(function (x) { return x.titre; });
-        return '<details class="card"' + (cur ? " open" : "") + '><summary><strong>' + esc(p.nom) + '</strong>' + (p.repere ? ' <span class="muted">(' + esc(p.repere) + ')</span>' : '') + ' <span class="pill">' + (dc ? "déclaré le " + esc(dc.date.split("-").reverse().join("/")) : (cur ? "en cours" : (p.seuil ? p.seuil + " points" : "à venir"))) + '</span></summary>' +
-          (p.etat ? '<p class="muted">' + esc(p.etat) + '</p>' : '') + (p.etapes && p.etapes.length ? '<ol class="etl">' + p.etapes.map(function (e) { var se = etapeState(p.id, e); return '<li><a class="' + (se.complete ? "done" : "") + '" href="#/parcours/' + p.id + '/' + e.n + '"><span class="badge">' + (se.complete ? "✓" : e.n) + '</span><span class="nm"><b>' + esc(e.titre) + '</b><small>' + se.lec + ' / ' + se.tot + ' leçons</small></span></a></li>'; }).join("") + '</ol>' : (titres.length ? '<ol>' + titres.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ol><p class="muted small">Contenu en préparation.</p>' : '')) + '</details>';
-      }).join("");
-      html += '<div class="callout">Les points sont privés : ni classement, ni pénalité. Les quiz se reprennent à volonté. ' + esc(opt.parcours.note || "") + '</div>';
-      return { title: "Mon parcours", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
-        var go = $("#dgo", r);
-        if (go) go.onclick = function () {
-          if (!$("#dcl", r).checked) return toast("Coche d'abord la déclaration.");
-          var nom = $("#dim", r).value.trim().slice(0, 60);
-          (kid ? askPin("Code parental (validation par l'adulte)") : Promise.resolve(true)).then(function (ok) {
-            if (!ok) return;
-            S.parcours.declared[pal.id] = { date: today(), imam: nom }; S.parcours.base = totalPts(opt); save();
-            toast("Palier " + pal.nom + " déclaré."); render();
-          });
-        };
-      } };
-    });
-  });
-
-  var lastQuiz = null;
-  route(/^\/parcours\/([a-z]+)\/(\d+)\/quiz$/, function (m) {
-    return loadOpt().then(function (opt) {
-      var x = opt.parcours && etapeOf(opt, m[1], +m[2]); if (!x) return NO_PARCOURS;
-      var pal = x.pal, et = x.et, back = "#/parcours/" + pal.id + "/" + et.n, key = pal.id + "." + et.n, B = bareme(opt), s = etapeState(pal.id, et);
-      if (!etapeOpen(pal, et.n) || s.lec < s.tot) return lockedView(back);
-      var res = lastQuiz && lastQuiz.key === key ? lastQuiz : null;
-      var html = '<h2>Quiz : ' + esc(et.titre) + '</h2>';
-      if (res) html += '<div class="callout' + (res.ok ? "" : " warn") + '"><strong>' + res.good + ' bonne' + (res.good > 1 ? "s" : "") + ' réponse' + (res.good > 1 ? "s" : "") + ' sur ' + et.quiz.length + ' (' + res.pct + ' %).</strong> ' +
-        (res.ok ? "Quiz réussi." + (res.gain ? " +" + res.gain + " points." : "") : "Il faut " + B.quiz_seuil + " % pour valider. Le quiz se reprend à volonté, sans pénalité.") + '</div>';
-      else html += '<p class="muted">' + et.quiz.length + ' questions. Il faut ' + B.quiz_seuil + ' % de bonnes réponses. Le quiz se reprend à volonté, sans pénalité.</p>';
-      html += '<form class="qz" id="qf">' + et.quiz.map(function (qq, i) {
-        return '<fieldset><legend>' + (i + 1) + '. ' + esc(qq.q) + '</legend>' + qq.c.map(function (c, j) {
-          var mark = "";
-          if (res) { if (j === qq.r) mark = ' <span class="ok">bonne réponse</span>'; else if (res.ans[i] === j) mark = ' <span class="ko">ta réponse</span>'; }
-          return '<label><input type="radio" name="q' + i + '" value="' + j + '"' + (res ? (res.ans[i] === j ? " checked" : "") + " disabled" : "") + '> <span>' + esc(c) + mark + '</span></label>';
-        }).join("") + '</fieldset>';
-      }).join("") + '</form>';
-      var nxt = (pal.etapes || []).filter(function (e) { return e.n === et.n + 1; })[0];
-      if (res && res.good === et.quiz.length) html += '<p><a class="btn big" id="qnext" href="' + (nxt ? "#/parcours/" + pal.id + "/" + nxt.n : "#/parcours") + '">Suivant ' + ICO.arrow + '</a></p>';
-      html += res ? '<p class="row">' + (res.ok ? '<a class="btn" href="#/parcours">Retour au parcours</a>' : '<button class="btn" id="again">Recommencer le quiz</button>') + '<a class="btn alt" href="' + back + '">Retour à l\'étape</a>' + (res.ok ? '<button class="btn alt" id="again">Refaire le quiz</button>' : '') + '</p>' :
-        '<p class="row"><button class="btn" id="send">Valider mes réponses</button><a class="btn alt" href="' + back + '">Retour à l\'étape</a></p>';
-      return { title: "Quiz", html: html, back: back, tab: "#/apprendre", bind: function (r) {
-        var ag = $("#again", r); if (ag) ag.onclick = function () { lastQuiz = null; render(); $("#main").scrollTop = 0; };
-        var sd = $("#send", r);
-        if (sd) sd.onclick = function () {
-          var ans = [], good = 0, miss = false;
-          et.quiz.forEach(function (qq, i) { var c = $('input[name="q' + i + '"]:checked', r); if (!c) miss = true; else { ans[i] = +c.value; if (+c.value === qq.r) good++; } });
-          if (miss) return toast("Réponds à toutes les questions.");
-          var pct = Math.round(100 * good / et.quiz.length), ok = pct >= B.quiz_seuil, prev = S.parcours.quiz[key] || { ok: false, best: 0 }, gain = ok && !prev.ok ? B.quiz : 0;
-          S.parcours.quiz[key] = { ok: prev.ok || ok, best: Math.max(prev.best || 0, pct) }; save();
-          lastQuiz = { key: key, ans: ans, good: good, pct: pct, ok: ok, gain: gain }; render(); $("#main").scrollTop = 0;
-        };
-      } };
-    });
-  });
-
   var fi = { key: null, i: 0, flip: false };
   route(/^\/parcours\/([a-z]+)\/(\d+)\/fiches$/, function (m) {
     return loadOpt().then(function (opt) {
       var x = opt.parcours && etapeOf(opt, m[1], +m[2]); if (!x) return NO_PARCOURS;
       var pal = x.pal, et = x.et, back = "#/parcours/" + pal.id + "/" + et.n, key = pal.id + "." + et.n, cards = [];
-      if (!etapeOpen(pal, et.n)) return lockedView("#/parcours");
       et.lecons.forEach(function (l) {
         (l.mots || []).forEach(function (w) { cards.push({ a: w.ar, b: w.ph, c: "translittération : " + w.tr, d: w.fr }); });
         if (l.lettres) LETTERS.slice(l.lettres[0], l.lettres[1]).forEach(function (t) { cards.push({ a: t[0], b: t[1], c: "son : " + t[2], d: t[3] }); });
@@ -3208,56 +3079,7 @@
     });
   });
 
-  route(/^\/parcours\/([a-z]+)\/(\d+)\/(\d+)$/, function (m) {
-    return Promise.all([loadQ(), loadOpt()]).then(function (res) {
-      var q = res[0], opt = res[1], x = opt.parcours && etapeOf(opt, m[1], +m[2]); if (!x) return NO_PARCOURS;
-      var pal = x.pal, et = x.et, li = +m[3], lc = et.lecons[li - 1], back = "#/parcours/" + pal.id + "/" + et.n, B = bareme(opt);
-      if (!lc) return NO_PARCOURS;
-      var key = pal.id + "." + et.n + "." + li, done = !!S.parcours.lecons[key];
-      if (!lc) return lockedView(back);
-      var nextHref = li < et.lecons.length ? back + "/" + (li + 1) : back;
-      var html = '<p class="muted">Étape ' + et.n + ' · leçon ' + li + ' sur ' + et.lecons.length + '</p><div class="lesson"><h2>' + esc(lc.titre) + '</h2>' + lc.texte.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join("");
-      if (lc.lettres) html += '<div class="lgrid">' + LETTERS.slice(lc.lettres[0], lc.lettres[1]).map(function (l, i) {
-        return '<div class="lcard"><div class="lg ar" lang="ar">' + l[0] + '</div><div><strong>' + esc(l[1]) + '</strong> <span class="pill">' + esc(l[2]) + '</span><div class="muted">' + esc(l[3]) + '</div></div><button class="ib" data-say="' + (lc.lettres[0] + i) + '" aria-label="Écouter la lettre ' + esc(l[1]) + '">▶</button></div>';
-      }).join("") + '</div>';
-      if (lc.versets) {
-        var sv = q.byN[lc.versets.s];
-        html += '<div class="card">' + lc.versets.a.map(function (a, k) {
-          var v = sv.v.filter(function (z) { return z[0] === a; })[0];
-          return '<div class="vline"><div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v ? v[1] : "") + '</div>' + phonLine(sv.n, a, q) + '<div class="trfr">' + esc(lc.versets.sens[k] || "") + '</div></div>';
-        }).join("") + '</div>' + arSeulHTML() + '<p class="muted"><span>Texte : riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + NOTE_PHON + '</span> <span>Le sens en français est une formulation approchée, rédigée pour NÛR.</span></p>';
-      }
-      html += motsHTML(lc.mots) + (lc.source ? '<p class="muted">Source : ' + esc(lc.source) + '</p>' : '') + '<div class="callout"><strong>À retenir.</strong> ' + esc(lc.retenir || "") + '</div>' +
-        (lc.lien ? '<p><a class="btn alt" href="' + esc(lc.lien.href) + '">' + esc(lc.lien.txt) + '</a></p>' : '') + '</div>' + (pal.id === "cheikh" ? "" : NOTE_VALIDATION) +
-        '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p>' +
-        '<p class="row">' + (done ? '<a class="btn" href="' + nextHref + '">' + (li < et.lecons.length ? "Leçon suivante" : "Retour à l'étape") + '</a><span class="pill">Leçon terminée</span>' : '<button class="btn" id="fin">J\'ai compris : leçon terminée</button>') + '<a class="btn alt" href="' + back + '">Retour à l\'étape</a></p>';
-      return { title: "Leçon", html: html, back: back, tab: "#/apprendre", bind: function (r) {
-        var f = $("#fin", r); bindArSeul(r);
-        if (f) f.onclick = function () { S.parcours.lecons[key] = today(); save(); toast("+" + B.lecon + " points"); location.hash = nextHref; };
-      } };
-    });
-  });
-
-  route(/^\/parcours\/([a-z]+)\/(\d+)$/, function (m) {
-    return loadOpt().then(function (opt) {
-      var x = opt.parcours && etapeOf(opt, m[1], +m[2]); if (!x) return NO_PARCOURS;
-      var pal = x.pal, et = x.et, s = etapeState(pal.id, et), base = "#/parcours/" + pal.id + "/" + et.n, B = bareme(opt);
-      if (!etapeOpen(pal, et.n)) return lockedView("#/parcours");
-      var html = '<p class="muted">' + esc(pal.nom) + ' · étape ' + et.n + ' sur ' + pal.etapes.length + '</p><h2>' + esc(et.titre) + '</h2><p>' + esc(et.resume || "") + '</p>' +
-        '<h3>Les leçons</h3><ul class="list">' + et.lecons.map(function (l, i) {
-          var dn = !!S.parcours.lecons[pal.id + "." + et.n + "." + (i + 1)], open = true;
-          return '<li class="' + (open ? "" : "locked") + '"><a href="' + base + '/' + (i + 1) + '"><span class="badge">' + (dn ? "✓" : (i + 1)) + '</span><span class="nm">' + esc(l.titre) + '<small>' + (dn ? "Terminée" : (open ? "+" + B.lecon + " points" : "S'ouvre après la leçon précédente")) + '</small></span></a></li>';
-        }).join("") + '</ul>' +
-        '<h3>Le quiz</h3><div class="card"><p>' + (s.quiz ? "Quiz réussi" + (s.best != null ? " (meilleur résultat : " + s.best + " %)." : ".") : (s.lec < s.tot ? "Le quiz s'ouvre quand les " + s.tot + " leçons sont terminées." : "Les leçons sont terminées : le quiz est ouvert." + (s.best != null ? " Meilleur résultat : " + s.best + " %." : ""))) + '</p>' +
-        '<p class="row">' + (s.lec === s.tot ? '<a class="btn' + (s.quiz ? " alt" : "") + '" href="' + base + '/quiz">' + (s.quiz ? "Refaire le quiz" : "Passer le quiz (+" + B.quiz + " points)") + '</a>' : '') + '<a class="btn alt" href="' + base + '/fiches">Fiches de révision</a></p></div>';
-      if (s.complete) {
-        var nx = etapeOf(opt, pal.id, et.n + 1);
-        html += '<div class="callout">Étape terminée. ' + (nx ? "L'étape suivante est ouverte." : "Toutes les étapes de ce palier sont terminées.") + '</div><p><a class="btn" href="' + (nx ? "#/parcours/" + pal.id + "/" + (et.n + 1) : "#/parcours") + '">' + (nx ? "Étape suivante : " + esc(nx.et.titre) : "Voir mon palier") + '</a></p>';
-      }
-      return { title: "Étape " + et.n, html: html, back: "#/parcours", tab: "#/apprendre" };
-    });
-  });
-  route(/^\/offres$/, function () { navReplace("#/parcours"); return { title: "NÛR", html: "" }; });
+  route(/^\/offres$/, function () { navReplace("#/apprendre"); return { title: "NÛR", html: "" }; });
 
   /* ------------------------------------------------------------ routeur */
   var deferredPrompt = null;
@@ -3267,11 +3089,10 @@
   function drawPts(hide) {
     var el = $("#pts"); if (!el) return;
     if (hide || !STORE.active) { el.hidden = true; return; }
-    loadOpt().then(function (opt) {
-      var st = opt.parcours ? parcoursNow(opt) : null;
-      el.textContent = totalPts(opt) + " pts" + (st ? " · " + st.pal.nom : "");
-      el.setAttribute("aria-label", "Mes points : " + totalPts(opt) + (st ? ", palier " + st.pal.nom : "") + ". Ouvrir mon parcours.");
-      el.hidden = false;
+    loadOpt().then(function () {
+      var e = CHEMIN.entete(); if (!e) { el.hidden = true; return; }
+      el.innerHTML = e.html; el.setAttribute("aria-label", e.label); el.hidden = false;
+      $$("#tabs a").forEach(function (a) { var on = a.getAttribute("href") === e.onglet && !a.hasAttribute("aria-current"), i = $("i.pas", a); if (on && !i) { i = document.createElement("i"); i.className = "pas"; i.setAttribute("aria-hidden", "true"); a.appendChild(i); } else if (!on && i) i.remove(); });
     }).catch(function () { el.hidden = true; });
   }
   /* ================================================================ v2.10 : glisser au doigt entre les cinq onglets.
