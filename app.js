@@ -6,14 +6,14 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.6";
+  var VERSION = "2.24.7";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
   /* ------------------------------------------------------------ état persistant */
   function DEF() {
     return {
-      settings: { method: "MWL", theme: "dark", look: 20, fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant" },
+      settings: { method: "MWL", theme: "dark", look: 20, fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant", maroc5: 1 },
       last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0, kidStars: 0,
       tidj: { items: [], log: {} },
       days: {}, pts: { pratique: 0, prieres: 0 }, khatm: { read: {}, since: null },
@@ -51,6 +51,8 @@
     var d = merge(DEF(), o);
     var os = o.settings || {};
     if (!os.look) { d.settings.look = 20; if (!os.theme || os.theme === "light") d.settings.theme = "dark"; if (STORE.onboarded) d.settings.lookNote = 1; }
+    /* v2.24.7 : la méthode du Maroc compte elle-même cinq minutes au Dhuhr et au Maghrib ; une heure déjà ajustée à la main reste où elle était */
+    if (!os.maroc5 && d.settings.method === "MAROC") ["dhuhr", "maghrib"].forEach(function (k) { if (d.settings.offsets[k]) d.settings.offsets[k] -= 5; });
     return d;
   }
   var S = curData(), lastRaw = null;
