@@ -1,7 +1,7 @@
 /* NÛR — service worker : fonctionnement hors ligne (cache de l'application, du texte et de la police). */
-const VERSION = "nur-v2.20.7";
+const VERSION = "nur-v2.21.0";
 const SHELL = [
-  "./", "./index.html", "./styles.css", "./app.js", "./prayer.js", "./hegire.js", "./translit.js", "./contenus.js", "./transfert.js", "./passage.html", "./passage.js", "./presence.js", "./seuil.js", "./seuil.css", "./fonts/kufam.woff2", "./fonts/kufam-ext.woff2", "./fonts/kufam-ar.woff2", "./fonts/manrope.woff2", "./fonts/manrope-ext.woff2", "./manifest.webmanifest",
+  "./", "./index.html", "./styles.css", "./app.js", "./prayer.js", "./hegire.js", "./translit.js", "./contenus.js", "./transfert.js", "./durer.js", "./feuille.css", "./passage.html", "./passage.js", "./presence.js", "./seuil.js", "./seuil.css", "./fonts/kufam.woff2", "./fonts/kufam-ext.woff2", "./fonts/kufam-ar.woff2", "./fonts/manrope.woff2", "./fonts/manrope-ext.woff2", "./manifest.webmanifest",
   "./tafsir/index.json", "./tafsir/01.json", "./tafsir/02.json", "./tafsir/03.json", "./tafsir/04.json", "./tafsir/05.json", "./tafsir/06.json", "./tafsir/07.json", "./tafsir/08.json", "./tafsir/09.json", "./tafsir/10.json", "./tafsir/11.json", "./tafsir/12.json", "./tafsir/hegire.json",
   "./quran.json", "./phonetique.json", "./parcours.json", "./quotidien.json", "./config.json", "./traduction-fr.json", "./KFGQPC-Warsh-Uthmanic.ttf", "./icon-192.png", "./logo.svg", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./img/ill-calendrier.svg", "./img/ill-cartes.svg", "./img/ill-dhikr.svg", "./img/ill-ecoles.svg", "./img/ill-enfant.svg", "./img/ill-femme.svg", "./img/ill-jeune.svg", "./img/ill-kaaba.svg", "./img/ill-lanterne.svg", "./img/ill-mediter.svg", "./img/ill-nouveau.svg", "./img/ill-parcours.svg", "./img/ill-quran.svg", "./img/ill-tafsir.svg", "./img/ill-tidjaniya.svg", "./img/ill-wudu.svg", "./img/ill-zakat.svg", "./img/transfert.svg"
 ];

@@ -5,8 +5,8 @@
 (function () {
   "use strict";
   var MAX = 6e6, MAXLINK = 2e5, SKEY = "nur:transfert";
-  var OLD = /\.github\.io$/i.test(location.hostname);
-  var HOME = OLD ? "https://nur-app.org/" : location.origin + location.pathname.replace(/[^\/]*$/, "");
+  var OLD = /\.github\.io$/i.test(location.hostname), COPIE = !!window.__NUR_COPIE;
+  var HOME = OLD || COPIE ? "https://nur-app.org/" : location.origin + location.pathname.replace(/[^\/]*$/, "");
 
   /* ------------------------------------------------------------ codage */
   function b64(u8) {
@@ -50,7 +50,7 @@
   }
 
   /* ------------------------------------------------------------ filtrage */
-  var BAD = /[<>"'`&\\]/, FREE = { text: 1, name: 1, imam: 1 }, FREEROOT = { gratitudes: 1, intentions: 1 };
+  var BAD = /[<>"'`&\\]/, FREE = { text: 1, name: 1, imam: 1 }, FREEROOT = { gratitudes: 1, intentions: 1, carnet: 1 };
   function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
   /* copie de valeurs simples : les textes libres (affichés échappés par l'application) sont gardés tels quels,
      toute autre chaîne ou clé contenant un caractère de balisage est écartée */
@@ -97,6 +97,7 @@
     if (o.rev) keep(o.rev, function (x) { return isObj(x) && typeof x.d === "string"; });
     if (o.bookmarks) o.bookmarks = o.bookmarks.filter(function (x) { return /^\d+:\d+$/.test(x); });
     if (o.journal) o.journal = o.journal.filter(isObj);
+    if (o.carnet !== undefined) o.carnet = Array.isArray(o.carnet) ? o.carnet.filter(function (c) { return isObj(c) && /^c[a-z0-9]{1,20}$/.test(c.id) && /^\d{4}-\d\d-\d\d$/.test(c.d) && ["pour", "de", "inv", "mots"].every(function (k) { return typeof c[k] === "string"; }) && ["s", "a"].every(function (k) { return typeof c[k] === "number" && c[k] >= 0 && c[k] <= 286 && c[k] % 1 === 0; }) && c.s <= 114; }) : [];
     if (o.tidj && o.tidj.items) o.tidj.items = o.tidj.items.filter(isObj);
     if (o.tidj && o.tidj.log) keep(o.tidj.log, isObj);
     var s = o.settings;
