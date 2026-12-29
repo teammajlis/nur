@@ -192,6 +192,20 @@ window.NurChemin = function (A) {
       "<b>" + (dec ? "Badge obtenu" : "Quiz de passage") + "</b><small>" + (dec ? "Le palier suivant est ouvert." : suiv) + "</small>" + (op || dec ? "" : "<small>Tu connais déjà ce palier ? Passe-le tout de suite.</small>") + "</a>";
   }
 
+  /* v2.24.0 : la hauteur de chaque étape suit son texte ; agrandi, il ne recouvre plus l'étape suivante */
+  function poseChemin(r) {
+    var ch = $(".chm", r); if (!ch) return;
+    function pose() {
+      if (!ch.isConnected) return;
+      var E1 = $$(".et", ch), P = $$("svg path", ch).slice(0, E1.length), V = $("svg", ch), y = 12, C1 = E1.map(function (a) { var h = a.offsetHeight, k = Math.max(84, h + 20), c = y + k / 2 - 14; a.style.top = Math.round(c - h / 2) + "px"; y += k; return Math.round(c); }), H = y + 84;
+      if (V.getAttribute("viewBox") === "0 0 100 " + H && ch.dataset.p === C1.join()) return;
+      ch.dataset.p = C1.join(); ch.style.height = H + "px"; V.setAttribute("viewBox", "0 0 100 " + H);
+      P.forEach(function (p, i) { var m = p.getAttribute("d").match(/[\d.]+/g); p.setAttribute("d", "M" + m[0] + " " + C1[i] + "L" + m[2] + " " + (i + 1 < C1.length ? C1[i + 1] : H - 40)); });
+    }
+    pose(); if (!window.ResizeObserver) return;
+    var o = new ResizeObserver(pose); o.observe(ch); $$(".et", ch).forEach(function (a) { o.observe(a); }); A.onLeave(function () { o.disconnect(); });
+  }
+
   /* ---------------------------------------------------------------- une étape */
   var NOP = { title: "Mon parcours", html: '<div class="callout warn">Le parcours n\'a pas pu être chargé : une connexion est nécessaire au premier chargement.</div><p><a class="btn" href="#/">Retour à l\'accueil</a></p>', back: "#/apprendre", tab: "#/apprendre" };
   route(/^\/parcours$/, function () { A.navReplace("#/apprendre"); return { title: "Apprendre", html: "" }; });
@@ -484,5 +498,5 @@ window.NurChemin = function (A) {
     if (!pret()) return null; var p = palier(), et = p.id === "cheikh", n = et ? stCur() : allum(p.id).length, t = et ? 8 : p.etapes.length, s = suite();
     return { html: miniFig(24) + "<span data-noi18n>" + n + " / " + t + "</span>", label: tr("Mon ciel") + ", " + tr(p.nom) + " : " + n + " / " + t, onglet: s && s.o !== "#/" ? s.o : "" };
   }
-  return { fil: fil, rdv: rdv, etapeHTML: etapeHTML, bindTour: bindTour, cielHTML: cielHTML, cheminHTML: cheminHTML, mediterHTML: mediterHTML, bindMediter: bindMediter, aimerHTML: aimerHTML, bindAimer: bindAimer, ecrit: ecrit, reciterEcho: reciterEcho, entete: entete, complete: complete, versets: versets, priere: priere, pret: pret, init: function () { if (pret()) C(); } };
+  return { fil: fil, rdv: rdv, etapeHTML: etapeHTML, bindTour: bindTour, cielHTML: cielHTML, cheminHTML: cheminHTML, poseChemin: poseChemin, mediterHTML: mediterHTML, bindMediter: bindMediter, aimerHTML: aimerHTML, bindAimer: bindAimer, ecrit: ecrit, reciterEcho: reciterEcho, entete: entete, complete: complete, versets: versets, priere: priere, pret: pret, init: function () { if (pret()) C(); } };
 };

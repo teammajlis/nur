@@ -66,6 +66,22 @@ L'application garde la même présentation sur ordinateur et sur téléphone : u
 3. L'adresse officielle est https://nur-app.org/. Elle a son propre hébergement : après une fusion, vérifier que la version affichée (Profil, en bas de page) est la bonne.
 4. L'ancienne adresse doit rester en ligne : la progression de ses utilisateurs est dans leur navigateur, et une redirection les en priverait. Elle les invite à partir seulement quand `img/transfert.svg` existe sur nur-app.org, donc quand cette version sait recevoir leur progression.
 
+## Reprendre NÛR, dans un an ou dans trente
+NÛR est un dossier de fichiers, sans serveur, sans base de données et sans étape de fabrication : le déposer sur n'importe quel hébergement en https suffit à le remettre en ligne.
+
+**Publier une version.** Modifier les fichiers ; donner le même numéro à `VERSION` dans `app.js` et dans `sw.js` ; le décrire dans l'historique ci-dessous ; lancer `node outils/controle.js` ; déposer tout le dossier. Sans nouveau numéro, les téléphones gardent les anciens fichiers (`config.json` excepté).
+
+**Ce qui vieillit, et quand le revoir**
+- *Tous les cinq ans* : le modèle magnétique de la boussole (`WMM` dans `prayer.js`, prochaine édition fin 2029, ncei.noaa.gov/products/world-magnetic-model). Sans mise à jour, l'écart grandit lentement ; la méthode du soleil reste juste.
+- *Chaque année* : la version des traductions publiée par QuranEnc, à reprendre telle quelle. QuranEnc interdit de les modifier : une coquille se signale à l'éditeur, elle ne se corrige pas ici.
+- *Si un pays change d'heure légale* : rien à faire, les fuseaux viennent du téléphone. Exception : le Maroc (`marocFaux` dans `app.js`).
+- *Avant 2077* : le calendrier musulman est la table officielle jusqu'en novembre 2077, une prévision jusqu'à fin 2106 (`outils/hegire.py` la prolonge).
+- *Services extérieurs*, facultatifs : EveryAyah (récitations), OpenStreetMap et Open-Meteo (noms de villes), Mawaqit (lien). Si l'un disparaît, le reste continue ; plus de cent villes sont dans l'application.
+
+**La sauvegarde d'un utilisateur** (« Exporter mes données ») est un fichier JSON lisible : `{ "nur": version, "store": { "v": 2, "active": profil ouvert, "profiles": [{ id, nom, type, age, cree }], "pin": empreinte du code parental, "data": { id du profil : contenu } } }`. Le contenu d'un profil : `settings` (réglages, lieu), `last` et `bookmarks` (dernier verset, signets « sourate:verset », numérotation de Warsh), `hifz` (versets mémorisés), `journal`, `gratitudes`, `intentions`, `carnet` (textes écrits), `tidj` (compteurs), `days` (une entrée par date : prières cochées, rencontres), `khatm` (versets lus), `parcours` et `chemin` (leçons, quiz, étoiles, badges). Dans le navigateur, c'est la clé `nur:v2` ; si elle devenait illisible, une copie intacte est gardée sous `nur:v2:illisible`.
+
+**À transmettre à la personne qui prend la suite**, hors de ce dépôt public : l'accès au compte GitHub, à l'hébergement et au nom de domaine nur-app.org. Aucun mot de passe ne s'écrit ici.
+
 ## Contenu du dépôt
 - `index.html`, `styles.css`, `app.js` : application.
 - `prayer.js` : calcul astronomique des prières et de la qibla.
