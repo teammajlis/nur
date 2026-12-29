@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.7";
+  var VERSION = "2.25.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -30,9 +30,11 @@
   /* ------------------------------------------------------------ profils (cinq au plus par appareil) */
   /* Chaque profil a ses propres données. Le code parental est commun à l'appareil. */
   var MAXP = 5;
+  var GARDE = window.NurGarde && window.TextEncoder && window.TextDecoder ? window.NurGarde(KEY2) : null; // v2.25 : les écrits les plus anciens, compressés à part (garde.js)
+  function ecrire(st) { if (GARDE) return GARDE.ecrire(st); var raw = JSON.stringify(st); localStorage.setItem(KEY2, raw); return raw; }
   function loadStore() {
     var st = null, old = null;
-    var brut = null; try { brut = localStorage.getItem(KEY2); st = JSON.parse(brut); } catch (e) { st = null; }
+    var brut = null; try { brut = localStorage.getItem(KEY2); st = JSON.parse(brut); if (GARDE && st && st.data) st = GARDE.reunir(st); } catch (e) { st = null; }
     if (st && st.profiles && st.data) return st;
     /* v2.24.0 : des données illisibles ne sont plus écrasées par le premier enregistrement ; elles restent à côté, telles quelles */
     if (brut) try { if (!localStorage.getItem(KEY2 + ":illisible")) localStorage.setItem(KEY2 + ":illisible", brut); } catch (e3) {}
@@ -58,7 +60,7 @@
   var S = curData(), lastRaw = null;
   try { lastRaw = localStorage.getItem(KEY2); } catch (e) {}
   function save() {
-    try { if (STORE.active) STORE.data[STORE.active] = S; var raw = JSON.stringify(STORE); localStorage.setItem(KEY2, raw); lastRaw = raw; }
+    try { if (STORE.active) STORE.data[STORE.active] = S; lastRaw = ecrire(STORE); }
     catch (e) { toast("Enregistrement local impossible (stockage plein ou désactivé)."); }
   }
   /* v2.19.1 : NÛR ouverte à la fois dans le navigateur et depuis l'icône : chaque fenêtre reprend ce que l'autre vient d'enregistrer au lieu de l'écraser */
@@ -74,7 +76,7 @@
   function isChild(p) { p = p || prof(); return !!p && (p.type === "garcon" || p.type === "fille"); }
   function addProfile(o) {
     var id = "p" + Date.now().toString(36), d = DEF(), cur = STORE.active ? S.settings : null;
-    if (cur) { d.settings.loc = cur.loc; d.settings.method = cur.method; d.settings.offsets = cur.offsets; d.settings.hijriOffset = cur.hijriOffset; d.settings.theme = cur.theme; d.settings.look = 20; d.settings.customFajr = cur.customFajr; d.settings.customIsha = cur.customIsha; }
+    if (cur) { d.settings.loc = cur.loc; d.settings.method = cur.method; d.settings.offsets = cur.offsets; d.settings.hijriOffset = cur.hijriOffset; if (cur.hdebuts) d.settings.hdebuts = Object.assign({}, cur.hdebuts); d.settings.theme = cur.theme; d.settings.look = 20; d.settings.customFajr = cur.customFajr; d.settings.customIsha = cur.customIsha; }
     STORE.profiles.push({ id: id, nom: o.nom || "", type: o.type || "adulte", age: o.age || null, cree: Date.now() });
     STORE.data[id] = d;
     return id;
@@ -342,9 +344,9 @@
     zh: ["穆哈兰姆月", "色法尔月", "赖比尔·敖外鲁月", "赖比尔·阿色尼月", "主马达·敖外鲁月", "主马达·阿色尼月", "赖哲卜月", "舍尔邦月", "莱麦丹月", "闪瓦鲁月", "都尔喀尔德月", "都尔黑哲月"],
     ar: ["مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة"]
   };
-  /* v2.19 : date hégirienne d'un jour UTC ; la table de hegire.js d'abord, le calendrier du navigateur seulement hors de 1979-2106 */
+  /* v2.19 : date hégirienne d'un jour UTC ; la table de hegire.js d'abord, le calendrier du navigateur seulement hors de 1979-2111 ; hdebuts : débuts de mois annoncés par sa mosquée (v2.25) */
   function hegDe(t) {
-    var h = window.NurHegire && NurHegire(+t); if (h) return h;
+    var h = window.NurHegire && NurHegire(+t, S.settings.hijriOffset || 0, S.settings.hdebuts); if (h) return h;
     try {
       var p = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(t);
       var g = function (k) { var x = p.filter(function (z) { return z.type === k; })[0]; return x ? parseInt(x.value, 10) : 0; };
@@ -730,6 +732,7 @@
     var nR = 0; Object.keys(R).forEach(function (k) { if (R[k]) nR++; });
     var html = '<h2>Le jeûne</h2>' + ECOLE() + '<p>' + esc(J.intro) + '</p>' +
       '<div class="card"><h3>Aujourd\'hui</h3><div class="rk"><b>' + fmtT(T.fajr, L.tz) + '</b><span>Fin du souḥoûr (heure du Fajr)</span></div><div class="rk"><b>' + fmtT(T.maghrib, L.tz) + '</b><span>Ifṭâr (heure du Maghrib)</span></div><p class="muted small">' + esc(L.name) + '</p></div>';
+    html += VEI.page() + VEI.prevision(0);
     if (ram) html += '<div class="card"><div class="row between"><h3>Ramadân ' + h.y + '</h3><span class="pill">' + nR + ' jours jeûnés</span></div><div class="jgrid">' +
       (function () { var o = ""; for (var d = 1; d <= 30; d++) o += '<button class="jd' + (R[d] ? " on" : "") + (d === h.d ? " today" : "") + '" data-jd="' + d + '" aria-pressed="' + !!R[d] + '">' + d + '</button>'; return o; })() + '</div><p class="muted small">Touche un jour pour le marquer comme jeûné.</p></div>';
     else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramadân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
@@ -750,7 +753,7 @@
   });
 
   /* ---------------------------------------------------------------- zakât sur les biens (calculateur) */
-  var XOF = 655.957;
+  var XOF = 655.957, DEV = ["€", "FCFA", "$", "£", "DH", "DA", "DT", "KMF", "CHF", "CAD"];
   /* v2.19.1 : « 10 000,50 », « 10,000.50 », « 10.000 » et les chiffres arabes sont lus correctement ; un séparateur seul suivi de trois chiffres sépare les milliers */
   function num(v) {
     var t = String(v || "").replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; }).replace(/[\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) - 0x6F0; })
@@ -769,7 +772,8 @@
     var z = S.zakat;
     function f(id, lab, val, help) { return '<label class="f" for="' + id + '">' + lab + '</label><input id="' + id + '" inputmode="decimal" value="' + esc(val || "") + '">' + (help ? '<small class="muted">' + help + '</small>' : ''); }
     var html = '<h2>Zakât sur les biens</h2><p>' + esc(Z.intro) + '</p><div class="card">' +
-      '<label class="f" for="zcur">Devise</label><select id="zcur">' + ["€", "FCFA", "$", "£", "DH", "DA", "DT", "KMF", "CHF", "CAD"].map(function (c) { return '<option' + (z.cur === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select>' +
+      '<label class="f" for="zcur">Devise</label><select id="zcur">' + DEV.map(function (c) { return '<option' + (z.cur === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '<option value="*"' + (DEV.indexOf(z.cur) < 0 ? " selected" : "") + '>Autre devise</option></select>' +
+      '<div id="zaut"' + (DEV.indexOf(z.cur) < 0 ? "" : " hidden") + '><label class="f" for="zcua">Nom ou symbole de ta devise</label><input id="zcua" maxlength="8" autocomplete="off" value="' + (DEV.indexOf(z.cur) < 0 ? esc(z.cur) : "") + '"></div>' +
       '<div class="seg3" style="margin-top:.6rem"><button data-zb="or" aria-pressed="' + (z.base !== "argent") + '">Seuil sur l\'or (85 g)</button><button data-zb="argent" aria-pressed="' + (z.base === "argent") + '">Seuil sur l\'argent (595 g)</button></div>' +
       (z.base === "argent" ? f("zps", "Prix d'un gramme d'argent métal", z.ps, "Cours du jour, auprès d'une banque ou d'un bijoutier.") : f("zpg", "Prix d'un gramme d'or", z.pg, "Cours du jour, auprès d'une banque ou d'un bijoutier.")) +
       f("zep", "Épargne et liquidités", z.ep) + f("zmet", "Valeur de l'or et de l'argent possédés", z.met) + f("zmar", "Marchandises destinées à la vente", z.mar) + f("zcre", "Créances que l'on est sûr de recouvrer", z.cre) + f("zdet", "Dettes à payer immédiatement", z.det) +
@@ -778,7 +782,7 @@
     return { title: "Zakât", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
       function calc() {
         ["pg", "ps", "ep", "met", "mar", "cre", "det"].forEach(function (k) { var e = $("#z" + k, r); if (e) z[k] = e.value; });
-        z.cur = $("#zcur", r).value; z.hawl = $("#zhawl", r).checked; save();
+        var cs = $("#zcur", r).value; $("#zaut", r).hidden = cs !== "*"; z.cur = cs === "*" ? $("#zcua", r).value.replace(/[<>"'`&\\]/g, "").trim() : cs; z.hawl = $("#zhawl", r).checked; save();
         var tot = num(z.ep) + num(z.met) + num(z.mar) + num(z.cre) - num(z.det), pr = z.base === "argent" ? num(z.ps) : num(z.pg), nis = pr * (z.base === "argent" ? 595 : 85), cur = z.cur, out;
         var eur = function (x) { return cur === "FCFA" ? ' <span class="muted">(≈ ' + money(x / XOF, "€") + ')</span>' : ''; };
         if (!pr) out = '<p class="muted">' + tr("Indique le prix du gramme pour calculer le seuil.") + '</p>';
@@ -787,7 +791,7 @@
           if (tot < nis) out += '<p>' + tr("Le total est sous le seuil : la zakât n'est pas due.") + '</p>';
           else if (!z.hawl) out += '<p>' + tr("Le total atteint le seuil. La zakât sera due quand ces biens auront été possédés une année lunaire complète.") + '</p>';
           else out += '<div class="rk big"><b>' + money(tot * .025, cur) + eur(tot * .025) + '</b><span>' + tr("Zakât due (2,5 %)") + '</span></div>';
-          if (cur === "FCFA") out += '<p class="muted small">' + tr("Conversion à la parité fixe : 1 € = 655,957 FCFA.") + '</p>';
+          if (cur === "FCFA") out += '<p class="muted small">' + tr("Conversion à la parité en vigueur en 2026 : 1 € = 655,957 FCFA.") + '</p>';
         }
         $("#zres", r).innerHTML = out;
       }
@@ -1253,6 +1257,8 @@
       if (kidP) html += (track ? CHEMIN.rdv() : "") + PROFILS.troisPas() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "");
       else html += CHEMIN.rdv() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "") + CHEMIN.fil("#/") +
         (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '') + PROFILS.ligneFemme();
+      html += VEI.accueil();
+      if (kidP && PROFILS.age(p) >= 18) html += rang("#/profils/modifier/" + p.id, "Tu as grandi", '<b>Passer à un profil adulte</b>');
       if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + (js[4] ? PROFILS.NOTE : '') + '</div></details>';
       if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
       prog += '<a class="card plain-link hcard" href="#/khatm"><span class="oi">' + ic("quran", 22) + '</span><div><strong>Ma lecture complète du Coran</strong><div class="muted">' + Object.keys(S.khatm.read).length + ' / 114 sourates</div></div></a>';
@@ -1266,7 +1272,7 @@
 
       html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Mon étape", CHEMIN.etapeHTML() + obj], ["Mon ciel", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
-        PROFILS.bindAccueil(r);
+        PROFILS.bindAccueil(r); VEI.bind(r);
         var tb = $("#tafj", r); if (tb) tb.onclick = function () { tafOff = 0; tafAlt = false; };
         cadran(true); CHEMIN.complete(r); CHEMIN.bindTour(r);
         var lo = $("#lookOk", r); if (lo) { lo.onclick = function () { delete st.lookNote; save(); render(); }; $("#lookClair", r).onclick = function () { delete st.lookNote; st.theme = "light"; save(); applyTheme(); render(); }; }
@@ -1334,6 +1340,7 @@
     var html = '<div class="hero heroP"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
       '<div class="hpr"><span class="hdans">' + (np ? dansT(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Direction de la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
     if (L.def) html += '<div class="callout warn">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</div>';
+    html += VEI.methodeHTML(L);
     html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div>' + soirH(t0) + '</div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
     html += '<div class="plist">' + ORDER.map(function (p) {
@@ -1350,7 +1357,7 @@
       '<div class="card reco"><strong>Après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
       '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
     html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>']]);
-    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) {
+    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) { VEI.methodeBind(r);
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
@@ -1437,13 +1444,13 @@
       '<p class="row" style="justify-content:center"><button class="btn" id="cb">Activer la boussole</button></p><p class="muted" id="cs">Tiens le téléphone à plat, loin des objets métalliques.</p></div>' +
       '<div class="card"><h3>Sur ordinateur ou sans boussole</h3>' + (sun.el > 0 ? '<p>Le soleil est en ce moment à <b>' + Math.round(sun.az) + '°</b> (' + cardinal(sun.az) + '). Place-toi face au soleil, puis tourne de <b>' + Math.abs(Math.round(rel)) + '°</b> vers la ' + (rel > 0 ? "droite" : "gauche") + ' : tu fais face à la qibla.</p>' :
         '<p>Le soleil est couché. Repère le nord (étoile Polaire, plan ou boussole) : la qibla est à <b>' + b.toFixed(0) + '°</b> dans le sens des aiguilles d\'une montre depuis le nord.</p>') +
-      '<p class="muted">Sur un plan orienté nord en haut, la qibla part de ta position vers ' + versC(b) + '.</p>' + qVilles() + '</div>';
+      '<p class="muted">Sur un plan orienté nord en haut, la qibla part de ta position vers ' + versC(b) + '.</p>' + qVilles() + '</div>' + VEI.soleilHTML(L);
     return { title: "Qibla", html: html, back: "#/priere", tab: "#/", bind: function (r) {
-      var rose = $("#rose", r), got = false, dec = P.declinaison(L.lat, L.lng);
+      var rose = $("#rose", r), got = false, dec = VEI.ecart(L), lire = VEI.boussole(r, L, function () { render(); });
       function onOrient(e) {
         var h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
         if (h == null || e.webkitCompassAccuracy < 0) return; got = true;
-        h += dec; // du nord magnétique, que donne le téléphone, au nord vrai, d'où se compte la qibla
+        lire(h); h += dec; // du nord magnétique, que donne le téléphone, au nord vrai, d'où se compte la qibla
         rose.style.transform = "rotate(" + (-h) + "deg)";
         var off = ((b - h + 540) % 360) - 180;
         if (!$("#cs", r)) return; $("#cs", r).textContent = Math.abs(off) < 5 ? "Tu fais face à la qibla." : "Tourne de " + Math.abs(Math.round(off)) + "° vers la " + (off > 0 ? "droite" : "gauche") + ".";
@@ -1750,13 +1757,13 @@
       var d = addDays(base, i), h = hNum(d);
       EVTS.forEach(function (e) { if (e[0] === h.m && e[1] === h.d) out.push([d, e[2], i, e[0] + "." + e[1]]); });
     }
-    var html = '<h2>Événements à venir</h2>' + (out.length ? '<ul class="list">' + out.map(function (x) {
+    var html = '<h2>Événements à venir</h2>' + VEI.page(true) + VEI.prevision(400) + (out.length ? '<ul class="list">' + out.map(function (x) {
       var dl = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(x[0].y, x[0].m - 1, x[0].d, 12)));
       var ex = (NC().evts || {})[x[3]];
       return '<li><details class="card evt" style="margin:0"><summary><strong>' + esc(x[1]) + '</strong><div class="muted"><span data-noi18n>' + esc(dl) + ' · ' + esc(hijriOf(x[0])) + '</span> · <span>' + (x[2] === 0 ? "aujourd'hui" : "dans " + x[2] + " jours") + '</span></div></summary>' + (ex ? '<p>' + esc(ex[0]) + '</p><p>' + esc(ex[1]) + '</p><p class="muted small">Sources : ' + esc(ex[2]) + '</p>' : '') + '</details></li>';
     }).join("") + '</ul>' : '<p>Calendrier hégirien indisponible sur ce navigateur.</p>') +
       '<p class="muted">Dates calculées selon le calendrier Umm al-Qurâ ; elles peuvent varier d\'un jour selon l\'observation de la lune et les annonces de ta mosquée. Le décalage se règle dans les réglages. Les nuits commencent au coucher du soleil de la veille.</p>';
-    return { title: "Événements", html: html, back: "#/mediter", tab: "#/mediter" };
+    return { title: "Événements", html: html, back: "#/mediter", tab: "#/mediter", bind: VEI.bind };
   });
 
   /* ---------------------------------------------------------------- Tafsir au quotidien (v2.19)
@@ -2548,11 +2555,13 @@
       html = MD ? segs("mediter", [["Verset", MD.html], ["Mon journal", jn], ["Explorer", ex]]) : html + '<h3>Mon journal</h3>' + jn;
       return { title: "Méditer", html: html, back: MD ? (params && params.e ? "#/parcours/" + params.e.replace(".", "/") : null) : "#/reciter", tab: "#/mediter", bind: function (r) {
         bindArSeul(r);
+        var nvJ = 30;
         function drawJ() {
-          $("#jl", r).innerHTML = S.journal.slice().reverse().slice(0, 30).map(function (e) {
+          $("#jl", r).innerHTML = S.journal.slice(-nvJ).reverse().map(function (e) {
             var s = q.byN[e.s];
             return '<li><div class="card"><div class="muted">' + esc(e.date) + ' — ' + esc(s ? s.fr : "") + ', verset ' + e.a + '</div><div>' + esc(e.text).replace(/\n/g, "<br>") + '</div><button class="btn danger" data-id="' + e.id + '" style="margin-top:.5rem">Supprimer</button></div></li>';
-          }).join("") || '<li class="muted">Aucune entrée.</li>';
+          }).join("") + plusBtn(S.journal.length, nvJ) || '<li class="muted">Aucune entrée.</li>';
+          plusClic($("#jl", r), function (n) { nvJ += n; drawJ(); });
           $$("button[data-id]", r).forEach(function (b) { b.onclick = async function () { if (!(await askOk("Supprimer cette page du journal ?"))) return; S.journal = S.journal.filter(function (x) { return String(x.id) !== b.dataset.id; }); save(); drawJ(); }; });
         }
         if (MD) CHEMIN.bindMediter(r, MD.t, function (v, s0, a0) { S.journal.push({ id: Date.now(), date: today(), s: s0, a: a0, text: v }); });
@@ -2565,6 +2574,10 @@
     });
   });
 
+  /* v2.25 : ce qui doit rester juste (veille.js) : le mois annoncé par la mosquée, la boussole réglée sur le soleil, l'état de l'application */
+  var VEI = window.NurVeille({ VERSION: VERSION, S: function () { return S; }, STORE: function () { return STORE; }, $: $, $$: $$, esc: esc, tr: tr, P: P, loc: loc, ymd: ymd, UIL: UIL, isChild: isChild, save: save, toast: toast, soleil: sunAzEl,
+    moisH: function (m) { return (HMOIS[(UIL() || "fr").slice(0, 2)] || HMOIS.fr)[m]; }, refaire: function () { TABCACHE = {}; scheduleNotifs(); render(); } });
+
   /* v2.22 : ce qui doit durer (durer.js) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure */
   var DUR = window.NurDurer({ VERSION: VERSION, S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ic: ic, route: route, save: save, toast: toast, askOk: askOk, download: download, prof: prof, isChild: isChild, loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey,
     fmtT: fmtT, timesFor: timesFor, hNum: hNum, hijriOf: hijriOf, loadQ: loadQ, loadOpt: loadOpt, frOf: frOf, frLect: frLect, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, ph: function (t) { return LK() === "fr" ? t : phIntl(t); }, noteFr: noteFr, UIL: UIL, i18n: i18n, txtDe: txtDe,
@@ -2573,6 +2586,9 @@
      Les anciennes, de simples textes, restent telles quelles, sans date. Toute gratitude s'ajoute par addGrat. */
   function addGrat(v) { S.gratitudes.push({ t: v, d: today() }); save(); }
   function txtDe(x) { return typeof x === "string" ? x : (x && typeof x.t === "string" ? x.t : ""); }
+  /* v2.25 : après des années, une liste de textes s'ouvre par portions, les plus récents d'abord ; rien n'est caché ni effacé */
+  function plusBtn(n, vu) { return n > vu ? '<li class="plusL"><button class="btn alt plein" data-plus="60">Voir plus</button><p class="muted small"><span>Encore ' + (n - vu) + ' plus anciens</span></p></li>' : ""; }
+  function plusClic(ul, f) { var b = $("[data-plus]", ul); if (b) b.onclick = function () { var k = ul.children.length - 1; f(+b.dataset.plus); var x = ul.children[k]; if (x) { x.tabIndex = -1; x.focus({ preventScroll: true }); } }; }
   // Aimer
   route(/^\/aimer$/, function (m, params) { return loadOpt().then(function () {
     var pe = (params && params.e) || "", kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
@@ -2584,10 +2600,12 @@
       '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>',
       fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + femmeTuile() + PROFILS.tuiles(gi) + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), back: pe ? "#/parcours/" + pe.replace(".", "/") : null, tab: "#/aimer", bind: function (r) {
-      CHEMIN.bindAimer(r, pe);
+      CHEMIN.bindAimer(r, pe); var vus = {};
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card durl"><div><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + '</div> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        var N0 = S[key].length, nv = vus[key] = vus[key] || 30;
+        $(ul, r).innerHTML = S[key].slice(-nv).reverse().map(function (t, i) { return '<li><div class="card durl"><div><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + '</div> <button class="btn danger" data-k="' + key + '" data-i="' + (N0 - 1 - i) + '">Supprimer</button></div></li>'; }).join("") + plusBtn(N0, nv) || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = async function () { if (!(await askOk("Supprimer ce texte ?"))) return; S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
+        plusClic($(ul, r), function (n) { vus[key] += n; list(key, ul); });
       }
       function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); CHEMIN.ecrit(key); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
@@ -2661,13 +2679,13 @@
       '<div class="card"><h3>Calcul des prières</h3><label class="f" for="meth">Méthode (angles du Fajr et de ʿIshâʾ)</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
       '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de ʿIshâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
       '<details style="margin-top:.7rem"><summary>Ajustements en minutes (pour s\'aligner sur la mosquée locale)</summary>' + [["fajr", "Fajr"], ["sunrise", "Chourouq"], ["dhuhr", "Dhuhr"], ["asr", "ʿAsr"], ["maghrib", "Maghrib"], ["isha", "ʿIshâʾ"]].map(function (p) { return '<label class="f" for="o_' + p[0] + '">' + p[1] + '</label><input type="number" step="1" id="o_' + p[0] + '" data-o="' + p[0] + '" value="' + ((st.offsets && st.offsets[p[0]]) || 0) + '">'; }).join("") + '</details>' +
-      '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
+      '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p><p><a class="lnk" href="#/evenements">Suivre l\'annonce de ma mosquée, mois par mois</a></p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
       '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (suivi privé)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
-      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
+      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"><label class="tcard"><span><b>Garder l\'écran allumé</b><small>Pendant la lecture, le dhikr et la prière guidée.</small></span><input type="checkbox" class="sw" id="ecr"' + (st.ecran === false ? "" : " checked") + '></label></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
       '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs et parcours du profil actif : stockés uniquement sur cet appareil.</p><p class="muted small">Le fichier exporté se lit sans mot de passe et contient tous les profils, journal compris : ne l\'envoie à personne.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
-      '<div class="card"><h3>Hors ligne</h3><p id="offl" class="muted">Vérification…</p></div>';
+      VEI.etatHTML();
     return { title: "Réglages", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       function setLoc(l) { S.settings.loc = l; save(); toast("Lieu enregistré : " + l.name); render(); }
       $("#gps", r).onclick = function () {
@@ -2693,6 +2711,7 @@
       };
       $("#ptk", r).onchange = function (e) { st.prayerTrack = e.target.checked; st.prayerOff = !e.target.checked; save(); toast(st.prayerTrack ? "Suivi des prières activé." : "Suivi des prières désactivé."); };
       $("#th", r).onchange = function (e) { st.theme = e.target.value; save(); applyTheme(); barFromTop(); setTimeout(barFromTop, 1300); };
+      $("#ecr", r).onchange = function (e) { st.ecran = e.target.checked; save(); };
       $("#fs", r).oninput = function (e) { st.fs = +e.target.value; save(); applyTheme(); };
       $("#pset", r).onclick = function () { var v = $("#pin", r).value; if (!/^\d{4}$/.test(v)) return toast("Le code doit comporter 4 chiffres."); askPin("Code parental actuel").then(function (ok) { if (!ok) return; pinHash(v).then(function (h) { STORE.pin = h; save(); toast("Code enregistré."); render(); }); }); };
       if ($("#pclr", r)) $("#pclr", r).onclick = function () {
@@ -2713,7 +2732,7 @@
         fr.readAsText(f);
       };
       $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { await wipeAll(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
-      var off = $("#offl", r);
+      var off = $("#offl", r); VEI.etatBind(r);
       if (window.__NUR_COPIE) off.textContent = "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.";
       else if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
@@ -2761,14 +2780,14 @@
             navigator.clipboard.writeText(link).then(function () { toast("Progression copiée."); }, function () { toast("Copie impossible."); });
           };
           var rd = $("#tfRd", r); if (rd) rd.onclick = function () { var v = $("#tfIn", r).value.trim(); if (!v) return toast("Colle d'abord le lien copié."); read(v); };
-          var fi = $("#tfF", r); if (fi) fi.onchange = function () { var f = fi.files[0]; if (!f) return; if (f.size > 6e6) return toast("Fichier invalide."); f.text().then(read, function () { toast("Fichier invalide."); }); };
+          var fi = $("#tfF", r); if (fi) fi.onchange = function () { var f = fi.files[0]; if (!f) return; if (f.size > 6e7) return toast("Fichier invalide."); f.text().then(read, function () { toast("Fichier invalide."); }); };
           var no = $("#tfNo", r); if (no) no.onclick = function () { TF.drop(); navReplace(STORE.onboarded ? "#/" : "#/bienvenue"); };
           var yes = $("#tfOk", r); if (yes) yes.onclick = function () {
             if (STORE.active) STORE.data[STORE.active] = S;
             var m = TF.merge(STORE, inc, MAXP);
             if (m.state === "same") { TF.drop(); toast("Cette progression est déjà sur cet appareil."); return navReplace("#/"); }
             if (m.state === "full") return toast("Cinq profils au plus par appareil : supprime d'abord un profil.");
-            try { localStorage.setItem(KEY2, JSON.stringify(m.store)); } catch (e) { return toast("Enregistrement local impossible (stockage plein ou désactivé)."); }
+            try { ecrire(m.store); } catch (e) { return toast("Enregistrement local impossible (stockage plein ou désactivé)."); }
             TF.drop(); STORE = loadStore(); S = curData(); parentOK = 0; OPT = null; TABCACHE = {};
             applyTheme(); applyLang(); prefetchLang(); scheduleNotifs(); toast("Ta progression est là."); navReplace("#/");
           };
@@ -3345,6 +3364,7 @@
       $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); momBar(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
       var h20 = $("h2", main); if (h20 && h20.parentNode === main && h20.textContent.trim() === v.title) h20.remove(); /* l'en-tête porte déjà ce titre */
       if (v.bind) v.bind(main);
+      VEI.ecran(path);
       $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = 'NÛR <span class="ar" aria-hidden="true">نور</span>';
       sayBtn(); i18n(main); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
       main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");

@@ -4,7 +4,7 @@
    Ce qui arrive est tenu pour non fiable : tout est relu, filtré et borné avant d'entrer dans l'application. */
 (function () {
   "use strict";
-  var MAX = 6e6, MAXLINK = 2e5, SKEY = "nur:transfert";
+  var MAX = 6e7, MAXLINK = 2e5, SKEY = "nur:transfert";
   var OLD = /\.github\.io$/i.test(location.hostname), COPIE = !!window.__NUR_COPIE;
   var HOME = OLD || COPIE ? "https://nur-app.org/" : location.origin + location.pathname.replace(/[^\/]*$/, "");
 
@@ -59,9 +59,9 @@
     if (typeof v === "number") return isFinite(v) ? v : undefined;
     if (typeof v === "string") return free ? v.slice(0, 20000) : (v.length <= 64 && !BAD.test(v) ? v : undefined);
     if (typeof v !== "object" || depth > 6) return undefined;
-    if (Array.isArray(v)) return v.slice(0, 7000).map(function (x) { return copy(x, depth + 1, free); }).filter(function (x) { return x !== undefined; });
+    if (Array.isArray(v)) return v.slice(0, 2e5).map(function (x) { return copy(x, depth + 1, free); }).filter(function (x) { return x !== undefined; });
     var o = {};
-    Object.keys(v).slice(0, 7000).forEach(function (k) {
+    Object.keys(v).slice(0, 5e4).forEach(function (k) {
       if (k.length > 64 || BAD.test(k) || k === "__proto__" || k === "constructor" || k === "prototype") return;
       var c = copy(v[k], depth + 1, free || FREE[k] === 1); if (c !== undefined) o[k] = c;
     });
