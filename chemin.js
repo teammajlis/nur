@@ -218,7 +218,7 @@ window.NurChemin = function (A) {
         (fait(e) ? '<p class="center">Ton étoile est allumée.</p>' + (nx ? '<a class="btn" href="#/parcours/' + e.pid + "/" + nx.n + '">Étape suivante</a>' : '<a class="btn" href="#/apprendre">Voir mon chemin</a>') : n && !(n.acte && pri) ? '<a class="btn" href="' + n.h + '">' + (lecs(e) || ok || quizOk(e) ? "Continuer" : "Commencer") + "</a>" : n ? "" : '<a class="btn" href="' + (lecOk(e) ? (ok ? b + "/quiz" : pri ? "#pri" : acteHref(e)) : b + "/1") + '">Commencer</a>') + "</section>";
       html += "<h3>Leçons</h3><ul class=\"list plate\">" + e.et.lecons.map(function (l, i) { var dn = !!S().parcours.lecons[e.k + "." + (i + 1)] || quizOk(e); return "<li><a href=\"" + b + "/" + (i + 1) + '">' + noeud(dn ? 2 : 0, "apprendre", 28) + '<span class="nm">' + esc(l.titre) + "</span>" + FL + "</a></li>"; }).join("") + "</ul>";
       html += '<h3 id="pri">Acte essentiel</h3>' + (pri ? '<div class="card">' + (ok ? "<p><strong>Accompli.</strong> Chaque prière te ramène à Lui.</p>" : pause ? "<p>Pendant ta pause, une parole de rappel tient lieu d'acte. Dis-la doucement, autant que tu le souhaites.</p>" + dhikrHTML(e.x.dk) + '<p><button class="btn" id="ap">J\'ai pris ce moment</button></p>' : "<p>Accomplis une prière à son heure. Dès que tu la coches, l'acte est reconnu ici.</p><p class=\"row\"><button class=\"btn\" id=\"ap\">J'ai accompli une prière</button><a class=\"btn alt\" href=\"#/guide\">Ouvrir le guide de la prière</a></p>") + "</div>" :
-        '<ul class="list plate"><li><a href="' + acteHref(e) + '">' + noeud(ok ? 2 : 0, e.x.acte, 28) + '<span class="nm"><span>' + acteTxt(e) + "</span><small>" + (ok ? "Reconnu dans ton chemin" : e.x.acte === "aimer" ? esc(e.x.geste) : e.x.acte === "mediter" ? "Dans l'onglet Méditer" : "Verset après verset, à voix haute") + "</small></span>" + FL + "</a></li></ul>");
+        '<ul class="list plate"><li><a href="' + acteHref(e) + '">' + noeud(ok ? 2 : 0, e.x.acte, 28) + '<span class="nm"><span>' + acteTxt(e) + "</span><small>" + (ok ? "Reconnu dans ton chemin" : e.x.acte === "aimer" ? esc(e.x.geste) : e.x.acte === "mediter" ? "Dans l'onglet Méditer" : "Verset après verset, à voix haute") + "</small></span>" + FL + "</a></li></ul>") + (pri || e.x.acte === "aimer" ? NOTE : "");
       html += '<h3>Quiz</h3><ul class="list plate"><li><a href="' + b + '/quiz">' + noeud(quizOk(e) ? 2 : 0, "quiz", 28) + '<span class="nm">' + (quizOk(e) ? "Réussi, à refaire quand tu veux" : e.et.quiz.length + " questions") + (lecOk(e) ? "" : "<small>Tu connais déjà le sujet ? Passe-le tout de suite.</small>") + "</span>" + FL + '</a></li><li><a href="' + b + '/fiches">' + noeud(0, "apprendre", 28) + '<span class="nm">Fiches de révision</span>' + FL + "</a></li></ul>";
       return { title: "Étape " + e.n, html: html, back: "#/apprendre?p=" + e.pid, tab: "#/apprendre", bind: function (r) {
         var p = $("#ap", r); if (p) p.onclick = function () { if (!acte(e)) A.render(); };
@@ -242,7 +242,7 @@ window.NurChemin = function (A) {
         }).join("") + "</div>" + A.arSeulHTML() + '<p class="muted"><span>Texte : riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + A.NOTE_PHON + "</span> <span>Le sens en français est une formulation approchée, rédigée pour NÛR.</span></p>";
       }
       html += A.motsHTML(l.mots) + (l.source ? '<p class="muted">Source : ' + esc(l.source) + "</p>" : "") + '<div class="callout"><strong>À retenir.</strong> ' + esc(l.retenir || "") + "</div>" +
-        (l.lien ? '<p><a class="btn alt" href="' + esc(l.lien.href) + '">' + esc(l.lien.txt) + "</a></p>" : "") + "</div>" + A.NOTE_VALIDATION + '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p><button class="btn plein" id="fin">J\'ai compris</button>';
+        (l.lien ? '<p><a class="btn alt" href="' + esc(l.lien.href) + '">' + esc(l.lien.txt) + "</a></p>" : "") + "</div>" + (l.texte.some(function (p) { return A.lecon(p) !== p; }) ? NOTE : A.NOTE_VALIDATION) + '<p class="muted">Audio de la leçon : à venir, après accord des ayants droit.</p><button class="btn plein" id="fin">J\'ai compris</button>';
       return { title: "Leçon", html: html, back: b, tab: "#/apprendre", bind: function (r) {
         A.bindArSeul(r);
         $("#fin", r).onclick = function () {
@@ -321,7 +321,7 @@ window.NurChemin = function (A) {
     });
   });
   var LUM = { initie: "« Allah est la Lumière des cieux et de la terre. »", intermediaire: "« Un arbre béni […] dont l'huile semble éclairer sans même que le feu la touche. »", disciple: "« Sa lumière est semblable à une niche où se trouve une lampe. »", cheikh: "« Lumière sur lumière. »" };
-  function feteBadge(pid) { var pal = A.palById(opt(), pid), n = suite(); fete(badge(pid, true) + '<div class="mont"><h2>' + esc(pal.nom) + "</h2><p>" + LUM[pid] + '</p><p class="muted small">Sourate An-Nour, verset 35. Chaque palier dévoile une part du verset de la Lumière.</p></div><a class="btn" href="' + n.h + '">Ouvrir le palier suivant</a><a class="btn alt" href="#/constellation">Voir mon ciel</a>'); }
+  function feteBadge(pid) { var pal = A.palById(opt(), pid), n = suite(); fete(badge(pid, true) + '<div class="mont"><h2>' + esc(pal.nom) + "</h2><p>" + LUM[pid] + '</p><p class="muted small">Sourate An-Nour, verset 35. Chaque palier dévoile une part du verset de la Lumière.</p>' + NOTE + '</div><a class="btn" href="' + n.h + '">Ouvrir le palier suivant</a><a class="btn alt" href="#/constellation">Voir mon ciel</a>'); }
 
   /* ---------------------------------------------------------------- mon ciel */
   route(/^\/constellation$/, function () {
@@ -334,7 +334,7 @@ window.NurChemin = function (A) {
       var bad = A.paliers(opt()).map(function (x) {
         var d = D[x.id]; if (!d) return '<div class="fg">' + fig(x.id, allum(x.id), {}) + "<div><strong>" + esc(x.nom) + '</strong><div class="muted">' + (x.id === p.id ? "En cours" : x.etapes ? x.etapes.length + " étoiles" : "La figure de l'emblème de NÛR") + "</div></div></div>";
         return '<div class="fg">' + badge(x.id) + "<div><strong>" + esc(x.nom) + "</strong><div>" + LUM[x.id] + '</div><div class="muted small">Obtenu le ' + dt(d.date) + "</div>" + (kid ? "" : '<details><summary>Récitation entendue par un imam</summary><p class="muted small">Facultatif. Tu peux noter le nom de l\'imam ou du cheikh qui a écouté ta récitation.</p><input type="text" maxlength="60" autocomplete="off" data-im="' + x.id + '" aria-label="Nom de l\'imam ou du cheikh" placeholder="Nom de l\'imam ou du cheikh" value="' + esc(d.imam || "") + '"></details>') + "</div></div>";
-      }).join("") + '<p class="muted small">Les badges reprennent le verset de la Lumière, sourate An-Nour, verset 35.</p>';
+      }).join("") + '<p class="muted small">Les badges reprennent le verset de la Lumière, sourate An-Nour, verset 35.</p>' + NOTE;
       var jours = '<p class="muted">Chaque jour où tu fais un pas allume une étoile. Sept étoiles forment une constellation.</p>' + A.constSVG(Math.min(n, 63), true) + '<div class="projG" style="margin-top:.8rem"><div><b>' + n + "</b><span>étoiles allumées</span></div><div><b>" + Math.floor(n / 7) + "</b><span>constellations</span></div></div>" + (n > 63 ? '<p class="muted small">Les 63 dernières étoiles sont affichées.</p>' : "") + '<p class="muted small" style="margin-top:.8rem">Une étoile manquée ne s\'éteint jamais : ton ciel ne fait que grandir.</p><button class="btn alt" id="csh">Partager mon ciel</button>';
       return { title: "Mon ciel", html: A.segs("ciel", [["Mon palier", ciel], ["Mes badges", bad], ["Mes jours", jours]]), back: "#/", tab: "#/", bind: function (r) {
         $$("[data-im]", r).forEach(function (i) { i.onchange = function () { D[i.dataset.im].imam = i.value.trim().slice(0, 60); A.save(); toast("Enregistré."); }; });
@@ -458,10 +458,10 @@ window.NurChemin = function (A) {
   /* « Mon étape », sur l'accueil */
   function etapeHTML() {
     if (!pret()) return ""; var t = theme(), n = suite();
-    if (enEtoile()) return tourHTML() + echos(t);
-    var e = cur(); if (!e) return '<section class="hero etape"><p class="q">' + n.k + "</p><h2>" + n.t + '</h2><a class="btn" href="' + n.h + '">Commencer</a></section>' + echos(t);
+    if (enEtoile()) return tourHTML() + echos(t) + NOTE;
+    var e = cur(); if (!e) return '<section class="hero etape"><p class="q">' + n.k + "</p><h2>" + n.t + '</h2><a class="btn" href="' + n.h + '">Commencer</a></section>' + echos(t) + NOTE;
     var pri = n.acte && e.x.acte === "prier" && A.suivi();
-    return '<section class="hero etape"><p class="q"><span>' + esc(e.pal.nom) + "</span> · <span>" + n.k + '</span></p><h2><a href="#/parcours/' + e.pid + "/" + e.n + '">' + esc(e.et.titre) + "</a></h2>" + trois(e) + (pri ? "<p>Ton acte essentiel est une prière. Touche-la sur le cadran quand tu l'as accomplie.</p>" : "") + '<a class="btn" href="' + n.h + '">' + (lecs(e) || quizOk(e) || acteOk(e) ? "<span>Continuer :</span> " : "<span>Commencer :</span> ") + "<span>" + n.t + "</span></a></section>" + echos(t);
+    return '<section class="hero etape"><p class="q"><span>' + esc(e.pal.nom) + "</span> · <span>" + n.k + '</span></p><h2><a href="#/parcours/' + e.pid + "/" + e.n + '">' + esc(e.et.titre) + "</a></h2>" + trois(e) + (pri ? "<p>Ton acte essentiel est une prière. Touche-la sur le cadran quand tu l'as accomplie.</p>" : "") + '<a class="btn" href="' + n.h + '">' + (lecs(e) || quizOk(e) || acteOk(e) ? "<span>Continuer :</span> " : "<span>Commencer :</span> ") + "<span>" + n.t + "</span></a></section>" + echos(t) + NOTE;
   }
   function cielHTML(Q) {
     if (!pret()) return ""; var p = palier(), on = allum(p.id), c = cur(), et = p.id === "cheikh";
@@ -488,7 +488,7 @@ window.NurChemin = function (A) {
   function hadith(n) { var H = (opt().quot && opt().quot.hadiths) || []; return H.filter(function (h) { return h.n === n; })[0]; }
   function aimerHTML(m) {
     if (!pret()) return ""; var t = theme(m), ess = t.x.acte === "aimer", ok = t.et0 ? !!tourT()[2] : ess ? acteOk(t) : !!C().g[t.k], h = t.x.had && hadith(t.x.had);
-    return (m ? "" : fil("#/aimer")) + '<section class="' + (ess ? "hero etape" : "card") + '"><p class="q">' + role(t, "aimer") + "</p><h2>" + esc(t.x.geste) + "</h2>" + (h ? "<p>« " + '<span>' + esc(h.sens) + "</span> »</p>" + '<p class="ref"><span>Rapporté par</span> <span>' + esc(h.rapporteur) + "</span> <span>(" + esc(h.recueils) + ")</span></p>" : "") + '<button class="btn' + (ok ? " alt" : "") + '" id="gs"' + (ok ? " disabled" : "") + ">" + (ok ? "Accompli" : "Je l'ai fait") + "</button></section>";
+    return (m ? "" : fil("#/aimer")) + '<section class="' + (ess ? "hero etape" : "card") + '"><p class="q">' + role(t, "aimer") + "</p><h2>" + esc(t.x.geste) + "</h2>" + (h ? "<p>« " + '<span>' + esc(h.sens) + "</span> »</p>" + '<p class="ref"><span>Rapporté par</span> <span>' + esc(h.rapporteur) + "</span> <span>(" + esc(h.recueils) + ")</span></p>" : "") + '<button class="btn' + (ok ? " alt" : "") + '" id="gs"' + (ok ? " disabled" : "") + ">" + (ok ? "Accompli" : "Je l'ai fait") + "</button></section>" + NOTE;
   }
   function geste(t) { A.pas("b"); C().g[t.k] = A.today(); if (t.et0) tourT()[2] = 1; A.addStar(); A.save(); if (!t.et0 && t.x.acte === "aimer" && !acteOk(t)) { if (!acte(t)) A.render(); return; } toast("Que Dieu l'accepte de toi."); A.render(); }
   function bindAimer(r, m) { var b = $("#gs", r); if (b) b.onclick = function () { geste(theme(m)); }; }

@@ -56,21 +56,23 @@ window.NurProfils = function (A) {
   }
   var NCK = null;
   function nc() { var c = window.NUR_C || {}; if (!petit()) return c; return NCK || (NCK = filtre(c)); }
+  /* un texte adapté à l'enfant n'est pas celui que l'imam a lu : il porte sa propre mention */
+  function noteEnf() { return petit() ? NOTE : ""; }
   function lecon(t) { if (!petit()) return t; var y = filtre(t); return y === null ? "" : y; }
 
   /* ---------------------------------------------------------------- jours et moments : ce que l'accueil propose, selon le profil et la pause */
   function jour(x, cle) {
     if (!x) return x; var p = A.fPause();
     if (kid()) {
-      if (cle === "arafa") return ["Jour de ʿArafa", "Les pèlerins prient aujourd'hui sur la plaine de ʿArafa. Beaucoup de grands jeûnent, chez eux.", "Muslim 1162b", 1];
-      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple. Beaucoup de grands jeûnent aujourd'hui.", "Bukhârî 2004", 1];
-      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "C'est le jour de la grande prière à la mosquée. Demande à tes parents si vous y allez ensemble.", "Coran 62:9"];
+      if (cle === "arafa") return ["Jour de ʿArafa", "Les pèlerins prient aujourd'hui sur la plaine de ʿArafa. Beaucoup de grands jeûnent, chez eux.", "Muslim 1162b", 1, 1];
+      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple. Beaucoup de grands jeûnent aujourd'hui.", "Bukhârî 2004", 1, 1];
+      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "C'est le jour de la grande prière à la mosquée. Demande à tes parents si vous y allez ensemble.", "Coran 62:9", 0, 1];
       return /^(tasoua|jeune)$/.test(cle) ? null : x;
     }
     if (p) {
-      if (cle === "arafa") return ["Jour de ʿArafa", "Il n'est pas de jour où Dieu libère plus de serviteurs du Feu. Un beau jour pour L'invoquer et L'évoquer.", "Muslim 1348", 1];
-      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple.", "Bukhârî 2004", 1];
-      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "Un jour béni : lis ou écoute la sourate Al-Kahf, et invoque Dieu à ton aise.", "al-Ḥâkim ; al-Bayhaqî"];
+      if (cle === "arafa") return ["Jour de ʿArafa", "Il n'est pas de jour où Dieu libère plus de serviteurs du Feu. Un beau jour pour L'invoquer et L'évoquer.", "Muslim 1348", 1, 1];
+      if (cle === "achoura") return ["ʿÂchoûrâʾ", "Le jour où Dieu a sauvé Moûsâ et son peuple.", "Bukhârî 2004", 1, 1];
+      if (cle === "vendredi") return ["Djoumouʿa moubâraka", "Un jour béni : lis ou écoute la sourate Al-Kahf, et invoque Dieu à ton aise.", "al-Ḥâkim ; al-Bayhaqî", 0, 1];
       return /^(tasoua|jeune)$/.test(cle) ? null : x;
     }
     return x;
@@ -109,26 +111,31 @@ window.NurProfils = function (A) {
     return "<h3>Toujours ouvert</h3><p class=\"muted\">Chaque jour, quel qu'il soit, ces portes restent ouvertes.</p>" + rang("#/dhikr", etoile(false), "", "Évoquer Dieu") + rang("#/aimer", etoile(false), "", "Invoquer, remercier") + rang("#/reciter", etoile(false), "", "Lire ou écouter le Coran") + rang("#/tafsir", etoile(false), "", "Comprendre un passage");
   }
   function pauseHTML() {
-    var f = F(), t = A.today(), fille = type() === "fille", max = f.type === "nifas" ? 60 : 15, jours = f.pause && f.debut ? A.daysBetween(f.debut, t) + 1 : 0, N = A.dayKey(A.addDays(A.ymd(Date.now(), A.loc().tz), -(max + 45))), C = nc().femme || {}, h = "";
+    var f = F(), t = A.today(), fille = type() === "fille", nif = f.type === "nifas", hab = !nif && f.hab ? Math.min(15, f.hab + 3) : 0, max = nif ? 60 : 15, lim = hab || max, jours = f.pause && f.debut ? A.daysBetween(f.debut, t) + 1 : 0, N = A.dayKey(A.addDays(A.ymd(Date.now(), A.loc().tz), -(max + 45))), C = nc().femme || {}, h = "";
     function lib(x) { return x === "nifas" ? "lochies" : "règles"; }
+    /* la durée vient du texte déjà validé de « Comprendre », repris mot pour mot : habitude et trois jours au plus, jamais plus de quinze */
+    function duree() { var L = (C.sections || [])[nif ? 1 : 0], x = L && L[1].filter(function (y) { return /durée maximale/.test(y); })[0]; return x ? '<div class="callout"><p>' + esc(x) + '</p><button class="lnk" id="fcomp">Lire dans « Comprendre »</button></div>' : ""; }
+    var habF = nif ? "" : '<label class="f" for="fhab">Ma durée habituelle, en jours (facultatif)</label><input type="number" id="fhab" min="1" max="15" inputmode="numeric" value="' + (f.hab || "") + '">';
     if (f.pause) h += '<div class="card pro"><h3>Ma pause</h3><p><span>' + (f.type === "nifas" ? "Lochies" : "Règles") + "</span> · <span>jour " + jours + '</span></p><p class="muted">Le suivi des prières est suspendu, sans rien perdre de ton chemin. La lecture et l\'écoute du Coran restent disponibles.</p>' +
-      (jours > max ? '<div class="callout warn">' + (f.type === "nifas" ? "La durée maximale (60 jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre." : "La durée maximale (15 jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre.") + "</div>" : "") +
+      (jours > lim ? '<div class="callout warn">' + (f.type === "nifas" ? "La durée maximale (60 jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre." : lim < 15 ? "Ta durée habituelle, prolongée de trois jours, est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre." : "La durée maximale (15 jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre.") + "</div>" : "") + duree() + habF +
       '<label class="f" for="fd1">Elle a commencé le</label><input type="date" id="fd1" min="' + N + '" max="' + t + '" value="' + esc(f.debut || t) + '"><label class="f" for="fd2">La pureté est revenue le</label><input type="date" id="fd2" min="' + esc(f.debut || t) + '" max="' + t + '" value="' + t + '"><p><button class="btn plein" id="fend">Terminer la pause</button></p></div>';
     else {
       if (f.fin) h += '<div class="card pro"><h3>Reprendre</h3><p>Le grand lavage (al-ghousl) est alors obligatoire avant de reprendre la prière.</p><p>Si la pureté arrive alors qu\'il reste le temps d\'une rakʿa avant la fin de l\'heure d\'une prière, cette prière est due.</p><p><a class="btn alt plein" href="#/guide?t=wudu">Guide du grand lavage et des ablutions</a></p>' +
         (f.fin.n ? "<p>Jours de Ramaḍân dans cette pause, premier et dernier compris : " + f.fin.n + '</p><p class="muted small">Tu peux corriger ce nombre dans la page Jeûne.</p><p><button class="btn plein" id="fqa">Les ajouter à mes jours à rattraper</button></p>' : "") + '<p class="center"><button class="lnk" id="fok">C\'est fait</button></p></div>';
       h += '<div class="card"><h3>Ma pause</h3><p class="muted">Pendant la pause, NÛR ne demande pas de marquer les prières et ne compte aucun manque.</p>' +
         (fille ? "" : '<div class="seg3"><button data-ft="hayd" aria-pressed="' + (f.type !== "nifas") + '">Règles</button><button data-ft="nifas" aria-pressed="' + (f.type === "nifas") + '">Lochies</button></div>') +
-        '<label class="f" for="fd1">Elle a commencé le</label><input type="date" id="fd1" min="' + N + '" max="' + t + '" value="' + t + '"><p><button class="btn plein" id="fgo">Commencer la pause</button></p></div>';
+        '<label class="f" for="fd1">Elle a commencé le</label><input type="date" id="fd1" min="' + N + '" max="' + t + '" value="' + t + '">' + habF + '<p><button class="btn plein" id="fgo">Commencer la pause</button></p></div>';
     }
     if (f.hist.length) h += '<details class="card"><summary>Historique (' + f.hist.length + ')</summary><ul class="plain">' + f.hist.slice(-12).reverse().map(function (x) { return '<li><span data-noi18n dir="ltr">' + esc(x.d1) + " → " + esc(x.d2) + "</span> · <span>" + (A.daysBetween(x.d1, x.d2) + 1) + " j</span> · <span>" + lib(x.t) + "</span></li>"; }).join("") + '</ul><button class="btn alt small" id="fclr">Effacer l\'historique</button></details>';
-    return h + '<p class="muted small">' + esc(C.confid || "") + "</p>";
+    return h + '<p class="muted small">' + esc(C.confid || "") + "</p>" + NOTE;
   }
   function bindPause(r) {
     var f = F(), t = A.today();
     function maj() { A.save(); A.scheduleNotifs(); A.render(); }
     function jourOk(id) { var e = $(id, r), v = e && e.value; return /^\d{4}-\d\d-\d\d$/.test(v || "") && v <= t && (!e.min || v >= e.min) ? v : null; }
     $$("[data-ft]", r).forEach(function (b) { b.onclick = function () { f.type = b.dataset.ft; maj(); }; });
+    var cp = $("#fcomp", r); if (cp) cp.onclick = function () { var b = $$(".segs button", r)[2]; if (b) b.click(); var d = $$("#pn-femme2 details", r)[f.type === "nifas" ? 1 : 0]; if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } };
+    var hb = $("#fhab", r); if (hb) hb.onchange = function () { var n = Math.round(+hb.value); if (hb.value && !(n >= 1 && n <= 15)) { hb.value = f.hab || ""; return toast("Indique un nombre de jours entre 1 et 15."); } f.hab = hb.value ? n : null; if (f.pause) maj(); else A.save(); };
     var g = $("#fgo", r); if (g) g.onclick = function () { var d = jourOk("#fd1"); if (!d) return toast("Choisis une date passée ou celle d'aujourd'hui."); if (type() === "fille") f.type = "hayd"; f.pause = true; f.debut = d; f.fin = null; maj(); };
     var d1 = $("#fd1", r); if (d1 && f.pause) d1.onchange = function () { var d = jourOk("#fd1"); if (!d) return toast("Choisis une date passée ou celle d'aujourd'hui."); f.debut = d; maj(); };
     var e = $("#fend", r); if (e) e.onclick = function () {
@@ -285,7 +292,7 @@ window.NurProfils = function (A) {
   });
   function tuiles(gi) { return enfants().length ? gi("#/parent", "user", "Espace du parent") : ""; }
 
-  return { fem: fem, accord: accord, accords: accords, nc: nc, lecon: lecon, petit: petit, jour: jour, moment: moment, vendrediHTML: vendrediHTML, ligneFemme: ligneFemme, troisPas: troisPas, bindAccueil: bindAccueil, recitCarte: recitCarte, porte: porte, pas: pas, jeune: jeune, age: age, tuiles: tuiles,
+  return { fem: fem, accord: accord, accords: accords, nc: nc, lecon: lecon, noteEnf: noteEnf, NOTE: NOTE, petit: petit, jour: jour, moment: moment, vendrediHTML: vendrediHTML, ligneFemme: ligneFemme, troisPas: troisPas, bindAccueil: bindAccueil, recitCarte: recitCarte, porte: porte, pas: pas, jeune: jeune, age: age, tuiles: tuiles,
     couleur: function () { var t = type(); return t === "femme" ? "femme" : kid() ? "enfant" : ""; } };
 };
 /* TEXTES */
@@ -328,7 +335,11 @@ window.NurProfils.TEXTES = (function (L) {
   ["La pureté est revenue le","Purity returned on","恢复洁净的日期","عادت الطهارة في"],
   ["Terminer la pause","End the pause","结束暂停","إنهاء التوقّف"],
   ["Le suivi des prières est suspendu, sans rien perdre de ton chemin. La lecture et l'écoute du Coran restent disponibles.","Prayer tracking is suspended, and nothing of your path is lost. Reading and listening to the Quran remain available.","礼拜记录已暂停，你的进度不会丢失。仍可诵读和聆听《古兰经》。","متابعة الصلوات متوقفة، دون أن يضيع شيء من طريقك. وتبقى قراءة القرآن والاستماع إليه متاحتين."],
-  ["La durée maximale ({0} jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre.","The maximum duration ({0} days) has passed: prayer and fasting resume. See “Bleeding outside menstruation”, under Understand.","已超过最长期限（{0} 天）：应恢复礼拜和斋戒。请参阅“了解”中的“经期以外的出血”。","تجاوزت المدة القصوى ({0} يومًا): تُستأنف الصلاة والصيام. راجعي «الاستحاضة» في قسم «للفهم»."],
+  ["La durée maximale ({0} jours) est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre.","The maximum duration ({0} days) has passed: prayer and fasting resume. See “Bleeding outside menstruation”, under Understand.","已超过最长期限（{0} 天）：应恢复礼拜和斋戒。请参阅“理解”中的“经期以外的出血”。","تجاوزت المدة القصوى ({0} يومًا): تُستأنف الصلاة والصيام. راجعي «الاستحاضة» في قسم «الفهم»."],
+  ["Ta durée habituelle, prolongée de trois jours, est dépassée : la prière et le jeûne reprennent. Voir « Les saignements hors des règles », dans Comprendre.","Your usual duration, extended by three days, has passed: prayer and fasting resume. See “Bleeding outside menstruation”, under Understand.","你的惯常天数加三天已过：应恢复礼拜和斋戒。请参阅“理解”中的“经期以外的出血”。","تجاوزتِ عادتك مع ثلاثة أيام: تُستأنف الصلاة والصيام. راجعي «الاستحاضة» في قسم «الفهم»."],
+  ["Lire dans « Comprendre »","Read under “Understand”","在“理解”中阅读","قراءته في «الفهم»"],
+  ["Ma durée habituelle, en jours (facultatif)","My usual duration, in days (optional)","我的惯常天数（选填）","مدة عادتي بالأيام (اختياري)"],
+  ["Indique un nombre de jours entre 1 et 15.","Enter a number of days between 1 and 15.","请输入 1 至 15 之间的天数。","أدخلي عدد أيام بين 1 و15."],
   ["Reprendre","Resuming","恢复","الاستئناف"],
   ["Jours de Ramadân dans cette pause, premier et dernier compris : {0}","Days of Ramaḍān in this pause, first and last included: {0}","此次暂停中的斋月天数（含首尾）：{0}","أيام رمضان في هذا التوقّف، مع اليوم الأول والأخير: {0}"],
   ["Tu peux corriger ce nombre dans la page Jeûne.","You can correct this number on the Fasting page.","你可以在“斋戒”页面更正此数字。","يمكنك تصحيح هذا العدد في صفحة الصيام."],

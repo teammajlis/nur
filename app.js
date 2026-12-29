@@ -640,7 +640,7 @@
         '<h3>Après les ablutions</h3>' + formule(W.apres[0], W.apres[1], W.apres[2], W.apres[3]) +
         '<div class="grid2"><div class="card"><h3>Les 7 obligations</h3>' + ulist(W.fard) + '</div><div class="card"><h3>Les 8 sunna</h3>' + ulist(W.sunan) + '</div></div>' +
         '<div class="card"><h3>Ce qui annule les ablutions</h3>' + ulist(W.annule) + '</div>' +
-        '<div class="card"><h3>Le grand lavage</h3><p>' + esc(W.ghusl) + '</p><h3>Sans eau</h3><p>' + esc(W.tayammum) + '</p></div>' +
+        '<div class="card"><h3>Le grand lavage</h3><p>' + esc(W.ghusl) + '</p><h3>Sans eau</h3><p>' + esc(W.tayammum) + '</p></div>' + PROFILS.noteEnf() +
         '<p><button class="btn" data-gt="salat">Continuer avec la prière ' + ICO.arrow + '</button></p>' + srcList(W.sources);
     } else {
       html += kidList(NC().enfantPriere, "La prière expliquée simplement") + '<p>' + esc(P2.intro) + '</p><h3>Nombre de rakʿa</h3><table class="month rk5"><thead><tr><th>Prière</th><th>Rakʿa</th><th>Récitation</th></tr></thead><tbody>' +
@@ -732,7 +732,7 @@
       (function () { var o = ""; for (var d = 1; d <= 30; d++) o += '<button class="jd' + (R[d] ? " on" : "") + (d === h.d ? " today" : "") + '" data-jd="' + d + '" aria-pressed="' + !!R[d] + '">' + d + '</button>'; return o; })() + '</div><p class="muted small">Touche un jour pour le marquer comme jeûné.</p></div>';
     else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramadân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
     html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramadân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramadân suivant.</p></div>' +
-      '<h3>Les règles du jeûne</h3>' + J.regles.map(function (x) { return '<details class="card"><summary><strong>' + esc(x[0]) + '</strong></summary><p>' + esc(x[1]) + '</p></details>'; }).join("") +
+      '<h3>Les règles du jeûne</h3>' + J.regles.map(function (x) { return '<details class="card"><summary><strong>' + esc(x[0]) + '</strong></summary><p>' + esc(x[1]) + '</p>' + (x[2] ? PROFILS.NOTE : '') + '</details>'; }).join("") +
       '<h3>À la rupture du jeûne</h3>' + formule(J.iftar[0], J.iftar[1], J.iftar[2], J.iftar[3]);
     var lun = nextHijri(function (x, o) { var wd = new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay(); return (wd === 1 || wd === 4) && jeuneLibre(x); }, 50),
       bl = nextHijri(function (x) { return x.d >= 13 && x.d <= 15 && jeuneLibre(x); }, 70), ar = nextHijri(function (x) { return x.m === 12 && x.d === 9; }, 400), ach = nextHijri(function (x) { return x.m === 1 && x.d === 10; }, 400);
@@ -1009,6 +1009,7 @@
   var MOMK = {
     aube: "La lanterne s'allume avec le jour !", matin: "Prêt pour une petite leçon ?", jour: "Une étoile t'attend aujourd'hui.", soir: "Raconte ce qui t'a rendu heureux aujourd'hui.", nuit: "Récite Al-Ikhlâṣ avant de dormir."
   };
+  /* [titre, texte, source, date selon le croissant, pas encore relu par l'imam garant] */
   function jourSpecial(L) {
     var x = jourSp(L); return x && PROFILS.jour(x[0], x[1]);
   }
@@ -1017,16 +1018,16 @@
     if (h.m === 10 && h.d === 1) return [["Aïd al-Fiṭr moubârak", "Le jour de la fête de la rupture du jeûne.", "Bukhârî 956", 1], ""];
     if (h.m === 12 && h.d === 10) return [["Aïd al-Aḍḥâ moubârak", "Le jour de la fête du sacrifice.", "Bukhârî 956", 1], ""];
     if (h.m === 9) return [["Ramadân, jour " + h.d, "Le mois où le Coran a été révélé.", "Coran 2:185", 1], ""];
-    if (h.m === 12 && h.d === 9) return [["Jour de ʿArafa", "Pour celui qui n'est pas en pèlerinage, le jeûne de ce jour efface les fautes de l'année passée et de l'année à venir.", "Muslim 1162b", 1], "arafa"];
-    if (h.m === 1 && h.d === 9) return [["Tâsoûʿâʾ", "Il est recommandé de jeûner aujourd'hui et demain, jour de ʿÂchoûrâʾ.", "Muslim 1134a", 1], "tasoua"];
-    if (h.m === 1 && h.d === 10) return [["ʿÂchoûrâʾ", "Il est recommandé de jeûner aujourd'hui : ce jeûne efface les fautes de l'année précédente.", "Muslim 1162b", 1], "achoura"];
+    if (h.m === 12 && h.d === 9) return [["Jour de ʿArafa", "Pour celui qui n'est pas en pèlerinage, le jeûne de ce jour efface les fautes de l'année passée et de l'année à venir.", "Muslim 1162b", 1, 1], "arafa"];
+    if (h.m === 1 && h.d === 9) return [["Tâsoûʿâʾ", "Il est recommandé de jeûner aujourd'hui et demain, jour de ʿÂchoûrâʾ.", "Muslim 1134a", 1, 1], "tasoua"];
+    if (h.m === 1 && h.d === 10) return [["ʿÂchoûrâʾ", "Il est recommandé de jeûner aujourd'hui : ce jeûne efface les fautes de l'année précédente.", "Muslim 1162b", 1, 1], "achoura"];
     if (h.m === 12 && h.d <= 9) return [["Les dix jours de Dhoû al-hijja", "Les œuvres pieuses y sont les plus aimées de Dieu.", "Bukhârî 969", 1], ""];
     if (wd === "Fri") return [["Djoumouʿa moubâraka", t === "femme" || t === "fille" ? "La prière du vendredi n'est pas obligatoire pour la femme ; elle peut y assister. Lis Al-Kahf." : "Pense à la prière du vendredi à la mosquée et à la sourate Al-Kahf.", "Coran 62:9"], "vendredi"];
-    if (h.m === 12 && h.d >= 11 && h.d <= 13) return [["Les jours de Tachrîq", "La fête se prolonge : on mange, on boit et on ne jeûne pas.", "Muslim 1141a", 1], ""];
+    if (h.m === 12 && h.d >= 11 && h.d <= 13) return [["Les jours de Tachrîq", "La fête se prolonge : on mange, on boit et on ne jeûne pas.", "Muslim 1141a", 1, 1], ""];
     if (!jeuneLibre(h)) return null;
     if (h.d >= 13 && h.d <= 15) return [["Les jours blancs", "Il est recommandé de jeûner les 13, 14 et 15 du mois hégirien.", "Tirmidhî 761", 1], "jeune"];
     if (wd === "Mon" || wd === "Thu") return [[wd === "Mon" ? "Lundi" : "Jeudi", "Un jour où le jeûne est recommandé, si tu le peux.", "Tirmidhî 747"], "jeune"];
-    if (h.m === 10) return [["Les six jours de chawwâl", "Il est recommandé de jeûner six jours de ce mois, à la suite ou séparément.", "Muslim 1164a", 1], "jeune"];
+    if (h.m === 10) return [["Les six jours de chawwâl", "Il est recommandé de jeûner six jours de ce mois, à la suite ou séparément.", "Muslim 1164a", 1, 1], "jeune"];
     return null;
   }
   function momBar() {
@@ -1250,7 +1251,7 @@
       if (kidP) html += (track ? CHEMIN.rdv() : "") + PROFILS.troisPas() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "");
       else html += CHEMIN.rdv() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "") + CHEMIN.fil("#/") +
         (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '') + PROFILS.ligneFemme();
-      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
+      if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + (js[4] ? PROFILS.NOTE : '') + '</div></details>';
       if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
       prog += '<a class="card plain-link hcard" href="#/khatm"><span class="oi">' + ic("quran", 22) + '</span><div><strong>Ma lecture complète du Coran</strong><div class="muted">' + Object.keys(S.khatm.read).length + ' / 114 sourates</div></div></a>';
       var wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date());
