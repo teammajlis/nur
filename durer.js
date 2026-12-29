@@ -174,7 +174,7 @@ window.NurDurer = function (N) {
   /* Réunit toute l'application dans un seul fichier HTML : pages, styles, polices, Coran, traductions, tafsir, leçons.
      Les listes sont lues dans index.html et sw.js : un fichier ajouté à l'application entre de lui-même dans la copie. */
   function copie(avance) {
-    var LANGUES = ["i18n-en.json", "i18n-zh.json", "i18n-ar.json", "traduction-en.json", "traduction-zh.json", "tafsir-ar.json", "hafs.json"];
+    var LANGUES = ["i18n-en.json", "i18n-zh.json", "i18n-ar.json", "i18n-ar-f.json", "traduction-en.json", "traduction-zh.json", "tafsir-ar.json", "hafs.json"];
     var MIME = { svg: "image/svg+xml", png: "image/png", webp: "image/webp", jpg: "image/jpeg", woff2: "font/woff2", ttf: "font/ttf" }, vus = {}, fait = 0, total = 1;
     function pas(x) { fait++; avance(Math.min(99, Math.round(100 * fait / total))); return x; }
     function texte(f) { return lire(f).then(function (r) { return r.text(); }).then(pas); }

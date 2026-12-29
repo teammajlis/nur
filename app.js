@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.22.0";
+  var VERSION = "2.24.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -137,8 +137,9 @@
   function askOk(text) { return ask({ title: text, yes: /Supprimer|Effacer/.test(text) ? (/Supprimer/.test(text) ? "Supprimer" : "Effacer") : "Confirmer", danger: /Supprimer|Effacer|zéro/.test(text) }); }
   /* v2.20.2 : l'espace enfant ouvert depuis un profil adulte se quitte avec le code, quel que soit le chemin (onglet, retour du téléphone, adresse) */
   function kidZone(v) { try { if (v === undefined) return sessionStorage.getItem("nur:enfant") === "1"; if (v) sessionStorage.setItem("nur:enfant", "1"); else sessionStorage.removeItem("nur:enfant"); } catch (e) {} return false; }
-  function guardParent(fn) {
-    if (!(isChild() && STORE.pin && Date.now() > parentOK)) return fn();
+  function guardParent(fn) { return isChild() ? guardAdulte(fn) : fn(); }
+  function guardAdulte(fn) {
+    if (!(STORE.pin && Date.now() > parentOK)) return fn();
     return askPin("Code parental (page réservée à l'adulte)").then(function (ok) {
       if (ok) { parentOK = Date.now() + 5 * 60000; return fn(); }
       return { title: "Réservé à l'adulte", html: '<div class="callout">Cette page est réservée à l\'adulte responsable du profil.</div><p><a class="btn" href="#/">Retour à l\'accueil</a></p>', back: "#/" };
@@ -264,7 +265,7 @@
   }
 
   /* ------------------------------------------------------------ données du Coran */
-  var Q = null, OPT = null, CHEMIN = null, OPTX = false; // OPTX : un fichier a manqué (réseau coupé), on le redemandera
+  var Q = null, OPT = null, CHEMIN = null, PROFILS = null, OPTX = false; // OPTX : un fichier a manqué (réseau coupé), on le redemandera
   function loadOpt() {
     if (OPT && !OPTX) return Promise.resolve(OPT);
     function get(f) { return fetch(f).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }); }
@@ -394,7 +395,7 @@
   var routes = [];
   function route(re, fn) { routes.push([re, fn]); }
   /* ================================================================ v1.6 : lots 1 et 2 (guides, hors ligne, mémorisation, enfant, converti, femme, jeûne, zakât) */
-  function NC() { return window.NUR_C || {}; }
+  function NC() { return PROFILS ? PROFILS.nc() : window.NUR_C || {}; }
   var STATL = { obligatoire: "obligatoire", sunna: "sunna", "recommandé": "recommandé" };
   function statPill(s) { return s ? '<span class="pill st-' + (s === "obligatoire" ? "ob" : (s === "sunna" ? "su" : "re")) + '">' + STATL[s] + '</span>' : ''; }
   function formule(ar, ph, sens, src) {
@@ -702,35 +703,15 @@
 
   /* ---------------------------------------------------------------- espace femme : règles malikites et pause */
   function fPause() { return !!(S.femme && S.femme.pause); }
-  function femmeVisible() { var p = prof(); return !!p && (p.type === "femme" || p.type === "adulte"); }
+  function femmeVisible() { var p = prof(); return !!p && (p.type === "femme" || p.type === "adulte" || (p.type === "fille" && !!S.settings.grand)); }
+  function femmeTuile() { return femmeVisible() ? gi("#/femme", "flower", prof().type === "adulte" ? "Espace femme" : "Mon espace") : ""; }
   function daysBetween(k1, k2) { var a = k1.split("-"), b = k2.split("-"); return Math.round((Date.UTC(+b[0], b[1] - 1, +b[2]) - Date.UTC(+a[0], a[1] - 1, +a[2])) / 864e5); }
-  route(/^\/femme$/, function () {
-    var F = NC().femme; if (!F) return { title: "Femme", html: "", back: "#/aimer", tab: "#/aimer" };
-    S.femme = S.femme || { pause: false, type: "hayd", debut: null, hist: [] };
-    var f = S.femme, t = today(), jours = f.pause && f.debut ? daysBetween(f.debut, t) + 1 : 0, max = f.type === "nifas" ? 60 : 15;
-    var html = '<h2>Espace femme</h2>' + ECOLE() + '<p>' + esc(F.intro) + '</p>' +
-      '<div class="card' + (f.pause ? ' gold' : '') + '"><h3>Pause : règles ou lochies</h3>' +
-      (f.pause ? '<p><b>Pause en cours</b> · ' + (f.type === "nifas" ? "lochies" : "règles") + ' · jour ' + jours + '</p><p class="muted">Le suivi des prières est suspendu, sans rien perdre de ton chemin. La lecture et l\'écoute du Coran restent disponibles.</p>' +
-        (jours > max ? '<div class="callout warn">La durée maximale (' + max + ' jours) est dépassée : le sang qui continue n\'est plus celui des ' + (f.type === "nifas" ? "lochies" : "règles") + ' ; la prière et le jeûne reprennent (voir « saignements hors des règles »).</div>' : '') +
-        '<p><button class="btn" id="fend">Fin de la pause</button></p>' :
-        '<p class="muted">Pendant la pause, NÛR ne demande pas de marquer les prières et ne compte aucun manque.</p><div class="seg3"><button data-ft="hayd" aria-pressed="' + (f.type !== "nifas") + '">Règles</button><button data-ft="nifas" aria-pressed="' + (f.type === "nifas") + '">Lochies</button></div><p><button class="btn" id="fgo">Commencer la pause</button></p>') +
-      '<p class="muted small">' + esc(F.confid) + '</p>' +
-      (f.hist && f.hist.length ? '<details><summary>Historique (' + f.hist.length + ')</summary><ul class="plain">' + f.hist.slice(-12).reverse().map(function (h) { return '<li>' + esc(h.d1) + ' → ' + esc(h.d2) + ' · ' + (daysBetween(h.d1, h.d2) + 1) + ' j · ' + (h.t === "nifas" ? "lochies" : "règles") + '</li>'; }).join("") + '</ul><button class="btn alt small" id="fclr">Effacer l\'historique</button></details>' : '') +
-      '</div>' +
-      F.sections.map(function (s) { return '<details class="card"><summary><strong>' + esc(s[0]) + '</strong></summary>' + s[1].map(function (p) { return '<p>' + esc(p) + '</p>'; }).join("") + '</details>'; }).join("") +
-      '<p><a class="btn alt" href="#/guide?t=wudu">Guide du grand lavage et des ablutions</a></p>' + srcList(F.sources);
-    return { title: "Espace femme", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
-      $$("[data-ft]", r).forEach(function (b) { b.onclick = function () { f.type = b.dataset.ft; save(); render(); }; });
-      var g = $("#fgo", r); if (g) g.onclick = function () { f.pause = true; f.debut = t; save(); toast("Pause commencée."); render(); };
-      var e = $("#fend", r); if (e) e.onclick = function () { f.hist = f.hist || []; f.hist.push({ d1: f.debut || t, d2: t, t: f.type }); f.pause = false; f.debut = null; save(); toast("Pause terminée : pense au grand lavage avant de reprendre la prière."); render(); };
-      var c = $("#fclr", r); if (c) c.onclick = async function () { if (!(await askOk(tr("Effacer l'historique des pauses ?")))) return; f.hist = []; save(); render(); };
-    } };
-  });
+  /* la page Mon espace est dans profils.js */
 
   /* ---------------------------------------------------------------- jeûne */
   function hNum(o) { return hegDe(Date.UTC(o.y, o.m - 1, o.d + (S.settings.hijriOffset || 0), 12)); }
-  /* v2.20.1 : jours où aucun jeûne recommandé n'est proposé. Ramaḍân (déjà obligatoire), les deux Aïds, le 2 chawwâl (l'Aïd peut tomber un jour plus tard selon le croissant)
-     les 11, 12 et 13 dhoû l-ḥidjdja (tachrîq) et la fin de chaʿbân (Bukhârî 1914 : ni un ni deux jours avant le Ramaḍân ; dès le 28, le mois pouvant compter 29 jours). Toute proposition de jeûne passe par ce filtre. */
+  /* v2.20.1 : jours où aucun jeûne recommandé n'est proposé. Ramadân (déjà obligatoire), les deux Aïds, le 2 chawwâl (l'Aïd peut tomber un jour plus tard selon le croissant)
+     les 11, 12 et 13 dhoû l-ḥidjdja (tachrîq) et la fin de chaʿbân (Bukhârî 1914 : ni un ni deux jours avant le Ramadân ; dès le 28, le mois pouvant compter 29 jours). Toute proposition de jeûne passe par ce filtre. */
   function jeuneLibre(h) { return h.m !== 9 && !(h.m === 8 && h.d >= 28) && !(h.m === 10 && h.d <= 2) && !(h.m === 12 && h.d >= 10 && h.d <= 13); }
   function nextHijri(test, max) {
     var L = loc(), b = ymd(Date.now(), L.tz);
@@ -740,16 +721,17 @@
   function dLabel(x) { if (!x) return "—"; var s = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(Date.UTC(x.o.y, x.o.m - 1, x.o.d, 12))); return x.i === 0 ? tr("aujourd'hui") + " (" + s + ")" : s; }
   function dSpan(x) { return '<span data-noi18n>' + esc(dLabel(x)) + '</span>'; }
   route(/^\/jeune$/, function () {
+    if (PROFILS.petit()) return PROFILS.jeune();
     var J = NC().jeune; if (!J) return { title: "Jeûne", html: "", back: "#/apprendre", tab: "#/apprendre" };
     S.jeune = S.jeune || { r: {}, qada: 0 };
     var L = loc(), b = ymd(Date.now(), L.tz), T = timesFor(L, b), h = hNum(b), ram = h.m === 9, yk = String(h.y), R = S.jeune.r[yk] = S.jeune.r[yk] || {};
     var nR = 0; Object.keys(R).forEach(function (k) { if (R[k]) nR++; });
     var html = '<h2>Le jeûne</h2>' + ECOLE() + '<p>' + esc(J.intro) + '</p>' +
-      '<div class="card"><h3>Aujourd\'hui</h3><div class="rk"><b>' + fmtT(T.fajr, L.tz) + '</b><span>Fin du souḥoûr (heure du Fadjr)</span></div><div class="rk"><b>' + fmtT(T.maghrib, L.tz) + '</b><span>Ifṭâr (heure du Maghrib)</span></div><p class="muted small">' + esc(L.name) + '</p></div>';
-    if (ram) html += '<div class="card"><div class="row between"><h3>Ramaḍân ' + h.y + '</h3><span class="pill">' + nR + ' jours jeûnés</span></div><div class="jgrid">' +
+      '<div class="card"><h3>Aujourd\'hui</h3><div class="rk"><b>' + fmtT(T.fajr, L.tz) + '</b><span>Fin du souḥoûr (heure du Fajr)</span></div><div class="rk"><b>' + fmtT(T.maghrib, L.tz) + '</b><span>Ifṭâr (heure du Maghrib)</span></div><p class="muted small">' + esc(L.name) + '</p></div>';
+    if (ram) html += '<div class="card"><div class="row between"><h3>Ramadân ' + h.y + '</h3><span class="pill">' + nR + ' jours jeûnés</span></div><div class="jgrid">' +
       (function () { var o = ""; for (var d = 1; d <= 30; d++) o += '<button class="jd' + (R[d] ? " on" : "") + (d === h.d ? " today" : "") + '" data-jd="' + d + '" aria-pressed="' + !!R[d] + '">' + d + '</button>'; return o; })() + '</div><p class="muted small">Touche un jour pour le marquer comme jeûné.</p></div>';
-    else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramaḍân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
-    html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramaḍân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramaḍân suivant.</p></div>' +
+    else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramadân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
+    html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramadân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramadân suivant.</p></div>' +
       '<h3>Les règles du jeûne</h3>' + J.regles.map(function (x) { return '<details class="card"><summary><strong>' + esc(x[0]) + '</strong></summary><p>' + esc(x[1]) + '</p></details>'; }).join("") +
       '<h3>À la rupture du jeûne</h3>' + formule(J.iftar[0], J.iftar[1], J.iftar[2], J.iftar[3]);
     var lun = nextHijri(function (x, o) { var wd = new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay(); return (wd === 1 || wd === 4) && jeuneLibre(x); }, 50),
@@ -854,7 +836,7 @@
       var el = document.createElement("div"); el.id = "seuil"; el.dataset.m = mo; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", tr("Accueil de NÛR"));
       el.innerHTML = '<div class="s-top"><span><span class="ar" lang="ar">نور</span> · NÛR</span><span class="s-hij" data-noi18n>' + esc(hijriStr()) + '</span></div>' +
         '<div class="s-mid"><div class="s-emb">' + NurEmblem.svg({}) + '</div><h1 class="s-name" data-noi18n>NÛR</h1><p class="s-tag">La lumière du Coran, à chaque heure du jour.</p>' +
-        '<p class="s-mom" data-noi18n>' + esc(tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : M[1])) + '</p></div>' +
+        '<p class="s-mom" data-noi18n>' + esc(tr(M[0]) + " · " + tr(isChild() ? MOMK[mo] : PROFILS.moment(mo, M[1]))) + '</p></div>' +
         '<div class="s-bot"><div class="s-pr"><div><small>Prochaine prière</small>' + (L.def ? '<small data-noi18n> · ' + esc(court(tr(L.name))) + '</small>' : '') + '<b class="s-pn" data-noi18n></b></div><div class="s-cd" data-noi18n><span class="s-cdv">--:--:--</span><small class="s-pt"></small></div></div>' +
         '<button class="s-go" type="button"><span>Ouvrir NÛR</span>' + ICO.arrow + '</button>' +
         (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
@@ -864,7 +846,7 @@
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
       document.body.appendChild(el); document.body.classList.add("seuil-on"); setBar("#0F2140"); i18n(el);
-      loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(isChild() ? MOMK[mo] : M[1]); last = ""; tick(); }).catch(function () {});
+      loadDict().then(function () { if (done) return; i18n(el); el.setAttribute("aria-label", tr("Accueil de NÛR")); var mm = el.querySelector(".s-mom"); if (mm) mm.textContent = tr(isChild() ? MOMK[mo] : PROFILS.moment(mo, M[1])); last = ""; tick(); }).catch(function () {});
       function p2(n) { return String(n).padStart(2, "0"); }
       function tick() {
         var np = nextPrayer(); if (!np) return;
@@ -1028,20 +1010,23 @@
     aube: "La lanterne s'allume avec le jour !", matin: "Prêt pour une petite leçon ?", jour: "Une étoile t'attend aujourd'hui.", soir: "Raconte ce qui t'a rendu heureux aujourd'hui.", nuit: "Récite Al-Ikhlâṣ avant de dormir."
   };
   function jourSpecial(L) {
+    var x = jourSp(L); return x && PROFILS.jour(x[0], x[1]);
+  }
+  function jourSp(L) {
     var b = ymd(Date.now(), L.tz), h = hNum(b), wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date()), p = prof(), t = p && p.type;
-    if (h.m === 10 && h.d === 1) return ["Aïd al-Fiṭr moubârak", "Le jour de la fête de la rupture du jeûne.", "Bukhârî 956", 1];
-    if (h.m === 12 && h.d === 10) return ["Aïd al-Aḍḥâ moubârak", "Le jour de la fête du sacrifice.", "Bukhârî 956", 1];
-    if (h.m === 9) return ["Ramadân, jour " + h.d, "Le mois où le Coran a été révélé.", "Coran 2:185", 1];
-    if (h.m === 12 && h.d === 9) return ["Jour de ʿArafa", "Pour celui qui n'est pas en pèlerinage, le jeûne de ce jour efface les fautes de l'année passée et de l'année à venir.", "Muslim 1162b", 1];
-    if (h.m === 1 && h.d === 9) return ["Tâsoûʿâʾ", "Il est recommandé de jeûner aujourd'hui et demain, jour de ʿÂchoûrâʾ.", "Muslim 1134a", 1];
-    if (h.m === 1 && h.d === 10) return ["ʿÂchoûrâʾ", "Il est recommandé de jeûner aujourd'hui : ce jeûne efface les fautes de l'année précédente.", "Muslim 1162b", 1];
-    if (h.m === 12 && h.d <= 9) return ["Les dix jours de Dhoû al-hijja", "Les œuvres pieuses y sont les plus aimées de Dieu.", "Bukhârî 969", 1];
-    if (wd === "Fri") return ["Djoumouʿa moubâraka", t === "femme" || t === "fille" ? "La prière du vendredi n'est pas obligatoire pour la femme ; elle peut y assister. Lis Al-Kahf." : "Pense à la prière du vendredi à la mosquée et à la sourate Al-Kahf.", "Coran 62:9"];
-    if (h.m === 12 && h.d >= 11 && h.d <= 13) return ["Les jours de Tachrîq", "La fête se prolonge : on mange, on boit et on ne jeûne pas.", "Muslim 1141a", 1];
+    if (h.m === 10 && h.d === 1) return [["Aïd al-Fiṭr moubârak", "Le jour de la fête de la rupture du jeûne.", "Bukhârî 956", 1], ""];
+    if (h.m === 12 && h.d === 10) return [["Aïd al-Aḍḥâ moubârak", "Le jour de la fête du sacrifice.", "Bukhârî 956", 1], ""];
+    if (h.m === 9) return [["Ramadân, jour " + h.d, "Le mois où le Coran a été révélé.", "Coran 2:185", 1], ""];
+    if (h.m === 12 && h.d === 9) return [["Jour de ʿArafa", "Pour celui qui n'est pas en pèlerinage, le jeûne de ce jour efface les fautes de l'année passée et de l'année à venir.", "Muslim 1162b", 1], "arafa"];
+    if (h.m === 1 && h.d === 9) return [["Tâsoûʿâʾ", "Il est recommandé de jeûner aujourd'hui et demain, jour de ʿÂchoûrâʾ.", "Muslim 1134a", 1], "tasoua"];
+    if (h.m === 1 && h.d === 10) return [["ʿÂchoûrâʾ", "Il est recommandé de jeûner aujourd'hui : ce jeûne efface les fautes de l'année précédente.", "Muslim 1162b", 1], "achoura"];
+    if (h.m === 12 && h.d <= 9) return [["Les dix jours de Dhoû al-hijja", "Les œuvres pieuses y sont les plus aimées de Dieu.", "Bukhârî 969", 1], ""];
+    if (wd === "Fri") return [["Djoumouʿa moubâraka", t === "femme" || t === "fille" ? "La prière du vendredi n'est pas obligatoire pour la femme ; elle peut y assister. Lis Al-Kahf." : "Pense à la prière du vendredi à la mosquée et à la sourate Al-Kahf.", "Coran 62:9"], "vendredi"];
+    if (h.m === 12 && h.d >= 11 && h.d <= 13) return [["Les jours de Tachrîq", "La fête se prolonge : on mange, on boit et on ne jeûne pas.", "Muslim 1141a", 1], ""];
     if (!jeuneLibre(h)) return null;
-    if (h.d >= 13 && h.d <= 15) return ["Les jours blancs", "Il est recommandé de jeûner les 13, 14 et 15 du mois hégirien.", "Tirmidhî 761", 1];
-    if (wd === "Mon" || wd === "Thu") return [wd === "Mon" ? "Lundi" : "Jeudi", "Un jour où le jeûne est recommandé, si tu le peux.", "Tirmidhî 747"];
-    if (h.m === 10) return ["Les six jours de chawwâl", "Il est recommandé de jeûner six jours de ce mois, à la suite ou séparément.", "Muslim 1164a", 1];
+    if (h.d >= 13 && h.d <= 15) return [["Les jours blancs", "Il est recommandé de jeûner les 13, 14 et 15 du mois hégirien.", "Tirmidhî 761", 1], "jeune"];
+    if (wd === "Mon" || wd === "Thu") return [[wd === "Mon" ? "Lundi" : "Jeudi", "Un jour où le jeûne est recommandé, si tu le peux.", "Tirmidhî 747"], "jeune"];
+    if (h.m === 10) return [["Les six jours de chawwâl", "Il est recommandé de jeûner six jours de ce mois, à la suite ou séparément.", "Muslim 1164a", 1], "jeune"];
     return null;
   }
   function momBar() {
@@ -1049,7 +1034,7 @@
     var ml = document.createElement("div"); ml.id = "momline"; ml.setAttribute("role", "note"); document.body.appendChild(ml);
     setInterval(function () { document.body.dataset.moment = moment0(); momLine(); }, 60000);
   }
-  function momLine() { var m = document.getElementById("momline"); if (!m) return; var mo = document.body.dataset.moment || "jour", M = MOM[mo]; m.textContent = tr(isChild() ? MOMK[mo] : M[1]); }
+  function momLine() { var m = document.getElementById("momline"); if (!m) return; var mo = document.body.dataset.moment || "jour", M = MOM[mo]; m.textContent = tr(isChild() ? MOMK[mo] : PROFILS.moment(mo, M[1])); }
   function moment0() { var L = loc(); try { return moment(timesFor(L, ymd(Date.now(), L.tz))); } catch (e) { return "jour"; } }
 
   /* ================================================================ v2.0 : constellation, 99 noms, jeux, quêtes */
@@ -1202,7 +1187,7 @@
     g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r - 14) + '"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 6) + '"/></g>';
     for (i = 0; i < 96; i++) { var seg = "M" + P2(pt(i * 3.75, r + 6)) + "L" + P2(pt(i * 3.75, i % 4 ? r : r - 6)); if (i % 4) fin += seg; else gros += seg; }
     g += '<path d="' + fin + '" stroke="var(--mist)" opacity=".7"/><path d="' + gros + '" stroke="var(--muted)" stroke-width="1.25"/>';
-    if (T.sunrise === T.sunrise && T.maghrib === T.maghrib) g += '<path d="' + arc(hd(T.sunrise), hd(T.maghrib), r - 14) + '" fill="none" stroke="var(--gold)" stroke-width="2.5"/>';
+    if (T.sunrise === T.sunrise && T.maghrib === T.maghrib) g += '<path d="' + arc(hd(T.sunrise), hd(T.maghrib), r - 14) + '" fill="none" stroke="var(--pro)" stroke-width="2.5"/>';
     g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ri.toFixed(1) + '" fill="var(--bg)" stroke="var(--gold)"/>';
     var h0 = hd(now), t1 = pt(h0, r + 6); g += '<path d="M' + P2(pt(h0, ri)) + "L" + P2(t1) + '" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><circle cx="' + t1[0].toFixed(1) + '" cy="' + t1[1].toFixed(1) + '" r="3.5" fill="var(--ink)"/>';
     var btn = "";
@@ -1242,8 +1227,7 @@
       if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes lectures, tes étapes et tes prières cochées sont intactes. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
       html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
         '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span><span class="sr">Prières cochées aujourd\'hui</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
-      obj = '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : M[1]) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
-      if (fPause() && (!isChild() || st.prayerTrack)) html += '<a class="card plain-link gold" href="#/femme"><strong>Pause en cours</strong><div class="muted">Le suivi des prières est suspendu. Ton chemin t\'attend.</div></a>';
+      obj = '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : PROFILS.moment(mo, M[1])) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var fo = A.filter(function (x) { return d.f[x[0]]; }).length, pc = Math.round(100 * fo / A.length);
       if (tfReady && (STORE.moveSnooze || 0) < Date.now()) html += '<div class="card bkp"><strong>NÛR a une nouvelle adresse</strong><p>L\'application s\'ouvre désormais sur nur-app.org. Emporte tes profils et ta progression avec toi.</p><div class="row between"><a class="btn" href="#/transfert">Emporter ma progression</a><button class="lnk" id="mvLater">Plus tard</button></div></div>';
@@ -1259,23 +1243,27 @@
       else if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
         obj += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
       prog = CHEMIN.cielHTML(quete()) + prog;
-      if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
+      if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (p && p.type === "femme" ? "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, rends un service, prends soin de toi." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
       else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
       var mr = DUR.merciJour(); // v2.22 : le merci qui revient, seulement les jours où il y en a un
-      html += CHEMIN.rdv() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "") + CHEMIN.fil("#/") +
-        (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '');
+      if (kidP) html += (track ? CHEMIN.rdv() : "") + PROFILS.troisPas() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "");
+      else html += CHEMIN.rdv() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "") + CHEMIN.fil("#/") +
+        (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '') + PROFILS.ligneFemme();
       if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
       if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
       prog += '<a class="card plain-link hcard" href="#/khatm"><span class="oi">' + ic("quran", 22) + '</span><div><strong>Ma lecture complète du Coran</strong><div class="muted">' + Object.keys(S.khatm.read).length + ' / 114 sourates</div></div></a>';
       var wd = new Intl.DateTimeFormat("en-US", { timeZone: L.tz, weekday: "short" }).format(new Date());
-      if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
+      if (kidP) obj = PROFILS.recitCarte();
+      else if (wd === "Fri" && NC().djoumoua && PROFILS.vendrediHTML(NC().djoumoua)) obj += PROFILS.vendrediHTML(NC().djoumoua);
+      else if (wd === "Fri" && NC().djoumoua) { var DJ = NC().djoumoua; obj += '<div class="card gold"><strong>Djoumouʿa</strong><p>' + esc(DJ.texte) + ' <span class="muted small">(' + esc(DJ.src) + ')</span></p><p>' + esc(DJ.kahf) + ' <span class="muted small">(' + esc(DJ.kahfSrc) + ')</span></p><a class="btn alt" href="#/reciter/18">Lire la sourate Al-Kahf</a></div>'; }
       else if (wd === "Fri" && opt.quot && opt.quot.vendredi) obj += '<div class="callout">' + esc(opt.quot.vendredi) + '</div>';
-      if (S.settings.converti) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
+      if (S.settings.converti && !kidP) obj += '<a class="card plain-link" href="#/converti"><strong>Mes 30 premiers jours</strong><div class="muted">Le programme du nouveau musulman</div></a>';
       var rd0 = revDue().length; if (rd0) obj += '<a class="card plain-link" href="#/revision"><strong>Révision du jour</strong><div class="muted">' + rd0 + ' versets à réviser</div></a>';
 
       html = segs("jour", [["Aujourd'hui", '<div class="jour1">' + html + '</div>'], ["Mon étape", CHEMIN.etapeHTML() + obj], ["Mon ciel", prog]]);
       return { title: "NÛR", html: html, tab: "#/", bind: function (r) {
+        PROFILS.bindAccueil(r);
         var tb = $("#tafj", r); if (tb) tb.onclick = function () { tafOff = 0; tafAlt = false; };
         cadran(true); CHEMIN.complete(r); CHEMIN.bindTour(r);
         var lo = $("#lookOk", r); if (lo) { lo.onclick = function () { delete st.lookNote; save(); render(); }; $("#lookClair", r).onclick = function () { delete st.lookNote; st.theme = "light"; save(); applyTheme(); render(); }; }
@@ -1379,7 +1367,7 @@
           var dd = addDays(base, i), X = timesFor(L, dd);
           rows += '<tr' + (i === 0 ? ' class="today"' : "") + '><td>' + String(dd.d).padStart(2, "0") + '/' + String(dd.m).padStart(2, "0") + '</td>' + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].map(function (kk) { return '<td>' + fmtT(X[kk], L.tz) + '</td>'; }).join("") + '</tr>';
         }
-        $("#mt", r).innerHTML = '<table class="month"><thead><tr><th>Jour</th><th>Fajr</th><th>Chrq</th><th>Dhr</th><th>ʿAsr</th><th>Mgb</th><th>ʿIchâʾ</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        $("#mt", r).innerHTML = '<table class="month"><thead><tr><th>Jour</th><th>Fajr</th><th>Chrq</th><th>Dhr</th><th>ʿAsr</th><th>Mgb</th><th>ʿIshâʾ</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       if (SEG.priere === 2) mois();
       function onSeg(e) { if (e.detail.key === "priere" && e.detail.i === 2) { mois(); i18n($("#mt", r)); fitPage(); } }
@@ -1418,7 +1406,7 @@
     var st = stt(), L = loc();
     var html = '<div class="card soft"><strong>Tu as un doute sur les horaires ?</strong><p>Les horaires varient souvent d\'une mosquée à l\'autre, même dans une ville : chaque mosquée retient sa méthode de calcul et ses ajustements. NÛR calcule les horaires sur ton appareil, selon la méthode choisie ci-dessous et le ʿAsr malikite.</p><a href="#/reglages">Ajuster les minutes prière par prière ' + ICO.arrow + '</a></div>' +
       '<h3>Calcul des horaires de prière</h3><label class="f" for="meth">Méthode de calcul</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
-      '<label class="tcard"><span><b>Rappel du vendredi</b><small>Une heure avant le Dhouhr : Djoumouʿa, grand lavage, sourate Al-Kahf.</small></span><input type="checkbox" class="sw" id="rvend"' + (st.rappels.vendredi ? " checked" : "") + '></label>' +
+      '<label class="tcard"><span><b>Rappel du vendredi</b><small>Une heure avant le Dhuhr : Djoumouʿa, grand lavage, sourate Al-Kahf.</small></span><input type="checkbox" class="sw" id="rvend"' + (st.rappels.vendredi ? " checked" : "") + '></label>' +
       '<h3>Localisation</h3>' + lieuHTML() +
       '<h3>Ma mosquée sur Mawaqit</h3><div class="card"><p style="margin-top:0">Pour prier aux horaires exacts de ta mosquée, enregistre sa page Mawaqit : NÛR l\'ouvre en un geste. Les ajustements à la minute (« Tous les réglages ») alignent ensuite les horaires calculés sur ceux de la mosquée.</p>' +
       '<label class="f" for="mwq">Adresse de la page de la mosquée</label><input type="url" id="mwq" placeholder="https://mawaqit.net/fr/…" value="' + esc(st.mawaqit || "https://mawaqit.net/fr/") + '">' +
@@ -1680,7 +1668,7 @@
     var app = '<div class="ggrid">' + gi("#/apprendre", "path", "Mon parcours") + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/jeux", "star", "Jeux") + '</div>',
       rec = '<h3>Réciter</h3><div class="ggrid">' + gi("#/reciter", "quran", "Coran") + gi("#/khatm", "book", "Khatm") + gi("#/revision", "refresh", "Révision") + gi("#/audio", "audio", "Récitations hors ligne") + '</div><h3>Prière</h3><div class="ggrid">' + gi("#/priere", "mosque", "Horaires") + gi("#/qibla", "compass", "Qibla") + gi("#/priere/apres", "beads", "Après la prière") + '</div>',
       med = '<h3>Méditer</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Verset du jour") + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>' +
-        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + DUR.icones() + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Mon ciel") + gi("#/profil", "user", "Profil") + '</div>';
+        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + DUR.icones() + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + femmeTuile() + PROFILS.tuiles(gi) + gi("#/constellation", "star", "Mon ciel") + gi("#/profil", "user", "Profil") + '</div>';
     return { title: "Tout NÛR", html: segs("plus", [["Apprendre", app], ["Réciter, prier", rec], ["Méditer, aimer", med]]), back: "#/", tab: "#/" };
   });
 
@@ -1906,7 +1894,7 @@
       '<button type="button" class="sub" data-t="garcon" aria-pressed="' + (pf.type === "garcon") + '">Enfant (garçon)</button><button type="button" class="sub" data-t="fille" aria-pressed="' + (pf.type === "fille") + '">Enfant (fille)</button></div><p class="muted">Un profil enfant reste sous la responsabilité d\'un adulte.</p><p><button class="btn big" id="go8">Continuer</button></p>';
     else if (e === 9) {
       var kid = pf.type === "garcon" || pf.type === "fille";
-      html = '<h2>Indique ton âge</h2><p class="muted">Cela permet de proposer un contenu adapté.</p><input type="number" id="pa" min="7" max="120" inputmode="numeric" placeholder="Âge" value="' + esc(pf.age) + '" class="bigin">' +
+      html = '<h2>Âge de l\'enfant</h2><input type="number" id="pa" min="7" max="17" inputmode="numeric" placeholder="Âge" aria-label="Âge de l\'enfant" value="' + esc(pf.age) + '" class="bigin">' +
         (kid ? '<div class="card" style="text-align:left"><h3>Profil enfant : accord de l\'adulte</h3><p class="muted">Un profil enfant se crée sous la responsabilité d\'un adulte, à partir de 7 ans.</p><label class="chk"><input type="checkbox" id="pok"> Je suis l\'adulte responsable de cet enfant et j\'autorise ce profil.</label>' +
           '<label class="f" for="pc">' + (STORE.pin ? "Code parental" : "Choisir un code parental (4 chiffres)") + '</label><input type="password" id="pc" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off"><p class="muted">Ce code sera demandé pour quitter le profil enfant, ouvrir ses réglages et valider ses paliers.</p></div>' : '') +
         '<p><button class="btn big" id="go9">Continuer</button></p>';
@@ -1918,12 +1906,12 @@
       if (typeof bindLang === "function") bindLang(r);
       var ps = $("#pass", r);
       if (ps && e === 9) ps.onclick = function (ev) { ev.preventDefault(); if (pf.type === "garcon" || pf.type === "fille") return toast("Pour un profil enfant, l'âge et l'accord de l'adulte sont nécessaires."); createAndGo(); };
-      if (ps && e === 8) ps.onclick = function (ev) { ev.preventDefault(); pf.type = "adulte"; location.hash = "#/bienvenue?e=9"; };
+      if (ps && e === 8) ps.onclick = function (ev) { ev.preventDefault(); pf.type = "adulte"; createAndGo(); };
       $$("[data-rp]", r).forEach(function (c) { c.onchange = function () { obR[c.dataset.rp] = c.checked; }; });
       var g6 = $("#go6", r); if (g6) g6.onclick = function () { location.hash = "#/bienvenue?e=7"; if (obR.prieres || obR.routine || obR.verset) askNotif(); };
       var g7 = $("#go7", r); if (g7) g7.onclick = function () { pf.nom = $("#pn", r).value.trim().slice(0, 24); location.hash = "#/bienvenue?e=8"; };
       $$(".who button", r).forEach(function (b) { b.onclick = function () { pf.type = b.dataset.t; $$(".who button", r).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
-      var g8 = $("#go8", r); if (g8) g8.onclick = function () { if (!pf.type) pf.type = "adulte"; location.hash = "#/bienvenue?e=9"; };
+      var g8 = $("#go8", r); if (g8) g8.onclick = function () { if (!pf.type) pf.type = "adulte"; if (pf.type === "garcon" || pf.type === "fille") location.hash = "#/bienvenue?e=9"; else createAndGo(); };
       function createAndGo() {
         var kid = pf.type === "garcon" || pf.type === "fille", age = Math.round(+($("#pa", r) && $("#pa", r).value)), pr;
         if (kid) {
@@ -1932,7 +1920,7 @@
           if (!$("#pok", r).checked) return toast("L'accord de l'adulte responsable est nécessaire.");
           if (!/^\d{4}$/.test(code)) return toast("Le code parental doit comporter 4 chiffres.");
           pr = pinHash(code).then(function (h) { if (STORE.pin && STORE.pin !== h) { toast("Code parental incorrect."); return null; } STORE.pin = h; return addProfile({ nom: pf.nom, type: pf.type, age: age }); });
-        } else pr = Promise.resolve(addProfile({ nom: pf.nom, type: pf.type || "adulte", age: age >= 7 ? age : undefined }));
+        } else pr = Promise.resolve(addProfile({ nom: pf.nom, type: pf.type || "adulte", }));
         pr.then(function (id) {
           if (!id) return; switchProfile(id); var s2 = stt(); s2.lang = STORE.lang || "fr";
           s2.rappels = { prieres: !!obR.prieres, routine: !!obR.routine, verset: !!obR.verset }; s2.notif = !!obR.prieres;
@@ -2234,9 +2222,15 @@
   /* Clé = texte français normalisé ; les nombres deviennent {0}, {1}… ; une clé commençant par « < » est un fragment HTML (texte avec mise en forme). */
   var DX = {};
   function loadDict() {
-    var k = LK(); if (k === "fr" || DX[k]) return Promise.resolve();
-    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, j); }); // un dictionnaire manqué est redemandé à l'écran suivant
+    var k = LK(); if (k === "fr") return Promise.resolve(); if (DX[k]) return dicoF();
+    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
   }
+  /* v2.23 : en arabe, une femme ou une fille lit les verbes au féminin ; seules les phrases qui changent sont dans i18n-ar-f.json */
+  function dicoF() {
+    if (LK() !== "ar" || !PROFILS.fem() || DX["ar-f"]) return Promise.resolve();
+    return fetch("i18n-ar-f.json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX["ar-f"] = Object.assign({}, DX.ar, j); });
+  }
+  function dico(k) { return (k === "ar" && PROFILS.fem() && DX["ar-f"]) || DX[k] || {}; }
   function nk(s) { return String(s).replace(/[\s\u00a0]+/g, " ").trim(); }
   function tpl(s) { var n = []; return [s.replace(/\d+(?:[.,]\d+)*/g, function (m) { n.push(m); return "{" + (n.length - 1) + "}"; }), n]; }
   function fill(t, n) { var dot = LK() !== "fr"; return t.replace(/\{(\d+)\}/g, function (m, i) { var v = n[+i]; if (v === undefined) return m; return dot && /^\d+,\d+$/.test(v) ? v.replace(",", ".") : v; }); }
@@ -2248,7 +2242,7 @@
   var COL = window.__NUR_COL_ON ? {} : null;
   function collect(k) { if (COL && k && /[A-Za-zÀ-ÿ]/.test(k)) COL[k] = 1; }
   function look(s) {
-    var k = LK(), d = DX[k] || {}, hit = d[s];
+    var k = LK(), d = dico(k), hit = d[s];
     if (hit === undefined && DI[k]) hit = DI[k][s];
     if (hit === undefined) { var t = tpl(s); if (t[1].length) { var h2 = d[t[0]]; if (h2 !== undefined) hit = fill(h2, t[1]); } }
     if (hit === undefined) for (var i = 0; i < DP.length; i++) { var m = DP[i][0]; if (m.test(s)) { var T0 = DP[i][1][k === "en" ? 0 : k === "zh" ? 1 : 2]; hit = s.replace(m, function () { var g = Array.prototype.slice.call(arguments, 1); return T0.replace(/\$(\d)/g, function (z, n) { var v = g[+n - 1]; if (typeof v !== "string") return ""; var t = /^[\d\s]+$/.test(v) || !/[A-Za-zÀ-ÿ]/.test(v) ? undefined : look(nk(v)); return t !== undefined ? t : v; }); }); break; } }
@@ -2258,7 +2252,7 @@
     if (t == null) return t; t = String(t);
     var s = nk(t); if (!s) return t;
     if (COL) collect(tpl(s)[0]);
-    if (LK() === "fr") return t;
+    if (LK() === "fr") return PROFILS.fem() ? PROFILS.accord(t) : t;
     var hit = look(s); if (hit === undefined) { if (window.__NUR_MISS) window.__NUR_MISS[s] = 1; return t; }
     var a = t.match(/^[\s\u00a0]*/)[0], z = t.match(/[\s\u00a0]*$/)[0];
     return a + hit + z;
@@ -2291,7 +2285,7 @@
   }
   function i18n(root) {
     if (!root) return;
-    var k = LK(); if (k === "fr") typo(root); if (k === "fr" && !COL) return;
+    var k = LK(); if (k === "fr" && !COL) { if (PROFILS.fem()) PROFILS.accords(root); typo(root); return; }
     var done = [];
     /* 1. phrases avec mise en forme : traduites d'un bloc */
     $$("p, li, dd, dt, td, th, h2, h3, h4, label, summary, blockquote, .callout, .sens, div.muted", root).forEach(function (e) {
@@ -2300,7 +2294,7 @@
       var key = nk(e.innerHTML); if (!key || !/[A-Za-zÀ-ÿ]/.test(e.textContent)) return;
       var t = tpl(key); if (COL) collect(t[0]);
       if (k === "fr") { done.push(e); return; }
-      var d = DX[k] || {}, h = d[key] !== undefined ? d[key] : (d[t[0]] !== undefined ? fill(d[t[0]], t[1]) : undefined);
+      var d = dico(k), h = d[key] !== undefined ? d[key] : (d[t[0]] !== undefined ? fill(d[t[0]], t[1]) : undefined);
       if (h !== undefined) { e.innerHTML = gb(h); done.push(e); }
     });
     /* 2. textes simples */
@@ -2323,12 +2317,13 @@
   })();
   /* textes ajoutés après l'affichage (résultats, compteurs, boussole…) : traduits à la volée */
   var MO = null, MOO = { childList: true, subtree: true, characterData: true };
+  function frais(e) { if (!e) return; if (PROFILS.fem()) PROFILS.accords(e); typo(e); }
   function startMO() {
     if (MO || !window.MutationObserver) return;
     MO = new MutationObserver(function (ms) {
       var set = [];
       if (LK() === "fr" && !COL) { // en français, seul ce qui vient d'arriver est relu
-        MO.disconnect(); try { ms.forEach(function (m) { if (m.type === "characterData") typo(m.target.parentNode); else m.addedNodes.forEach(function (x) { if (x.parentNode) typo(x.nodeType === 1 ? x : x.parentNode); }); }); } finally { MO.observe(document.body, MOO); }
+        MO.disconnect(); try { ms.forEach(function (m) { if (m.type === "characterData") frais(m.target.parentNode); else m.addedNodes.forEach(function (x) { if (x.parentNode) frais(x.nodeType === 1 ? x : x.parentNode); }); }); } finally { MO.observe(document.body, MOO); }
         return;
       }
       ms.forEach(function (m) { var t = m.type === "characterData" ? m.target.parentNode : m.target; if (t && t.nodeType === 1 && set.indexOf(t) < 0) set.push(t); });
@@ -2481,7 +2476,7 @@
           $$(".hide", el).forEach(function (h) { h.classList.toggle("first"); });
           var box = $("#sheetBox", r);
           if (kid) {
-            S.kidStars = (S.kidStars || 0) + 1; save(); toast("Une étoile de plus : " + S.kidStars);
+            S.kidStars = (S.kidStars || 0) + 1; if (isChild()) { kMark(sn, a, true); S.last = { s: sn, a: a }; addStar(); } save(); toast("Une étoile de plus : " + S.kidStars);
             box.innerHTML = '<div class="stars" aria-live="polite">' + "★".repeat(Math.min(S.kidStars || 0, 20)) + '</div>';
             return;
           }
@@ -2576,7 +2571,7 @@
       '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>' +
       (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
       '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>',
-      fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
+      fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + femmeTuile() + PROFILS.tuiles(gi) + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), back: pe ? "#/parcours/" + pe.replace(".", "/") : null, tab: "#/aimer", bind: function (r) {
       CHEMIN.bindAimer(r, pe);
       function list(key, ul) {
@@ -2643,14 +2638,6 @@
   });
 
   // Espace enfant
-  route(/^\/enfant$/, function () {
-    return loadQ().then(function (q) {
-      var html = '<div class="kid"><h2>Espace enfant</h2><p>Choisis une sourate, lis-la, puis touche chaque verset après l\'avoir répété.</p><div class="stars">' + "★".repeat(Math.min(S.kidStars || 0, 20)) + '</div><ul class="list">' +
-        [112, 108, 103, 110, 113, 114, 109, 111, 105, 107].map(function (n) { var s = q.byN[n]; return '<li><a href="#/enfant/' + n + '"><span class="badge">' + n + '</span><span class="nm">' + esc(s.fr) + '</span><span class="ar">' + esc(s.ar) + '</span></a></li>'; }).join("") + '</ul></div>' +
-        '<p class="muted">Un code parental (dans les réglages) protège la sortie de cet espace.</p>';
-      return { title: "Espace enfant", html: html, back: "#/aimer", tab: "#/aimer", bind: function () { document.body.classList.add("kid"); onLeave(function () { document.body.classList.remove("kid"); }); } };
-    });
-  });
   route(/^\/enfant\/(\d+)$/, function (m, params) { return readerView(+m[1], params, true); });
 
   // Réglages
@@ -2660,8 +2647,8 @@
     var html = '<h2>Réglages</h2><div class="card"><h3>Lieu</h3><p><strong>' + esc(L.name) + '</strong></p><div class="row"><button class="btn" id="gps">Utiliser ma position</button></div>' +
       '<label class="f" for="city">Ou choisir une ville</label><select id="city"><option value="">—</option>' + optVilles() + '</select>' +
       '<details style="margin-top:.7rem"><summary>Saisie manuelle</summary><label class="f" for="mla">Latitude</label><input type="number" step="0.0001" id="mla"><label class="f" for="mln">Longitude</label><input type="number" step="0.0001" id="mln"><label class="f" for="mtz">Fuseau horaire (ex. Europe/Paris)</label><input type="text" id="mtz" value="' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone) + '"><p><button class="btn alt" id="mset">Enregistrer ce lieu</button></p></details></div>' +
-      '<div class="card"><h3>Calcul des prières</h3><label class="f" for="meth">Méthode (angles du Fajr et de l\'Ichâʾ)</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
-      '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de l\'Ichâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
+      '<div class="card"><h3>Calcul des prières</h3><label class="f" for="meth">Méthode (angles du Fajr et de ʿIshâʾ)</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
+      '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de ʿIshâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
       '<details style="margin-top:.7rem"><summary>Ajustements en minutes (pour s\'aligner sur la mosquée locale)</summary>' + [["fajr", "Fajr"], ["sunrise", "Chourouq"], ["dhuhr", "Dhuhr"], ["asr", "ʿAsr"], ["maghrib", "Maghrib"], ["isha", "ʿIshâʾ"]].map(function (p) { return '<label class="f" for="o_' + p[0] + '">' + p[1] + '</label><input type="number" step="1" id="o_' + p[0] + '" data-o="' + p[0] + '" value="' + ((st.offsets && st.offsets[p[0]]) || 0) + '">'; }).join("") + '</details>' +
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
@@ -2949,9 +2936,9 @@
       var html = '<h2>Profils</h2><p class="muted">Jusqu\'à ' + MAXP + ' profils sur cet appareil. Chacun garde sa lecture et son parcours.</p>';
       html += STORE.profiles.map(function (p, i) {
         var act = p.id === STORE.active;
-        return '<div class="card"><div class="row between"><div><strong>' + esc(p.nom || ("Profil " + (i + 1))) + '</strong><div class="muted">' + esc(TYPES[p.type] || "Adulte") + (p.age ? ", " + p.age + " ans" : "") + '</div></div>' +
+        return '<div class="card"><div class="row between"><div><strong>' + esc(p.nom || ("Profil " + (i + 1))) + '</strong><div class="muted">' + esc(TYPES[p.type] || "Adulte") + (isChild(p) && PROFILS.age(p) ? ", " + PROFILS.age(p) + " ans" : "") + '</div></div>' +
           (act ? '<span class="pill" style="border-color:var(--gold);color:var(--gold)">Profil actif</span>' : '') + '</div><p class="row" style="margin:.7rem 0 0">' +
-          (act ? '' : '<button class="btn" data-use="' + p.id + '">Utiliser ce profil</button>') + (STORE.profiles.length > 1 ? '<button class="btn danger" data-del="' + p.id + '">Supprimer</button>' : '') + '</p></div>';
+          (act ? '' : '<button class="btn" data-use="' + p.id + '">Utiliser ce profil</button>') + '<a class="btn alt" href="#/profils/modifier/' + p.id + '">Modifier</a>' + (STORE.profiles.length > 1 ? '<button class="btn danger" data-del="' + p.id + '">Supprimer</button>' : '') + '</p></div>';
       }).join("");
       html += STORE.profiles.length < MAXP ? '<p><a class="btn alt" href="#/profils/nouveau">Ajouter un profil</a></p>' : '<p class="muted">Le nombre maximal de profils est atteint.</p>';
       html += '<p class="muted">Quitter un profil enfant ou ouvrir ses réglages demande le code parental.</p>';
@@ -3085,7 +3072,11 @@
   CHEMIN = window.NurChemin({ $: $, $$: $$, S: function () { return S; }, OPT: function () { return OPT; }, Q: function () { return Q; }, NOTE_VALIDATION: NOTE_VALIDATION, NOTE_PHON: NOTE_PHON, LETTERS: LETTERS, ORDER: ORDER,
     route: route, esc: esc, tr: tr, i18n: i18n, octo: octo, segs: segs, toast: toast, onLeave: onLeave, navReplace: navReplace, curH: curH, render: render, save: save, loadQ: loadQ, loadOpt: loadOpt,
     today: today, ymd: ymd, addDays: addDays, dayKey: dayKey, dayRec: dayRec, dayIndex: dayIndex, timesFor: timesFor, loc: loc, fmtT: fmtT, fPause: fPause, suivi: suivi, court: court, isChild: isChild, togglePrayer: togglePrayer, award: award, addStar: addStar, stars: stars, constSVG: constSVG, addGrat: addGrat,
-    kRead: kRead, kMark: kMark, creditReading: creditReading, paliers: paliers, palById: palById, curPalier: curPalier, phonLine: phonLine, basmalaHTML: basmalaHTML, motsHTML: motsHTML, arSeulHTML: arSeulHTML, bindArSeul: bindArSeul, playVerse: playVerse });
+    lecon: function (t) { return PROFILS.lecon(t); }, pas: function (k) { PROFILS.pas(k); }, kRead: kRead, kMark: kMark, creditReading: creditReading, paliers: paliers, palById: palById, curPalier: curPalier, phonLine: phonLine, basmalaHTML: basmalaHTML, motsHTML: motsHTML, arSeulHTML: arSeulHTML, bindArSeul: bindArSeul, playVerse: playVerse });
+  /* v2.23 : les profils Femme et Enfant (profils.js) */
+  PROFILS = window.NurProfils({ $: $, $$: $$, S: function () { return S; }, STORE: function () { return STORE; }, CHEMIN: function () { return CHEMIN; }, prof: prof, isChild: isChild, esc: esc, tr: tr, route: route, toast: toast, octo: octo, segs: segs, save: save, render: render, onLeave: onLeave, navReplace: navReplace,
+    askOk: askOk, askPin: askPin, guardParent: guardParent, guardAdulte: guardAdulte, fPause: fPause, daysBetween: daysBetween, today: today, ymd: ymd, addDays: addDays, dayKey: dayKey, dayRec: dayRec, dayIndex: dayIndex, hNum: hNum, loc: loc, timesFor: timesFor, fmtT: fmtT, addStar: addStar, scheduleNotifs: scheduleNotifs,
+    loadQ: loadQ, loadOpt: loadOpt, playVerse: playVerse, kMark: kMark, creditReading: creditReading, paliers: paliers, srcList: srcList, ECOLE: ECOLE, changed: function () { S = curData(); applyTheme(); scheduleNotifs(); } });
   var NO_PARCOURS = { title: "Mon parcours", html: '<div class="callout warn">Le parcours n\'a pas pu être chargé : une connexion est nécessaire au premier chargement.</div><p><a class="btn" href="#/">Retour à l\'accueil</a></p>', back: "#/apprendre", tab: "#/apprendre" };
   var fi = { key: null, i: 0, flip: false };
   route(/^\/parcours\/([a-z]+)\/(\d+)\/fiches$/, function (m) {
@@ -3319,9 +3310,10 @@
         return;
       }
     }
-    if (!/^\/(reglages|profils|transfert)/.test(path)) parentOK = 0; // rendre le téléphone à l'enfant referme aussitôt les pages de l'adulte
+    if (!/^\/(reglages|profils|transfert|parent)/.test(path)) parentOK = 0; // rendre le téléphone à l'enfant referme aussitôt les pages de l'adulte
     var found = null;
     if (kidLocked() && path !== "/profils" && path !== "/profils/nouveau") found = [kidLockView, []];
+    else if ((found = PROFILS.porte(path))) { var garde = found; found = [function () { return garde; }, []]; }
     else for (var i = 0; i < routes.length; i++) { var m = routes[i][0].exec(path); if (m) { found = [routes[i][1], m]; break; } }
     if (!found) { found = [function () { return { title: "NÛR", html: '<p>Page introuvable. <a href="#/">Retour à l\'accueil</a></p>' }; }, []]; }
     loadDict().then(function () { return found[0](found[1], params); }).then(function (v) {
@@ -3334,8 +3326,8 @@
       $("#title").innerHTML = v.title === "NÛR" ? 'NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
       $("#title").hidden = !v.title;
       var back = $("#back"); back.hidden = !v.back; back.onclick = function () {
-        if (v.kid && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
-        else if (v.title === "Espace enfant" && STORE.pin) { askPin("Code parental").then(function (ok) { if (ok) { kidZone(false); navBack(v.back); } }); }
+        if (v.kid && STORE.pin && !isChild()) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
+        else if (v.title === "Espace enfant" && STORE.pin && !isChild()) { askPin("Code parental").then(function (ok) { if (ok) { kidZone(false); navBack(v.back); } }); }
         else navBack(v.back);
       };
       drawTabs(v.tab === undefined ? null : v.tab); drawPts(!!v.bare); barFromTop();
@@ -3380,7 +3372,7 @@
 
   var NIGHTQ = matchMedia("(prefers-color-scheme: dark)");
   if (NIGHTQ.addEventListener) NIGHTQ.addEventListener("change", function () { if (S.settings.theme === "auto") { applyTheme(); barFromTop(); } });
-  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = NIGHTQ.matches ? "dark" : "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.classList.toggle("nuit", th === "dark" || th === "contrast"); var fs = S.settings.fs || 1; d.style.setProperty("--fs", fs); d.style.setProperty("--ui", Math.min(1.2, Math.max(1, fs))); fitPage(); }
+  function applyTheme() { var th = S.settings.theme; if (!th || th === "auto") th = NIGHTQ.matches ? "dark" : "light"; var d = document.documentElement; d.setAttribute("data-theme", th); d.setAttribute("data-profil", PROFILS.couleur()); d.classList.toggle("nuit", th === "dark" || th === "contrast"); var fs = S.settings.fs || 1; d.style.setProperty("--fs", fs); d.style.setProperty("--ui", Math.min(1.2, Math.max(1, fs))); fitPage(); }
   var notifTimers = [];
   function notify(title, body, tag) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
@@ -3398,7 +3390,7 @@
       if (dl < 0) dl += 864e5;
       notifTimers.push(setTimeout(function () { notify("NÛR", RP.routine ? "Tes objectifs du jour t'attendent." : "Ton verset du jour t'attend.", "nur-jour"); }, dl));
     }
-    if (!S.settings.notif) return;
+    if (!S.settings.notif || fPause()) return;
     var L = loc(), now = Date.now(), t0 = ymd(now, L.tz);
     if (S.settings.rappels && S.settings.rappels.vendredi) [0, 1, 2, 3, 4, 5, 6].forEach(function (off) {
       var o = addDays(t0, off); if (new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay() !== 5) return;

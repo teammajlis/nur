@@ -117,7 +117,7 @@
     st.profiles.slice(0, 5).forEach(function (p) {
       if (!isObj(p) || typeof p.id !== "string" || !/^p[a-z0-9]{1,20}$/.test(p.id) || out.data[p.id] || !Object.prototype.hasOwnProperty.call(st.data, p.id) || !isObj(st.data[p.id])) return;
       var type = Object.prototype.hasOwnProperty.call(types, p.type) ? p.type : "adulte";
-      out.profiles.push({ id: p.id, nom: typeof p.nom === "string" ? p.nom.slice(0, 24) : "", type: type, age: typeof p.age === "number" && p.age > 0 && p.age < 130 ? Math.round(p.age) : null, cree: typeof p.cree === "number" && isFinite(p.cree) ? p.cree : 0 });
+      out.profiles.push({ id: p.id, nom: typeof p.nom === "string" ? p.nom.slice(0, 24) : "", type: type, age: typeof p.age === "number" && p.age > 0 && p.age < 130 ? Math.round(p.age) : null, cree: typeof p.cree === "number" && isFinite(p.cree) ? p.cree : 0, ageLe: typeof p.ageLe === "number" && isFinite(p.ageLe) ? p.ageLe : undefined });
       out.data[p.id] = cleanData(st.data[p.id], def());
     });
     if (!out.profiles.length) return null;
@@ -137,7 +137,7 @@
     fresh.forEach(function (p) {
       var id = p.id, n = 0; while (ids[id]) id = p.id.slice(0, 16) + "x" + (++n);
       ids[id] = 1; st.data[id] = inc.data[p.id]; added++;
-      st.profiles.push({ id: id, nom: p.nom, type: p.type, age: p.age, cree: p.cree });
+      st.profiles.push({ id: id, nom: p.nom, type: p.type, age: p.age, cree: p.cree, ageLe: p.ageLe });
       if (p.id === inc.active || !active) active = id;
     });
     /* un code parental venu d'un lien ne s'impose jamais à un appareil déjà utilisé : il pourrait en fermer les réglages à son propriétaire */

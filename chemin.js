@@ -114,7 +114,7 @@ window.NurChemin = function (A) {
       $$("[data-vs]", r).forEach(function (e) { var p = e.dataset.vs.split(":"); e.innerHTML = verset(q, +p[0], +p[1]); A.i18n(e); });
     }).catch(function () {});
   }
-  function acteTxt(e) { return e.x.acte === "reciter" ? "<span>Réciter " + recNom(e.x).replace(/<[^>]*>/g, "") + "</span>" : e.x.acte === "mediter" ? "Méditer un verset" : e.x.acte === "prier" ? "Accomplir une prière" : "Un geste pour quelqu'un"; }
+  function acteTxt(e) { return e.x.acte === "reciter" ? "<span>Réciter " + recNom(e.x).replace(/<[^>]*>/g, "") + "</span>" : e.x.acte === "mediter" ? "Méditer un verset" : e.x.acte === "prier" ? (A.fPause() ? "Une parole de rappel" : "Accomplir une prière") : "Un geste pour quelqu'un"; }
   function verset(q, s, a) {
     var t = q.byN[s].v.filter(function (v) { return v[0] === a; })[0];
     return '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(t ? t[1] : "") + "</div>" + A.phonLine(s, a, q) + '<p class="ref dots"><span>' + esc(q.byN[s].fr) + "</span> <span>Verset " + a + "</span></p>";
@@ -150,6 +150,7 @@ window.NurChemin = function (A) {
   }
   /* sauve un acte essentiel ; renvoie vrai si une étoile s'est allumée */
   function acte(e, msg) {
+    A.pas("a");
     var av = fait(e), deja = !!C().a[e.k]; C().a[e.k] = C().a[e.k] || A.today(); A.addStar(); A.save();
     if (!av && fait(e)) { etoile(e); return true; }
     toast(deja ? "Que Dieu l'accepte de toi." : msg || (lecOk(e) ? "Reconnu dans ton chemin. Place au quiz." : "Reconnu dans ton chemin.")); return false;
@@ -229,7 +230,7 @@ window.NurChemin = function (A) {
     return Promise.all([A.loadQ(), A.loadOpt()]).then(function (res) {
       var q = res[0], e = pret() && E(m[1], +m[2]), i = +m[3], l = e && e.et.lecons[i - 1]; if (!l) return NOP;
       var b = "#/parcours/" + e.pid + "/" + e.n, L = A.LETTERS, tot = e.et.lecons.length;
-      var html = '<div class="pg"><i style="width:' + Math.round(100 * i / tot) + '%"></i></div><p class="muted">Leçon ' + i + " sur " + tot + '</p><div class="lesson"><h2>' + esc(l.titre) + "</h2>" + l.texte.map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("");
+      var html = '<div class="pg"><i style="width:' + Math.round(100 * i / tot) + '%"></i></div><p class="muted">Leçon ' + i + " sur " + tot + '</p><div class="lesson"><h2>' + esc(l.titre) + "</h2>" + l.texte.map(function (p) { return "<p>" + esc(A.lecon(p)) + "</p>"; }).join("");
       if (l.lettres) html += '<div class="lgrid">' + L.slice(l.lettres[0], l.lettres[1]).map(function (t, k) {
         return '<div class="lcard"><div class="lg ar" lang="ar">' + t[0] + "</div><div><strong>" + esc(t[1]) + '</strong> <span class="pill">' + esc(t[2]) + '</span><div class="muted">' + esc(t[3]) + '</div></div><button class="ib" data-say="' + (l.lettres[0] + k) + '" aria-label="Écouter la lettre ' + esc(t[1]) + '">▶</button></div>';
       }).join("") + "</div>";
@@ -245,7 +246,7 @@ window.NurChemin = function (A) {
       return { title: "Leçon", html: html, back: b, tab: "#/apprendre", bind: function (r) {
         A.bindArSeul(r);
         $("#fin", r).onclick = function () {
-          var k = e.k + "." + i, neuf = !S().parcours.lecons[k]; if (neuf) { S().parcours.lecons[k] = A.today(); A.addStar(); A.save(); }
+          var k = e.k + "." + i, neuf = !S().parcours.lecons[k]; if (neuf) { S().parcours.lecons[k] = A.today(); A.addStar(); A.save(); } A.pas("a");
           if (i < tot) { location.hash = b + "/" + (i + 1); return; }
           var c = cur(); if (!c || c.k !== e.k) { location.hash = b; return; }
           if (neuf) toast(acteOk(e) ? "Leçons faites, et ton acte était déjà reconnu." : "Leçons faites. Place à l'acte essentiel."); location.hash = suite().h;
@@ -291,7 +292,7 @@ window.NurChemin = function (A) {
     return A.loadOpt().then(function () {
       var e = pret() && E(m[1], +m[2]); if (!e) return NOP; var b = "#/parcours/" + e.pid + "/" + e.n;
       return quiz(e.k, e.et.quiz, { t: "Quiz, étape " + e.n, back: b, fin: function (z) {
-        var av = fait(e), P = S().parcours, p = P.quiz[e.k] || {}, pct = Math.round(100 * z.bon / z.tot); P.quiz[e.k] = { ok: true, best: Math.max(p.best || 0, pct) };
+        A.pas("a"); var av = fait(e), P = S().parcours, p = P.quiz[e.k] || {}, pct = Math.round(100 * z.bon / z.tot); P.quiz[e.k] = { ok: true, best: Math.max(p.best || 0, pct) };
         e.et.lecons.forEach(function (l, i) { var k = e.k + "." + (i + 1); if (!P.lecons[k]) P.lecons[k] = A.today(); }); if (e.x.acte === "reciter" && lu(e) && !C().a[e.k]) C().a[e.k] = A.today(); A.addStar(); A.save();
         var c = cur(); if (av) { toast("Bien retenu."); A.navReplace(b); }
         else if (fait(e)) { A.navReplace(b); setTimeout(function () { etoile(e); }, 380); }
@@ -395,7 +396,7 @@ window.NurChemin = function (A) {
   function rec(dk) { var d = A.dayRec(dk); if (!d.r || typeof d.r !== "object") d.r = {}; if (!d.r.h) d.r.h = {}; if (!d.r.s) d.r.s = {}; return d; }
   function lire(dk) { var d = S().days[dk] || {}; return { pr: d.pr || {}, h: (d.r && d.r.h) || {}, s: (d.r && d.r.s) || {} }; }
   function rdv() {
-    if (!pret() || A.fPause()) return ""; var T = temps(), x = T.c; if (!T.n) return "";
+    if (!pret()) return ""; var T = temps(), x = T.c; if (!T.n) return "";
     var d = x && lire(x.dk), ouv = x && !d.s[x.k], y = ouv ? x : T.n, ap = ouv && (d.pr[x.k] || d.h[x.k] || !A.suivi());
     return '<a class="rang rdv" href="#/rencontre/' + y.k + '">' + noeud(1, HA[y.k].o, 30) + '<span><small>' + (ouv ? '<span data-noi18n>' + esc(pn(x.k) + " · " + hr(T, x)) + "</span>" + (ap ? "" : " · <span>Après ta prière</span>") : "<span>Prochaine rencontre</span> · " + quand(T, y)) + "</small><b><span>" + HA[y.k].a + "</span></b></span>" + FL + "</a>";
   }
@@ -412,7 +413,7 @@ window.NurChemin = function (A) {
       var V = { title: A.ORDER.filter(function (o) { return o[0] === k; })[0][1], back: "#/", tab: "#/" };
       function cocher() { if (!lire(x.dk).pr[k]) A.togglePrayer(k, x.dk); rec(x.dk).r.h[k] = 1; A.save(); if (navigator.vibrate) navigator.vibrate(10); A.render(); }
       if (venir && !ouvert) {
-        V.html = tete + '<h2><span>Prochaine rencontre</span></h2><p class="hq2">' + quand(T, x) + "</p><p>" + h.m + '</p><div class="card"><small class="muted">Ce qui t\'attendra ensuite</small><br><strong>' + h.a + '</strong></div><p>« Ô Bilâl, donne-nous le repos par la prière. »</p><p class="muted small">Parole du Prophète, paix et salut sur lui (Abou Dâwoud 4985), sens simplifié</p><a class="btn alt plein" href="#/guide">Ouvrir le guide de la prière</a>' + (on && (k === "asr" || k === "isha") && T.n === x ? '<p class="center"><button class="lnk" id="vo">Je l\'ai regroupée, en voyage</button></p>' : "");
+        V.html = tete + '<h2><span>Prochaine rencontre</span></h2><p class="hq2">' + quand(T, x) + "</p><p>" + h.m + '</p><div class="card"><small class="muted">Ce qui t\'attendra ensuite</small><br><strong>' + h.a + '</strong></div>' + (A.fPause() ? "" : '<p>« Ô Bilâl, donne-nous le repos par la prière. »</p><p class="muted small">Parole du Prophète, paix et salut sur lui (Abou Dâwoud 4985), sens simplifié</p><a class="btn alt plein" href="#/guide">Ouvrir le guide de la prière</a>') + (on && (k === "asr" || k === "isha") && T.n === x ? '<p class="center"><button class="lnk" id="vo">Je l\'ai regroupée, en voyage</button></p>' : "");
         V.bind = function (r) { var b = $("#vo", r); if (b) b.onclick = cocher; }; return V;
       }
       if (!ouvert) {
@@ -435,7 +436,7 @@ window.NurChemin = function (A) {
         b = function (r) { $("#pp", r).onclick = function () { rec(x.dk).r.s[k] = 1; A.addStar(); A.save(); location.hash = n.h; }; $("#pq", r).onclick = function () { fin("Garde-la avec toi."); }; };
       } else if (k === "asr") {
         pas = "<h3>" + esc(et ? TOUR[2][2] : t.x.geste) + '</h3><button class="btn plein" id="pp">Je l\'ai fait</button><button class="btn alt plein" id="pq">Je le garde en tête pour ce soir</button>';
-        b = function (r) { $("#pp", r).onclick = function () { tour(2); C().g[t.k] = A.today(); if (!et && t.x.acte === "aimer" && !acteOk(t)) { fin(); acte(t); } else fin("Que Dieu l'accepte de toi."); }; $("#pq", r).onclick = function () { fin("Il t'accompagne jusqu'à ce soir."); }; };
+        b = function (r) { $("#pp", r).onclick = function () { tour(2); A.pas("b"); C().g[t.k] = A.today(); if (!et && t.x.acte === "aimer" && !acteOk(t)) { fin(); acte(t); } else fin("Que Dieu l'accepte de toi."); }; $("#pq", r).onclick = function () { fin("Il t'accompagne jusqu'à ce soir."); }; };
       } else if (k === "maghrib") {
         pas = '<label class="f" for="pg">Aujourd\'hui, je remercie Dieu pour…</label><input type="text" id="pg" maxlength="200" autocomplete="off" placeholder="Un bienfait, même petit"><button class="btn plein" id="pp">Garder dans mon carnet</button><button class="btn alt plein" id="pq">Je remercie en silence</button>';
         b = function (r) { $("#pp", r).onclick = function () { var z = $("#pg", r).value.trim(); if (!z) return $("#pg", r).focus(); A.addGrat(z); $("#pg", r).value = ""; tour(1); fin("Gardé dans ton carnet, dans Aimer."); }; $("#pq", r).onclick = function () { tour(1); fin("Louange à Dieu."); }; };
@@ -459,7 +460,7 @@ window.NurChemin = function (A) {
     if (!pret()) return ""; var t = theme(), n = suite();
     if (enEtoile()) return tourHTML() + echos(t);
     var e = cur(); if (!e) return '<section class="hero etape"><p class="q">' + n.k + "</p><h2>" + n.t + '</h2><a class="btn" href="' + n.h + '">Commencer</a></section>' + echos(t);
-    var pri = n.acte && e.x.acte === "prier";
+    var pri = n.acte && e.x.acte === "prier" && A.suivi();
     return '<section class="hero etape"><p class="q"><span>' + esc(e.pal.nom) + "</span> · <span>" + n.k + '</span></p><h2><a href="#/parcours/' + e.pid + "/" + e.n + '">' + esc(e.et.titre) + "</a></h2>" + trois(e) + (pri ? "<p>Ton acte essentiel est une prière. Touche-la sur le cadran quand tu l'as accomplie.</p>" : "") + '<a class="btn" href="' + n.h + '">' + (lecs(e) || quizOk(e) || acteOk(e) ? "<span>Continuer :</span> " : "<span>Commencer :</span> ") + "<span>" + n.t + "</span></a></section>" + echos(t);
   }
   function cielHTML(Q) {
@@ -489,14 +490,16 @@ window.NurChemin = function (A) {
     if (!pret()) return ""; var t = theme(m), ess = t.x.acte === "aimer", ok = t.et0 ? !!tourT()[2] : ess ? acteOk(t) : !!C().g[t.k], h = t.x.had && hadith(t.x.had);
     return (m ? "" : fil("#/aimer")) + '<section class="' + (ess ? "hero etape" : "card") + '"><p class="q">' + role(t, "aimer") + "</p><h2>" + esc(t.x.geste) + "</h2>" + (h ? "<p>« " + '<span>' + esc(h.sens) + "</span> »</p>" + '<p class="ref"><span>Rapporté par</span> <span>' + esc(h.rapporteur) + "</span> <span>(" + esc(h.recueils) + ")</span></p>" : "") + '<button class="btn' + (ok ? " alt" : "") + '" id="gs"' + (ok ? " disabled" : "") + ">" + (ok ? "Accompli" : "Je l'ai fait") + "</button></section>";
   }
-  function geste(t) { C().g[t.k] = A.today(); if (t.et0) tourT()[2] = 1; A.addStar(); A.save(); if (!t.et0 && t.x.acte === "aimer" && !acteOk(t)) { if (!acte(t)) A.render(); return; } toast("Que Dieu l'accepte de toi."); A.render(); }
+  function geste(t) { A.pas("b"); C().g[t.k] = A.today(); if (t.et0) tourT()[2] = 1; A.addStar(); A.save(); if (!t.et0 && t.x.acte === "aimer" && !acteOk(t)) { if (!acte(t)) A.render(); return; } toast("Que Dieu l'accepte de toi."); A.render(); }
   function bindAimer(r, m) { var b = $("#gs", r); if (b) b.onclick = function () { geste(theme(m)); }; }
   /* une gratitude ou une intention écrite dans le carnet : elle vaut le geste, quand c'est ce que l'étape propose */
-  function ecrit(cle) { if (!pret()) return; var t = theme(); A.addStar(); if (cle === "gratitudes" && t.et0) tourT()[1] = 1; if ((cle === "gratitudes" && t.k === "initie.8") || (cle === "intentions" && t.k === "initie.5")) C().g[t.k] = A.today(); A.save(); }
+  function ecrit(cle) { A.pas("b"); if (!pret()) return; var t = theme(); A.addStar(); if (cle === "gratitudes" && t.et0) tourT()[1] = 1; if ((cle === "gratitudes" && t.k === "initie.8") || (cle === "intentions" && t.k === "initie.5")) C().g[t.k] = A.today(); A.save(); }
+  /* le verset du jour d'un enfant : le prochain du passage de son étape */
+  function pasV() { if (!pret()) return null; var t = theme(); if (!t) return null; var R = rng(t), L = A.kRead(t.x.rec[0]), f = R.filter(function (a) { return L.indexOf(a) < 0; }), q = A.Q(); return { s: t.x.rec[0], a: f.length ? f[0] : R[A.dayIndex() % R.length], n: f.length, nom: t.x.nom || (q ? q.byN[t.x.rec[0]].fr : "") }; }
   function reciterEcho() { if (!pret()) return ""; var t = theme(), n = suite(); if (n.o === "#/reciter") return ""; return rang(t.et0 ? "#/reciter/" + t.x.rec[0] : "#/parcours/" + t.pid + "/" + t.n + "/reciter", noeud(0, "reciter", 30), t.et0 ? "En écho à ta station" : t.x.acte === "reciter" ? "Acte essentiel de l'étape " + t.n : "En écho à l'étape " + t.n + ", si tu veux", recNom(t.x)); }
   function entete() {
     if (!pret()) return null; var p = palier(), et = p.id === "cheikh", n = et ? stCur() : allum(p.id).length, t = et ? 8 : p.etapes.length, s = suite();
     return { html: miniFig(24) + "<span data-noi18n>" + n + " / " + t + "</span>", label: tr("Mon ciel") + ", " + tr(p.nom) + " : " + n + " / " + t, onglet: s && s.o !== "#/" ? s.o : "" };
   }
-  return { fil: fil, rdv: rdv, etapeHTML: etapeHTML, bindTour: bindTour, cielHTML: cielHTML, cheminHTML: cheminHTML, poseChemin: poseChemin, mediterHTML: mediterHTML, bindMediter: bindMediter, aimerHTML: aimerHTML, bindAimer: bindAimer, ecrit: ecrit, reciterEcho: reciterEcho, entete: entete, complete: complete, versets: versets, priere: priere, pret: pret, init: function () { if (pret()) C(); } };
+  return { fil: fil, rdv: rdv, etapeHTML: etapeHTML, bindTour: bindTour, cielHTML: cielHTML, cheminHTML: cheminHTML, poseChemin: poseChemin, mediterHTML: mediterHTML, bindMediter: bindMediter, aimerHTML: aimerHTML, bindAimer: bindAimer, ecrit: ecrit, reciterEcho: reciterEcho, entete: entete, complete: complete, versets: versets, priere: priere, pret: pret, suite: suite, pasV: pasV, versetPlus: versetPlus, init: function () { if (pret()) C(); } };
 };

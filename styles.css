@@ -986,3 +986,12 @@ body.home .top h1 { display: block; line-height: 1.5; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rose { overflow: hidden; }
 @media (max-width: 340px) { .cadran { margin-inline: 0; } }
+/* un onglet garde la place de son mot le plus long ; les listes serrées passent la date ou l'arabe à la ligne plutôt que de couper le texte */
+.segs { grid-auto-columns: minmax(min-content, 1fr); } .segs button { overflow-wrap: break-word; }
+.chips3 span { font-size: min(var(--t-sm), 3.7vw); } .chips3 div { padding-inline: .25rem; }
+.tafl a { display: flex; flex-wrap: wrap; column-gap: .6rem; row-gap: 0; } .tafl a > :first-child { flex: 0 1 6.2rem; } .tafl a > :last-child { flex: 1 1 8rem; min-width: 0; overflow-wrap: break-word; }
+.list li a:has(> .nm):has(> .ar) { flex-wrap: wrap; } .list li a:has(> .ar) > .nm { flex: 1 1 5.2rem; min-width: 0; } .list li a > .ar { margin-inline-start: auto; }
+.srow { display: flex; flex-wrap: wrap; } .srow .nm { flex: 1 1 5.2rem; } .srow .ar { margin-inline-start: auto; } .srow .ck { flex: none; min-width: 18px; }
+.hero .two { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
+.lcard > div:not(.lg) { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; }
+[dir="rtl"] body:not(.home) .top h1 { font-size: min(var(--t-lg), 22px, 3.9vw); }
