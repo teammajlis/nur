@@ -72,10 +72,10 @@ NÛR est un dossier de fichiers, sans serveur, sans base de données et sans ét
 **Publier une version.** Modifier les fichiers ; donner le même numéro à `VERSION` dans `app.js` et dans `sw.js` ; le décrire dans l'historique ci-dessous ; lancer `node outils/controle.js` ; déposer tout le dossier. Sans nouveau numéro, les téléphones gardent les anciens fichiers (`config.json` excepté).
 
 **Ce qui vieillit, et quand le revoir**
-- *Tous les cinq ans* : le modèle magnétique de la boussole (`WMM` dans `prayer.js`, prochaine édition fin 2029, ncei.noaa.gov/products/world-magnetic-model). Sans mise à jour, l'écart grandit lentement ; la méthode du soleil reste juste.
+- *Tous les cinq ans* : le modèle magnétique de la boussole (`WMM` dans `prayer.js`, prochaine édition fin 2029, ncei.noaa.gov/products/world-magnetic-model). Sans mise à jour, l'écart grandit lentement ; la méthode du soleil reste juste, et l'ombre d'un objet droit règle la boussole sans aucun modèle (page Qibla, `veille.js`).
 - *Chaque année* : la version des traductions publiée par QuranEnc, à reprendre telle quelle. QuranEnc interdit de les modifier : une coquille se signale à l'éditeur ; en attendant, la bonne lecture s'ajoute dans `lectures_nur` (`traduction-fr.json`), sans toucher à `suras`. Conserver cette clé en reprenant une version, puis retirer ce que `outils/controle.js` signale.
 - *Si un pays change d'heure légale* : rien à faire, les fuseaux viennent du téléphone. Exception : le Maroc (`marocFaux` dans `app.js`).
-- *Avant 2077* : le calendrier musulman est la table officielle jusqu'en novembre 2077, une prévision jusqu'à fin 2106 (`outils/hegire.py` la prolonge).
+- *Avant 2077* : le calendrier musulman est la table officielle jusqu'en novembre 2077, une prévision jusqu'en octobre 2111 (`outils/hegire.py` la prolonge). `outils/controle.js` avertit quand une de ces échéances approche.
 - *Services extérieurs*, facultatifs : EveryAyah (récitations), OpenStreetMap et Open-Meteo (noms de villes), Mawaqit (lien). Si l'un disparaît, le reste continue ; plus de cent villes sont dans l'application.
 
 **La sauvegarde d'un utilisateur** (« Exporter mes données ») est un fichier JSON lisible : `{ "nur": version, "store": { "v": 2, "active": profil ouvert, "profiles": [{ id, nom, type, age, cree }], "pin": empreinte du code parental, "data": { id du profil : contenu } } }`. Le contenu d'un profil : `settings` (réglages, lieu), `last` et `bookmarks` (dernier verset, signets « sourate:verset », numérotation de Warsh), `hifz` (versets mémorisés), `journal`, `gratitudes`, `intentions`, `carnet` (textes écrits), `tidj` (compteurs), `days` (une entrée par date : prières cochées, rencontres), `khatm` (versets lus), `parcours` et `chemin` (leçons, quiz, étoiles, badges). Dans le navigateur, c'est la clé `nur:v2` ; si elle devenait illisible, une copie intacte est gardée sous `nur:v2:illisible`.
@@ -85,7 +85,9 @@ NÛR est un dossier de fichiers, sans serveur, sans base de données et sans ét
 ## Contenu du dépôt
 - `index.html`, `styles.css`, `app.js` : application.
 - `prayer.js` : calcul astronomique des prières et de la qibla.
-- `hegire.js` : table du calendrier hégirien, 1400 à 1530 H (fin 2106) : table officielle Umm al-Qourâ jusqu'à 1500 H (novembre 2077), prévision astronomique ensuite. `outils/hegire.py` la vérifie et permet de la prolonger.
+- `garde.js` : la mémoire longue. Un navigateur ne réserve qu'environ cinq millions de caractères à un site : au-delà de 900 000, les gratitudes, pages de journal et étoiles les plus anciennes sont compressées à part (`nur:v2:anciens:…`), vérifiées par relecture avant tout retrait. L'application, l'export et le transfert voient toujours les listes entières.
+- `veille.js` : ce qui doit rester juste. Début de chaque mois musulman selon l'annonce de sa mosquée (`settings.hdebuts`, rang du mois → jour), boussole réglée sur l'ombre du soleil (`nur:boussole`, propre à l'appareil), carte « État de NÛR » des réglages.
+- `hegire.js` : table du calendrier hégirien, 1400 à 1535 H (octobre 2111) : table officielle Umm al-Qourâ jusqu'à 1500 H (novembre 2077), prévision astronomique ensuite. `outils/hegire.py` la vérifie et permet de la prolonger.
 - `tafsir/` : sujets quotidiens (`index.json`), textes par mois (`01.json` à `12.json`) et textes liés au calendrier musulman (`hegire.json`).
 - `durer.js`, `feuille.css` : ce qui doit durer (merci qui revient, carnet de transmission, feuilles à imprimer, copie en un seul fichier), avec ses propres traductions à la fin de `durer.js`. La copie lit `index.html` et `sw.js` : un fichier ajouté à ces listes y entre de lui-même.
 - `transfert.js`, `passage.html`, `passage.js` : transfert de la progression entre deux adresses, sans serveur.

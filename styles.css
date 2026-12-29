@@ -1002,3 +1002,8 @@ body.home .top h1 { display: block; line-height: 1.5; }
 .acces span { font-size: min(1em, 3.9vw); }
 /* v2.24.5 : bonne lecture d'un mot mal imprimé par l'éditeur de la traduction */
 .lect { margin: .3rem 0 0; padding-inline-start: .6rem; border-inline-start: 2px solid var(--gold); color: var(--muted); font-size: var(--t-sm); line-height: 1.45; }
+/* v2.25 : annonce du mois par la mosquée, état de NÛR, listes par portions (veille.js) */
+.annJ { display: grid; gap: .45rem; margin: .7rem 0; } .annJ .btn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .1rem .6rem; width: 100%; } .annJ small { font-size: var(--t-sm); font-weight: 400; }
+.annJ .btn[aria-pressed="true"] { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
+.etat { list-style: none; margin: 0; padding: 0; } .etat li { padding: .55rem 0; border-top: 1px solid var(--line); } .etat li:first-child { border-top: 0; } .etat b, .etat span { display: block; overflow-wrap: anywhere; } .etat span { color: var(--muted); }
+.plusL { text-align: center; }

@@ -86,6 +86,13 @@ if (base) {
   if (changed.length && before === vs) bad("L'application a changé (" + changed.slice(0, 5).join(", ") + ") mais la version est restée " + vs);
 }
 
+/* 4. Ce qui arrive à échéance : un avertissement dix-huit mois avant, sans bloquer la mise en ligne */
+{
+  const w = {}; new Function("window", read("hegire.js"))(w);
+  const an = 365.25 * 864e5, dates = [["la table du calendrier musulman (outils/hegire.py la prolonge)", w.NurHegire.FIN * 864e5], ["les dates officielles Umm al-Qourâ (reprendre la table publiée depuis)", w.NurHegire.OFFICIEL * 864e5], ["le modèle magnétique WMM de prayer.js (nouvelle édition tous les cinq ans)", Date.UTC(2030, 0, 1)]];
+  for (const [nom, fin] of dates) if (fin - Date.now() < 1.5 * an) console.log((process.env.GITHUB_ACTIONS ? "::warning::" : "À prévoir : ") + "échéance le " + new Date(fin).toISOString().slice(0, 10) + " pour " + nom);
+}
+
 if (errors.length) {
   console.error("NÛR " + (va || "?") + " : " + errors.length + " problème(s), à corriger avant la mise en ligne.");
   errors.forEach((e) => console.error((process.env.GITHUB_ACTIONS ? "::error::" : "- ") + e));
