@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.20.3";
+  var VERSION = "2.20.4";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -863,6 +863,9 @@
   /* ================================================================ v2.8 : écran d'accueil (seuil) à chaque lancement */
   function seuilStandalone() { try { return matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true; } catch (e) { return false; } }
   function seuilIOS() { var u = navigator.userAgent || ""; return /iphone|ipad|ipod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  /* v2.20.4 : dans Safari, la progression s'efface après 7 jours sans visite (webkit.org/tracking-prevention) ; l'icône de l'écran d'accueil y échappe */
+  function iosWeb() { return seuilIOS() && !seuilStandalone(); }
+  var IOS_PAS = '<li>Dans Safari, touche Partager, le carré surmonté d\'une flèche. S\'il n\'apparaît pas, touche d\'abord les trois points près de l\'adresse.</li><li>Choisis « Sur l\'écran d\'accueil ».</li>';
   function seuilBoot() {
     try {
       var force = /[?&]seuil=1/.test(location.search);
@@ -877,7 +880,7 @@
         '<button class="s-go" type="button"><span>Ouvrir NÛR</span>' + ICO.arrow + '</button>' +
         (seuilStandalone() ? '' : '<button class="s-inst" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer NÛR sur ce téléphone</span></button>' +
           '<div class="s-how" hidden><strong>' + (seuilIOS() ? 'Sur iPhone et iPad' : 'Depuis ton navigateur') + '</strong><ol>' + (seuilIOS() ?
-            '<li>Touche le bouton Partager, le carré surmonté d\'une flèche.</li><li>Choisis « Sur l\'écran d\'accueil ».</li><li>Touche « Ajouter » : NÛR rejoint tes applications.</li>' :
+            IOS_PAS + '<li>Touche « Ajouter » : NÛR rejoint tes applications.</li>' :
             '<li>Ouvre le menu du navigateur (les trois points).</li><li>Choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</li><li>Confirme : NÛR rejoint tes applications.</li>') + '</ol></div>') +
         '<p class="s-foot">Gratuit · Sans publicité · Hors ligne</p></div>';
       svgE = el.querySelector(".nemb"); pn = el.querySelector(".s-pn"); pt = el.querySelector(".s-pt"); cdv = el.querySelector(".s-cdv");
@@ -1265,6 +1268,7 @@
       var html = '<div class="accq"><div><div class="salutM">Assalâmou ʿalaykoum' + (p && p.nom ? ', ' + esc(p.nom) : '') + '</div>' +
         '<a class="date" href="#/evenements" data-noi18n>' + esc(maj1(jourFmt(tj, { weekday: "long", day: "numeric", month: "long" }))) + ' · ' + esc(hijriStr()) + '</a></div><a class="avatar" href="#/profil" aria-label="Mon profil">' + avat() + '</a></div>';
       if (L.def) html += '<a class="callout warn plain-link" id="lieuDef" href="#/priere/reglages">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</a>'; // sans lieu choisi, le cadran donne les heures de Paris : l'accueil doit le dire
+      else if (iosWeb() && !TF.old && !kidP && (STORE.installSnooze || 0) < Date.now()) html += '<a class="callout warn plain-link" id="iosDef" href="#/transfert">Protège ta progression : installe NÛR sur l\'écran d\'accueil.</a>';
       if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes points, tes lectures et tes prières cochées sont intacts. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
       html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
         '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp" aria-label="Prières cochées aujourd\'hui">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
@@ -1280,7 +1284,9 @@
       var nowD = Date.now(), lastB = STORE.lastBackup || STORE.firstUse || 0; if (!STORE.firstUse) { STORE.firstUse = nowD; save(); }
       if (!tfReady && !kidP && nowD - lastB > 30 * 864e5 && (STORE.backupSnooze || 0) < nowD) prog += '<div class="card bkp"><strong>Sauvegarde du mois</strong><p>Tes données restent sur ce téléphone. Garde-en une copie, au cas où tu changerais d\'appareil.</p><div class="row between"><button class="btn" id="bkNow">Sauvegarder maintenant</button><button class="lnk" id="bkLater">Plus tard</button></div></div>';
       var standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-      if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (!TF.old && !kidP && iosWeb()) {
+        if ((STORE.installSnooze || 0) < nowD) obj += '<div class="card inst" id="iosw"><strong>Protège ta progression</strong><p>Sur iPhone et iPad, Safari peut effacer ta progression après 7 jours sans visite. Installée sur l\'écran d\'accueil, NÛR n\'est pas concernée.</p><div class="row between"><a class="btn" href="#/transfert">Installer et tout garder</a><button class="lnk" id="iosLater">Plus tard</button></div></div>'; }
+      else if (!tfReady && !standalone && !kidP && (STORE.visits || 0) >= 2 && !STORE.installHide) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
         obj += '<div class="card inst"><strong>Installe NÛR sur ton téléphone</strong><p>' + (ios ? "Touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ». NÛR s\'ouvrira comme une application, même hors ligne." : "Une icône sur ton écran d\'accueil, l\'ouverture en plein écran et le fonctionnement hors ligne.") + '</p><div class="row between">' + (!ios && deferredPrompt ? '<button class="btn" id="instNow">Installer</button>' : '<span></span>') + '<button class="lnk" id="instHide">Plus tard</button></div></div>'; }
       var Qq = quete(), ns = stars().length;
       prog = '<a class="card plain-link qcard" href="#/constellation"><div class="row between"><div><strong>' + Qq[0] + '</strong><div class="muted small">' + Qq[1] + '</div></div><span class="pill gold">' + Math.min(Qq[2], Qq[3]) + ' / ' + Qq[3] + '</span></div><div class="bar"><i style="width:' + Math.round(100 * Math.min(Qq[2], Qq[3]) / Qq[3]) + '%"></i></div>' + constSVG(Math.min(ns, 21), false) + '<div class="muted small dots"><span>' + ns + ' étoiles allumées</span><span>Voir ma constellation</span></div></a>' + prog;
@@ -1307,6 +1313,7 @@
         var bn = $("#bkNow", r); if (bn) bn.onclick = function () { save(); download("nur-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ nur: VERSION, store: STORE }, null, 1)); STORE.lastBackup = Date.now(); save(); toast("Sauvegarde enregistrée dans tes téléchargements."); render(); };
         var ml = $("#mvLater", r); if (ml) ml.onclick = function () { STORE.moveSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var bl = $("#bkLater", r); if (bl) bl.onclick = function () { STORE.backupSnooze = Date.now() + 7 * 864e5; save(); render(); };
+        var il = $("#iosLater", r); if (il) il.onclick = function () { STORE.installSnooze = Date.now() + 7 * 864e5; save(); render(); };
         var ih = $("#instHide", r); if (ih) ih.onclick = function () { STORE.installHide = true; save(); render(); };
         var inn = $("#instNow", r); if (inn) inn.onclick = function () { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } STORE.installHide = true; save(); render(); };
         var ph = $("#phelp", r); if (ph) ph.onclick = function () { toast("Touche une prière pour la cocher quand tu l'as accomplie. Suivi privé, sur cet appareil."); };
@@ -1736,7 +1743,7 @@
     });
   });
   route(/^\/conditions$/, function () {
-    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
+    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet, sauf ceux des paliers Flamme et Lanterne, en cours de validation ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
     return { title: "Conditions", html: html, back: "#/profil" };
   });
   route(/^\/confidentialite$/, function () {
@@ -1915,6 +1922,8 @@
     var bar = '<div class="prog"><div class="bar"><i style="width:' + Math.round(e * 100 / N) + '%"></i></div>' + (e > 6 && e < 10 ? '<a class="lnk" href="#/bienvenue?e=' + (e + 1) + '" id="pass">Passer cette étape</a>' : '') + '</div>';
     function slide(t, s, glyph) { return '<div class="obGlyph" aria-hidden="true">' + glyph + '</div><h2>' + t + '</h2><p class="lead">' + s + '</p><p><a class="btn big" href="#/bienvenue?e=' + (e + 1) + '">Suivant</a></p>'; }
     if (e === 1) { autoLang(); html = '<img class="oblogo" src="logo.svg" alt="NÛR"><h2>Ton compagnon pour apprendre le Coran</h2><p class="lead">Apprends, prie et progresse dans la foi, pas à pas.</p>' +
+      (iosWeb() ? '<div class="card gold iosw" id="iosw"><strong>Installe NÛR avant de commencer</strong><p>Sur iPhone et iPad, Safari peut effacer ta progression après 7 jours sans visite. Installée sur l\'écran d\'accueil, NÛR n\'est pas concernée.</p>' +
+        '<details><summary>Comment l\'installer</summary><ol>' + IOS_PAS + '<li>Touche « Ajouter », puis ouvre NÛR depuis sa nouvelle icône.</li></ol></details></div>' : '') +
       '<p><a class="btn big" href="#/bienvenue?e=5">Commencer</a></p><p class="muted small" style="margin:.8rem 0 .2rem">Langue</p>' + langChipsOb() + '<p><a class="lnk" href="#" id="skip">Passer l\'introduction</a></p><p><a class="lnk" href="#/transfert">J\'ai déjà une progression NÛR</a></p>'; }
     else if (e === 2) html = slide("Construis ta routine", "Quelques minutes par jour : un verset, un dhikr, un hadith et ta lecture du Coran.", "☾");
     else if (e === 3) html = slide("Suivi des prières", "Les horaires selon ton lieu, la qibla, et tes prières marquées chaque jour.", "◎");
@@ -2752,7 +2761,7 @@
           if (TF.old && !(ios && seuilStandalone())) html += '<div class="card" id="tfGoC"><h3>Continuer sur nur-app.org</h3><p>Tes profils, tes points, ta lecture et ton journal te suivent. Rien n\'est effacé ici.</p><p><a class="btn" id="tfGo" href="' + esc(TF.home) + '">Ouvrir nur-app.org avec ma progression</a></p></div>';
           if (!TF.old) html += '<div class="card"><h3>Retrouver ma progression</h3><p>Colle ici le lien copié dans ton ancienne application, ou choisis un fichier de sauvegarde NÛR.</p><label class="f" for="tfIn">Lien copié</label><textarea id="tfIn" rows="3" autocomplete="off" spellcheck="false"></textarea>' +
             '<p class="row"><button class="btn" id="tfRd">Continuer</button><label class="btn alt" for="tfF" style="margin:0">Choisir un fichier</label><input type="file" id="tfF" accept="application/json,.json" hidden></p></div>';
-          if (STORE.profiles.length) html += '<div class="card"><h3>Copier ma progression</h3><p>' + (ios || !TF.old ? 'Sur iPhone, l\'icône de l\'écran d\'accueil garde sa propre mémoire, séparée de Safari.' : 'Utile si NÛR est déjà installée depuis nur-app.org.') + '</p><ol class="plainol">' + (TF.old ? '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre nur-app.org dans ton navigateur et ajoute NÛR à ton écran d\'accueil.</li><li>Ouvre NÛR depuis cette nouvelle icône, touche « J\'ai déjà une progression NÛR » et colle.</li>' : '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre NÛR depuis l\'icône, touche « J\'ai déjà une progression NÛR » et colle.</li>') + '</ol>' +
+          if (STORE.profiles.length) html += '<div class="card"><h3>Copier ma progression</h3><p>' + (ios || !TF.old ? 'Sur iPhone, l\'icône de l\'écran d\'accueil garde sa propre mémoire, séparée de Safari.' : 'Utile si NÛR est déjà installée depuis nur-app.org.') + '</p><ol class="plainol">' + (TF.old ? '<li>Copie ta progression avec le bouton ci-dessous.</li><li>Ouvre nur-app.org dans ton navigateur et ajoute NÛR à ton écran d\'accueil.</li><li>Ouvre NÛR depuis cette nouvelle icône, touche « J\'ai déjà une progression NÛR » et colle.</li>' : '<li>Copie ta progression avec le bouton ci-dessous.</li>' + (iosWeb() ? IOS_PAS : '') + '<li>Ouvre NÛR depuis l\'icône, touche « J\'ai déjà une progression NÛR » et colle.</li>') + '</ol>' +
             '<p><button class="btn alt" id="tfCp">Copier ma progression</button></p><p class="muted small">Ce lien contient tes données, journal compris : ne l\'envoie à personne.</p></div>';
         }
         return { title: "Transfert", html: html, back: back, tab: null, bind: function (r) {
@@ -2787,7 +2796,7 @@
     var html = '<h2>À propos</h2><p>NÛR (نور) est une application islamique francophone, sans publicité, sans représentation d\'être vivant, conçue pour les croyants de tous niveaux, avec une attention particulière à la diaspora africaine de rite malikite.</p>' +
       '<div class="card"><h3>Riwaya</h3><p>Le texte est celui de la riwaya de Warsh ʿan Nâfiʿ, selon les données et la police du Complexe du Roi Fahd d\'impression du Noble Coran (KFGQPC), version 0.10 (5 août 2021).</p></div>' +
       '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
-      '<div class="card"><h3>Points en attente</h3><ul><li>Contenus de la présente version (texte Warsh, tajwid, leçons, quiz, dhikr, hadiths, phonétique) : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
+      '<div class="card"><h3>Points en attente</h3><ul><li>Texte Warsh, tajwid, leçons et quiz du palier Étincelle, dhikr, hadiths et phonétique : validés par l\'imam garant.</li><li>Leçons et quiz des paliers Flamme et Lanterne : en cours de validation par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
       '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version : ' + VERSION + '</p><p><a class="lnk" href="#/confidentialite">Politique de confidentialité</a></p>';
     return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
       $("#expPh", r).onclick = function () {
