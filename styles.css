@@ -995,3 +995,8 @@ body.home .top h1 { display: block; line-height: 1.5; }
 .hero .two { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
 .lcard > div:not(.lg) { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; }
 [dir="rtl"] body:not(.home) .top h1 { font-size: min(var(--t-lg), 22px, 3.9vw); }
+/* v2.24.1 : l'accent du Û n'est plus rogné dans le titre ; quatre accès tiennent sur une ligne, ou se rangent deux par deux, jamais un seul à la ligne */
+.top h1 { padding-top: .12em; line-height: 1.25; }
+.acces { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(4.2rem * var(--ui, 1), 25% - .5rem)), 1fr)); }
+.acces:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(clamp(4.2rem * var(--ui, 1), (17.6rem * var(--ui, 1) - 100%) * 999, 50% - .25rem), 1fr)); }
+.acces span { font-size: min(1em, 3.9vw); }
