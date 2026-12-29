@@ -46,8 +46,9 @@ window.NurDurer = function (N) {
       v.innerHTML = "<style>" + css + "</style>" + traduite(html); document.body.appendChild(v);
       return (document.fonts && document.fonts.load ? document.fonts.load('20px "KFGQPC Warsh"', "بسم") : Promise.resolve()).catch(function () {}).then(function () {
         document.documentElement.classList.add("imprime");
-        function fin() { document.documentElement.classList.remove("imprime"); window.removeEventListener("afterprint", fin); }
-        window.addEventListener("afterprint", fin);
+        /* sur Android, l'aperçu se compose après le retour de print() : la feuille reste en place jusqu'au changement de page */
+        function fin() { document.documentElement.classList.remove("imprime"); window.removeEventListener("hashchange", fin); }
+        window.addEventListener("hashchange", fin);
         if (typeof window.print !== "function") { fin(); throw new Error("print"); }
         window.print();
       });
@@ -80,7 +81,7 @@ window.NurDurer = function (N) {
       bloc("Mon invocation pour toi", c.inv) + bloc("Mes mots", c.mots) +
       '<footer>' + (c.de ? '<p class="fde" data-noi18n dir="auto">' + esc(c.de) + '</p>' : '') + '<p class="fdate" data-noi18n>' + esc(dates(c.d)) + '</p>' + (c.s ? '<p class="fsrc" data-noi18n>' + esc(N.noteFr()) + '</p>' : '') + '</footer></article>';
   }
-  function reserve() { return { title: "Carnet de transmission", html: '<div class="card"><p>Cette page s\'ouvre dans le profil d\'un adulte.</p></div>', back: "#/aimer", tab: "#/aimer" }; }
+  function reserve() { return { title: "Mon carnet", html: '<div class="card"><p>Cette page s\'ouvre dans le profil d\'un adulte.</p></div>', back: "#/aimer", tab: "#/aimer" }; }
   N.route(/^\/transmettre$/, function () {
     if (N.isChild()) return reserve();
     return Promise.all([N.loadQ(), N.loadOpt()]).then(function (res) {
@@ -91,7 +92,7 @@ window.NurDurer = function (N) {
         }).join("") +
         (C.length ? '<div class="card"><strong>Tout le carnet</strong><p>Le fichier s\'ouvre dans n\'importe quel navigateur. Donne-le, imprime-le, ou garde-le avec tes papiers de famille.</p>' + boutons("ct") + '</div>' : '') +
         '<p class="muted small">Ces pages restent sur ton appareil. NÛR ne les envoie à personne. Elles font partie de « Exporter mes données ».</p>';
-      return { title: "Carnet de transmission", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
+      return { title: "Mon carnet", html: html, back: "#/aimer", tab: "#/aimer", bind: function (r) {
         function tout() { return C.map(function (c) { return pageHTML(c, q); }).join(""); }
         if ($("#ctp", r)) { $("#ctp", r).onclick = function () { imprimer(tout()); }; $("#ctg", r).onclick = function () { garder("nur-carnet-" + N.dayKey(base()) + ".html", tr("Carnet de transmission"), tout()); }; }
       } };
@@ -109,7 +110,7 @@ window.NurDurer = function (N) {
         '<label class="f" for="tmots">Tes mots</label><textarea id="tmots" rows="6" dir="auto" maxlength="15000" placeholder="Un souvenir, un conseil, ce que tu aimerais qu\'il reste…">' + esc(c.mots) + '</textarea>' +
         champ("tde", "De la part de", c.de, "Ton prénom, « grand-mère »…") + '</div>' +
         '<p class="muted small">Tout s\'enregistre pendant que tu écris.</p>' + boutons("tp") + '<p class="row between"><a class="btn alt" href="#/transmettre">Terminer</a><button class="btn danger" id="tdel">Supprimer cette page</button></p>';
-      return { title: "Carnet de transmission", html: html, back: "#/transmettre", tab: "#/aimer", bind: function (r) {
+      return { title: "Mon carnet", html: html, back: "#/transmettre", tab: "#/aimer", bind: function (r) {
         var sn = $("#tsn", r), an = $("#tan", r);
         function garde() {
           c.pour = $("#tpour", r).value.trim(); c.de = $("#tde", r).value.trim(); c.inv = $("#tinv", r).value.trim(); c.mots = $("#tmots", r).value.trim(); c.s = +sn.value; c.a = c.s ? +an.value : 0;
@@ -136,7 +137,7 @@ window.NurDurer = function (N) {
     var L = N.loc(), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), rows = "", K = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"], wd = new Intl.DateTimeFormat(N.UIL(), { timeZone: "UTC", weekday: "short" });
     for (var d = 1; d <= n; d++) {
       var o = { y: y, m: m, d: d }, T = N.timesFor(L, o), h = N.hNum(o), j = new Date(Date.UTC(y, m - 1, d, 12));
-      rows += '<tr' + (j.getUTCDay() === 5 ? ' class="ven"' : '') + '><td>' + esc(wd.format(j)) + ' ' + d + '</td><td>' + (h.d === 1 || d === 1 ? esc(N.hijriOf(o).replace(/\s*\d{4}\s*(H|AH|هـ)$/, "")) : h.d) + '</td>' + K.map(function (k) { return '<td>' + N.fmtT(T[k], L.tz) + '</td>'; }).join("") + '</tr>';
+      rows += '<tr' + (j.getUTCDay() === 5 ? ' class="ven"' : '') + '><td>' + esc(wd.format(j)) + ' ' + d + '</td><td>' + (h.d === 1 || d === 1 ? esc(N.hijriOf(o).replace(/\s*\d{4}\s*(H|AH|هـ)$/, "").replace(/^.*年\s*/, "")) : h.d) + '</td>' + K.map(function (k) { return '<td>' + N.fmtT(T[k], L.tz) + '</td>'; }).join("") + '</tr>';
     }
     var t = new Intl.DateTimeFormat(N.UIL(), { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
     return '<article class="fpage fmois"><header><p class="fnur" data-noi18n>NÛR · <span lang="ar">نور</span></p><h1 data-noi18n>' + esc(t.charAt(0).toUpperCase() + t.slice(1)) + '</h1><p>Heures de prière</p><p class="fde" data-noi18n>' + esc(tr(L.name)) + '</p></header>' +
@@ -203,7 +204,7 @@ window.NurDurer = function (N) {
           document.getElementById("nur-fichiers").textContent = "";
           window.fetch = function (u, o) {
             var k = typeof u === "string" ? u.replace(/^\.\//, "") : "";
-            if (k === "KFGQPC-Warsh-Uthmanic.ttf") return f0(window.__NUR_POLICE);
+            if (k === "KFGQPC-Warsh-Uthmanic.ttf") { var z = atob(window.__NUR_POLICE.split(",")[1]), u8 = new Uint8Array(z.length), i = 0; for (; i < z.length; i++) u8[i] = z.charCodeAt(i); return Promise.resolve(new Response(u8, { status: 200 })); }
             if (Object.prototype.hasOwnProperty.call(F, k)) return Promise.resolve(new Response(F[k], { status: 200 }));
             return f0 ? f0.call(window, u, o) : Promise.reject(new Error("réseau"));
           };
@@ -245,6 +246,8 @@ window.NurDurer = function (N) {
 /* Traductions de ce module (clé : texte français ; les nombres sont notés {0}). Une clé présente dans i18n-*.json l'emporte. */
 window.NurDurer.TEXTES = {
   en: {
+    "Mon carnet": "My notebook",
+    "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.": "This copy contains the whole app and the text of the Quran: it opens without internet.",
     "Le merci qui revient": "The thank-you that returns",
     "Il y a un an, tu remerciais Dieu pour :": "One year ago, you thanked God for:",
     "Il y a {0} ans, tu remerciais Dieu pour :": "{0} years ago, you thanked God for:",
@@ -307,6 +310,8 @@ window.NurDurer.TEXTES = {
     "La copie n'a pas pu être préparée. Réessaie une fois connecté.": "The copy could not be prepared. Try again once connected."
   },
   zh: {
+    "Mon carnet": "我的手册",
+    "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.": "此副本包含整个应用和古兰经全文，无需网络即可打开。",
     "Le merci qui revient": "重温的感恩",
     "Il y a un an, tu remerciais Dieu pour :": "一年前，你为此感谢真主：",
     "Il y a {0} ans, tu remerciais Dieu pour :": "{0} 年前，你为此感谢真主：",
@@ -369,6 +374,8 @@ window.NurDurer.TEXTES = {
     "La copie n'a pas pu être préparée. Réessaie une fois connecté.": "无法制作副本。请联网后重试。"
   },
   ar: {
+    "Mon carnet": "دفتري",
+    "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.": "تحتوي هذه النسخة على التطبيق كاملًا ونص القرآن، وتُفتح بلا إنترنت.",
     "Le merci qui revient": "شكرٌ يعود",
     "Il y a un an, tu remerciais Dieu pour :": "قبل عام، شكرتَ الله على:",
     "Il y a {0} ans, tu remerciais Dieu pour :": "قبل {0} من الأعوام، شكرتَ الله على:",

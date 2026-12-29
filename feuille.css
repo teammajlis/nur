@@ -19,6 +19,7 @@
 .feuille .fsour .fph, .feuille .fsour .ffr { font-size: 10pt; line-height: 1.35; margin-bottom: 1mm; }
 .feuille table { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .feuille th, .feuille td { border-bottom: 1px solid #C9D1DB; padding: 1.05mm 1mm; text-align: center; }
+.feuille td { white-space: nowrap; }
 .feuille th:first-child, .feuille td:first-child { text-align: start; white-space: nowrap; }
 .feuille tr.ven td { background: #F3EAD3; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .feuille .fmois h1 { margin-bottom: 1mm; }
@@ -31,7 +32,7 @@ body > .feuille:not(#feuille) { min-height: 100vh; }
 @page { margin: 12mm; }
 @media print {
   .feuille { padding: 0; max-width: none; }
-  html.imprime body { background: #fff !important; }
+  html.imprime, html.imprime body { display: block; height: auto; max-width: none; margin: 0; padding: 0; overflow: visible; box-shadow: none; background: #fff !important; }
   html.imprime body > *:not(#feuille) { display: none !important; }
   html.imprime #feuille { display: block; }
 }

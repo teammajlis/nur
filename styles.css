@@ -925,6 +925,7 @@ body.home #main { display: flex; flex-direction: column; } body.home #main > * {
 .iosw ol { text-align: start; margin: .5rem 0 0; padding-inline-start: 1.3rem; } .iosw summary { cursor: pointer; min-height: 32px; }
 /* v2.21 : ce qui doit durer */
 .durm .durt { margin: .1rem 0 .5rem; font-weight: 600; overflow-wrap: anywhere; } .durm .durt:last-child { margin-bottom: 0; }
+.list li > .durl { display: flex; align-items: center; justify-content: space-between; gap: .8rem; } .list li > .durl > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .durb { margin: .8rem 0; } .durs select:first-child { flex: 2; } .durs select { flex: 1; width: auto; min-width: 0; }
 .durv { border-inline-start: 3px solid var(--gold); padding: .3rem .8rem; margin: .7rem 0; } .durv p { margin: .2rem 0; }
 .durv .far { font-family: "KFGQPC Warsh", "Amiri", serif; font-size: calc(1.6rem * var(--fs)); line-height: 2; } .durv .fph { font-style: italic; } .durv .ffr { color: var(--muted); }

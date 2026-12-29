@@ -2603,7 +2603,7 @@
       fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), tab: "#/aimer", bind: function (r) {
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + ' <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card durl"><div><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + '</div> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
       function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); }
@@ -2739,7 +2739,8 @@
       };
       $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { await wipeAll(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
       var off = $("#offl", r);
-      if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
+      if (window.__NUR_COPIE) off.textContent = "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.";
+      else if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
     } };
   }
