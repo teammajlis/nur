@@ -82,7 +82,7 @@
     var stars = Array.isArray(o.stars) ? o.stars.filter(function (x) { return typeof x === "string"; }) : null;
     match(o, def); if (stars) o.stars = stars;
     ["tidj", "pts", "khatm", "parcours"].forEach(function (k) { if (o[k]) match(o[k], def[k]); });
-    ["rev", "jeux", "conv", "jeune", "femme", "zakat", "dhk", "kidDay"].forEach(function (k) { if (o[k] !== undefined && !isObj(o[k])) delete o[k]; });
+    ["rev", "jeux", "conv", "jeune", "femme", "zakat", "dhk", "kidDay", "chemin"].forEach(function (k) { if (o[k] !== undefined && !isObj(o[k])) delete o[k]; });
     if (o.jeune && !isObj(o.jeune.r)) o.jeune.r = {};
     if (o.dhk && !isObj(o.dhk.c)) delete o.dhk;
     if (o.femme && !Array.isArray(o.femme.hist)) o.femme.hist = [];

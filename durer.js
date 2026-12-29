@@ -1,4 +1,4 @@
-/* NÛR — ce qui doit durer (v2.21) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure.
+/* NÛR — ce qui doit durer (v2.22) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure.
    Module chargé avant app.js, qui l'appelle une fois avec ses outils (N). Aucun texte religieux n'est ajouté ici :
    les versets, leur phonétique et leur traduction viennent des fichiers de l'application. */
 window.NurDurer = function (N) {
@@ -24,10 +24,13 @@ window.NurDurer = function (N) {
     });
     return Object.keys(par).map(Number).sort(function (a, b2) { return a - b2; }).map(function (n) { return { n: n, t: par[n] }; });
   }
+  function depuis(n) { return n === 1 ? "Il y a un an, tu remerciais Dieu pour :" : "Il y a " + n + " ans, tu remerciais Dieu pour :"; }
+  /* accueil : une seule ligne, le plus récent ; la page Aimer les montre tous */
+  function merciJour() { var M = merci(); return M.length ? { k: depuis(M[0].n), t: M[0].t[0] } : null; }
   function merciHTML() {
     var M = merci(); if (!M.length) return "";
     return '<a class="card plain-link gold durm" href="#/aimer"><strong>Le merci qui revient</strong>' + M.slice(0, 3).map(function (x) {
-      return '<div class="muted small">' + (x.n === 1 ? "Il y a un an, tu remerciais Dieu pour :" : "Il y a " + x.n + " ans, tu remerciais Dieu pour :") + '</div>' +
+      return '<div class="muted small">' + depuis(x.n) + '</div>' +
         x.t.slice(0, 3).map(function (t) { return '<div class="durt" data-noi18n dir="auto">' + esc(t) + '</div>'; }).join("");
     }).join("") + '</a>';
   }
@@ -239,7 +242,7 @@ window.NurDurer = function (N) {
   });
 
   return {
-    merci: merciHTML, dateDe: dateDe, copie: copie,
+    merci: merciHTML, merciJour: merciJour, dateDe: dateDe, copie: copie,
     icones: function () { return (N.isChild() ? "" : icone("#/transmettre", "pen", "Carnet de transmission")) + icone("#/papier", "doc", "NÛR sur papier") + icone("#/copie", "layers", "La copie qui dure"); }
   };
 };

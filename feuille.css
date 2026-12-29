@@ -1,4 +1,4 @@
-/* NÛR — feuilles à imprimer ou à garder en fichier (v2.21). Encre sombre sur papier blanc, rien d'autre : elles doivent rester lisibles longtemps. */
+/* NÛR — feuilles à imprimer ou à garder en fichier (v2.22). Encre sombre sur papier blanc, rien d'autre : elles doivent rester lisibles longtemps. */
 .feuille { color: #0F2140; background: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 12pt; line-height: 1.5; max-width: 180mm; margin: 0 auto; padding: 8mm 4mm; }
 .feuille h1 { font-size: 20pt; line-height: 1.25; margin: 0 0 3mm; font-weight: 600; }
 .feuille h2 { font-size: 11pt; margin: 7mm 0 2mm; font-weight: 600; color: #6E4A0C; }
