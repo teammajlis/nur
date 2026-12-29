@@ -922,3 +922,4 @@ body.home #main { display: flex; flex-direction: column; } body.home #main > * {
 :root[data-theme="dark"] .ncard.locked, :root[data-theme="dark"] .ncard.locked * { color: var(--onlapis); }
 .avatar.big { color: var(--onlapis); }
 @media (max-width: 345px) { .hpr .hchip { white-space: normal; text-align: center; line-height: 1.2; } }
+.iosw ol { text-align: start; margin: .5rem 0 0; padding-inline-start: 1.3rem; } .iosw summary { cursor: pointer; min-height: 32px; }
