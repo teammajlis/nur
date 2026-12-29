@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.1";
+  var VERSION = "2.24.2";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -640,7 +640,7 @@
         '<h3>Après les ablutions</h3>' + formule(W.apres[0], W.apres[1], W.apres[2], W.apres[3]) +
         '<div class="grid2"><div class="card"><h3>Les 7 obligations</h3>' + ulist(W.fard) + '</div><div class="card"><h3>Les 8 sunna</h3>' + ulist(W.sunan) + '</div></div>' +
         '<div class="card"><h3>Ce qui annule les ablutions</h3>' + ulist(W.annule) + '</div>' +
-        '<div class="card"><h3>Le grand lavage</h3><p>' + esc(W.ghusl) + '</p><h3>Sans eau</h3><p>' + esc(W.tayammum) + '</p></div>' +
+        '<div class="card"><h3>Le grand lavage</h3><p>' + esc(W.ghusl) + '</p><h3>Sans eau</h3><p>' + esc(W.tayammum) + '</p></div>' + PROFILS.noteEnf() +
         '<p><button class="btn" data-gt="salat">Continuer avec la prière ' + ICO.arrow + '</button></p>' + srcList(W.sources);
     } else {
       html += kidList(NC().enfantPriere, "La prière expliquée simplement") + '<p>' + esc(P2.intro) + '</p><h3>Nombre de rakʿa</h3><table class="month rk5"><thead><tr><th>Prière</th><th>Rakʿa</th><th>Récitation</th></tr></thead><tbody>' +
