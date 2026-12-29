@@ -1,0 +1,43 @@
+/* NÛR — feuilles à imprimer ou à garder en fichier (v2.22). Encre sombre sur papier blanc, rien d'autre : elles doivent rester lisibles longtemps. */
+.feuille { color: #0F2140; background: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 12pt; line-height: 1.5; max-width: 180mm; margin: 0 auto; padding: 8mm 4mm; }
+.feuille h1 { font-size: 20pt; line-height: 1.25; margin: 0 0 3mm; font-weight: 600; }
+.feuille h2 { font-size: 11pt; margin: 7mm 0 2mm; font-weight: 600; color: #6E4A0C; }
+.feuille p { margin: 0 0 2mm; }
+.feuille .fnur { font-size: 10pt; letter-spacing: .08em; color: #6E4A0C; margin-bottom: 6mm; }
+.feuille .far { font-family: "KFGQPC Warsh", "Amiri", "Traditional Arabic", serif; font-size: 23pt; line-height: 2; text-align: right; }
+.feuille .fph { font-style: italic; }
+.feuille .ffr { color: #2B3A55; }
+.feuille .fref, .feuille .fsrc, .feuille .fdate { font-size: 9pt; color: #43516A; }
+.feuille .flib { white-space: pre-wrap; overflow-wrap: anywhere; }
+.feuille .fde { font-size: 13pt; }
+.feuille footer { margin-top: 9mm; border-top: 1px solid #C9A65A; padding-top: 3mm; }
+.feuille .fpage + .fpage { break-before: page; page-break-before: always; margin-top: 12mm; }
+.feuille .fv, .feuille tr { break-inside: avoid; page-break-inside: avoid; }
+.feuille .fs h2, .feuille .fbas { break-after: avoid; page-break-after: avoid; }
+.feuille .fbas { text-align: center; font-size: 18pt; }
+.feuille .fsour .far { font-size: 19pt; line-height: 1.9; margin-bottom: 0; }
+.feuille .fsour .fph, .feuille .fsour .ffr { font-size: 10pt; line-height: 1.35; margin-bottom: 1mm; }
+.feuille table { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.feuille th, .feuille td { border-bottom: 1px solid #C9D1DB; padding: 1.05mm 1mm; text-align: center; }
+.feuille td { white-space: nowrap; }
+.feuille th:first-child, .feuille td:first-child { text-align: start; white-space: nowrap; }
+.feuille tr.ven td { background: #F3EAD3; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.feuille .fmois h1 { margin-bottom: 1mm; }
+.feuille .fmois .fnur { margin-bottom: 2mm; }
+.feuille .fmois header p { margin-bottom: 1mm; }
+.feuille .fmois footer { margin-top: 3mm; padding-top: 2mm; }
+.feuille .fmois footer p { margin-bottom: 0; }
+body > .feuille:not(#feuille) { min-height: 100vh; }
+#feuille { display: none; }
+@media screen and (max-width: 600px) {
+  .feuille .fmois { overflow-x: auto; }
+  .feuille table { font-size: 7.5pt; } .feuille th, .feuille td { padding: 1.4mm .4mm; }
+  .feuille td:nth-child(2) { white-space: normal; }
+}
+@page { margin: 12mm; }
+@media print {
+  .feuille { padding: 0; max-width: none; }
+  html.imprime, html.imprime body { display: block; height: auto; max-width: none; margin: 0; padding: 0; overflow: visible; box-shadow: none; background: #fff !important; }
+  html.imprime body > *:not(#feuille) { display: none !important; }
+  html.imprime #feuille { display: block; }
+}

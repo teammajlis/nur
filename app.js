@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.21.0";
+  var VERSION = "2.22.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -1257,7 +1257,8 @@
       if (alldone) obj += '<div class="card assez"><strong>C\'est assez pour aujourd\'hui</strong><p>' + (kidP ? "Bravo, ta lanterne brille ! Va jouer et aide tes parents." : "Tes objectifs sont atteints. Ferme NÛR et vis ta journée : appelle un proche, prie à la mosquée, rends un service.") + '</p></div>';
       else if (d.p === 0 && mo !== "aube") obj += '<p class="muted small grace">Pas de série à perdre ici : reprends quand tu veux, à ton rythme.</p>';
       var nev = nextEvents(2);
-      html += CHEMIN.rdv() + CHEMIN.fil("#/") +
+      var mr = DUR.merciJour(); // v2.22 : le merci qui revient, seulement les jours où il y en a un
+      html += CHEMIN.rdv() + (mr ? rang("#/aimer", mr.k, '<b class="mr" data-noi18n dir="auto">' + esc(mr.t) + '</b>') : "") + CHEMIN.fil("#/") +
         (tf0 ? rang("#/tafsir", "Méditer", tfr ? '<b data-noi18n>' + esc(tf0.x[0]) + '</b>' : '<b>Un passage du Coran, expliqué</b>', "tafj") : '');
       if (js) html += '<details class="card fold jspec"><summary><span class="oi">' + ic("moon", 20) + '</span><strong>' + js[0] + '</strong></summary><div class="jtxt"><div>' + js[1] + '</div><div class="muted small"><span>Source :</span> <span>' + js[2] + '</span></div>' + (js[3] ? '<div class="muted small">La date peut varier d\'un jour selon l\'observation du croissant dans ta mosquée.</div>' : '') + '</div></details>';
       if (nev[0]) prog += '<a class="card plain-link hcard" href="#/evenements"><span class="oi">' + ic("cal", 22) + '</span><div><strong>' + esc(nev[0][1]) + '</strong><div class="muted">' + (nev[0][2] === 0 ? "aujourd'hui" : "dans " + nev[0][2] + " jours") + '</div></div></a>';
@@ -1668,7 +1669,7 @@
     var app = '<div class="ggrid">' + gi("#/apprendre", "path", "Mon parcours") + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/glossaire", "glossary", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/jeux", "star", "Jeux") + '</div>',
       rec = '<h3>Réciter</h3><div class="ggrid">' + gi("#/reciter", "quran", "Coran") + gi("#/khatm", "book", "Khatm") + gi("#/revision", "refresh", "Révision") + gi("#/audio", "audio", "Récitations hors ligne") + '</div><h3>Prière</h3><div class="ggrid">' + gi("#/priere", "mosque", "Horaires") + gi("#/qibla", "compass", "Qibla") + gi("#/priere/apres", "beads", "Après la prière") + '</div>',
       med = '<h3>Méditer</h3><div class="ggrid">' + gi("#/tafsir", "book", "Tafsir du jour") + gi("#/mediter", "pen", "Verset du jour") + gi("#/dhikr", "beads", "Dhikr") + gi("#/noms", "flower", "Les 99 noms") + gi("#/evenements", "cal", "Événements") + (kid ? '' : gi("#/tidjaniya", "layers", "Tariqas")) + '</div>' +
-        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Mon ciel") + gi("#/profil", "user", "Profil") + '</div>';
+        '<h3>Aimer</h3><div class="ggrid">' + gi("#/aimer", "heart", "Gratitude et invocations") + DUR.icones() + gi("#/cartes", "mail", "Cartes de vœux") + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/constellation", "star", "Mon ciel") + gi("#/profil", "user", "Profil") + '</div>';
     return { title: "Tout NÛR", html: segs("plus", [["Apprendre", app], ["Réciter, prier", rec], ["Méditer, aimer", med]]), back: "#/", tab: "#/" };
   });
 
@@ -2219,7 +2220,7 @@
   var DX = {};
   function loadDict() {
     var k = LK(); if (k === "fr" || DX[k]) return Promise.resolve();
-    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { DX[k] = j || {}; });
+    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, j || {}); });
   }
   function nk(s) { return String(s).replace(/[\s\u00a0]+/g, " ").trim(); }
   function tpl(s) { var n = []; return [s.replace(/\d+(?:[.,]\d+)*/g, function (m) { n.push(m); return "{" + (n.length - 1) + "}"; }), n]; }
@@ -2531,6 +2532,10 @@
     });
   });
 
+  /* v2.22 : ce qui doit durer (durer.js) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure */
+  var DUR = window.NurDurer({ VERSION: VERSION, S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ic: ic, route: route, save: save, toast: toast, askOk: askOk, download: download, prof: prof, isChild: isChild, loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey,
+    fmtT: fmtT, timesFor: timesFor, hNum: hNum, hijriOf: hijriOf, loadQ: loadQ, loadOpt: loadOpt, frOf: frOf, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, ph: function (t) { return LK() === "fr" ? t : phIntl(t); }, noteFr: noteFr, UIL: UIL, i18n: i18n, txtDe: txtDe,
+    methode: function () { return tr((P.METHODS[S.settings.method] || P.METHODS.MWL).name); } });
   /* v2.20.7 : une gratitude garde désormais son jour ({ t: texte, d: "2026-12-29" }), pour pouvoir la relire des années plus tard.
      Les anciennes, de simples textes, restent telles quelles, sans date. Toute gratitude s'ajoute par addGrat. */
   function addGrat(v) { S.gratitudes.push({ t: v, d: today() }); save(); }
@@ -2538,9 +2543,9 @@
   // Aimer
   route(/^\/aimer$/, function (m, params) { return loadOpt().then(function () {
     var pe = (params && params.e) || "", kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
-    var html = CHEMIN.aimerHTML(pe) + '<div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
+    var html = (pe ? "" : DUR.merci()) + CHEMIN.aimerHTML(pe) + (pe ? DUR.merci() : "") + '<div class="card"><h3>Carnet de gratitude</h3><div class="row"><input type="text" id="gi" placeholder="Une gratitude…" style="flex:1;min-width:180px"><button class="btn" id="ga">Ajouter</button></div><ul class="list" id="gl" style="margin-top:.8rem"></ul></div>' +
       '<div class="card"><h3>Mes invocations et intentions</h3><p class="muted">Écris tes propres invocations pour tes proches ou tes intentions. Elles restent privées sur ton appareil.</p><div class="row"><input type="text" id="ii" placeholder="Une invocation, une intention…" style="flex:1;min-width:180px"><button class="btn" id="ia">Ajouter</button></div><ul class="list" id="il" style="margin-top:.8rem"></ul></div>',
-      par = '<div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi("./decouvrir/", "lantern", "Présenter NÛR") + '</div>' +
+      par = '<div class="ggrid">' + gi("#/cartes", "mail", "Cartes de vœux") + gi(window.__NUR_COPIE ? "https://nur-app.org/decouvrir/" : "./decouvrir/", "lantern", "Présenter NÛR") + DUR.icones() + '</div>' +
       '<div class="card"><h3>Transmettre</h3><p>Invite un proche à découvrir NÛR : sans publicité, hors ligne, en Warsh.</p><button class="btn" id="sh">Partager NÛR</button></div>' +
       (kid ? '' : '<div class="card"><h3>Soutenir NÛR</h3><p>NÛR est gratuite et le restera. Un don libre aidera à la faire vivre ; aucun accès ne dépend d\'un don.</p>' + (don ? '<a class="btn alt" href="' + esc(don) + '" target="_blank" rel="noopener">Faire un don</a>' : '') + '</div>') +
       '<div id="install" class="card" hidden><p>Installe NÛR sur cet appareil pour l\'utiliser hors ligne.</p><button class="btn" id="doInstall">Installer l\'application</button></div>',
@@ -2548,7 +2553,7 @@
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), back: pe ? "#/parcours/" + pe.replace(".", "/") : null, tab: "#/aimer", bind: function (r) {
       CHEMIN.bindAimer(r, pe);
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span data-noi18n>' + esc(txtDe(t)) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card durl"><div><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + '</div> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
       function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); CHEMIN.ecrit(key); }
@@ -2684,7 +2689,8 @@
       };
       $("#rst", r).onclick = async function () { if ((await askOk("Effacer tous les profils et toutes les données de NÛR sur cet appareil ?"))) { await wipeAll(); applyTheme(); toast("Données effacées."); location.hash = "#/bienvenue"; } };
       var off = $("#offl", r);
-      if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
+      if (window.__NUR_COPIE) off.textContent = "Cette copie contient toute l'application et le texte du Coran : elle s'ouvre sans internet.";
+      else if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { off.textContent = reg && reg.active ? "L'application et le texte du Coran sont disponibles hors ligne sur cet appareil." : "Le mode hors ligne s'active après le premier chargement complet (connexion requise une fois)."; });
       else off.textContent = "Ce navigateur ne permet pas le mode hors ligne.";
     } };
   }
@@ -3417,7 +3423,7 @@
     if (!STORE.active || !isChild() || document.visibilityState === "hidden") return;
     kidUsed(); S.kidDay.s += 10; save(); if (kidLocked() && !document.getElementById("kunl") && location.hash.indexOf("#/profils") !== 0) render();
   }, 10000);
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  if (!window.__NUR_COPIE && "serviceWorker" in navigator && location.protocol !== "file:") {
     /* v2.11 : une nouvelle version ne recharge plus l'application sous le doigt ; un bandeau propose de l'ouvrir.
        v2.20.5 : seulement si la version installée et prête n'est pas déjà celle de la page. */
     navigator.serviceWorker.addEventListener("controllerchange", function () { var c = navigator.serviceWorker.controller; if (c) c.postMessage("nur-version"); });
