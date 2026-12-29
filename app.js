@@ -2582,6 +2582,10 @@
     });
   });
 
+  /* v2.20.7 : une gratitude garde désormais son jour ({ t: texte, d: "2026-12-29" }), pour pouvoir la relire des années plus tard.
+     Les anciennes, de simples textes, restent telles quelles, sans date. Toute gratitude s'ajoute par addGrat. */
+  function addGrat(v) { S.gratitudes.push({ t: v, d: today() }); save(); }
+  function txtDe(x) { return typeof x === "string" ? x : (x && typeof x.t === "string" ? x.t : ""); }
   // Aimer
   route(/^\/aimer$/, function () {
     var kid = isChild(), don = OPT && OPT.conf && OPT.conf.don_url;
@@ -2594,10 +2598,10 @@
       fam = '<div class="ggrid">' + gi("#/enfant", "star", "Espace enfant") + (!kid && femmeVisible() ? gi("#/femme", "flower", "Espace femme") : '') + gi("#/profils", "user", "Profils") + gi("#/jeux", "path", "Jeux") + '</div>';
     return { title: "Aimer", html: segs("aimer", [["Carnet", html], ["Partager", par], ["Famille", fam]]), tab: "#/aimer", bind: function (r) {
       function list(key, ul) {
-        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span>' + esc(t) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
+        $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card"><span data-noi18n>' + esc(txtDe(t)) + '</span> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '" style="float:right">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
         $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
-      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; S[key].push(v); save(); $(inp, r).value = ""; list(key, ul); }
+      function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
       $("#ia", r).onclick = function () { add("#ii", "intentions", "#il"); };
       $("#sh", r).onclick = function () { share("NÛR", tr("Je vous invite à découvrir NÛR, une application sans publicité pour lire le Coran et suivre les heures de prière.")); };
