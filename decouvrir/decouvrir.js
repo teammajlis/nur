@@ -72,3 +72,10 @@
     how.hidden = !how.hidden;
   });
 })();
+
+/* v2.25 : lien « Mentions légales », visible seulement quand l'éditeur est renseigné dans config.json. */
+(function () {
+  "use strict";
+  var a = document.getElementById("ment"); if (!a || !window.NurMentions) return;
+  fetch("../config.json").then(function (r) { return r.json(); }).then(function (c) { if (NurMentions.lire(c)) a.hidden = false; }).catch(function () {});
+})();

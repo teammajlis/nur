@@ -200,7 +200,7 @@ window.NurDurer = function (N) {
       ]).then(function (R) {
         var F = {}; J.forEach(function (f, i) { F[f] = R[0][i]; });
         page = page.replace(/<link rel="(?:manifest|icon|apple-touch-icon|apple-touch-startup-image)"[^>]*>\n?/g, "").replace(/<meta property="og:[^>]*>\n?/g, "")
-          .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, function () { return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src blob: https://everyayah.com; connect-src data: https://everyayah.com https://nominatim.openstreetmap.org https://geocoding-api.open-meteo.com; base-uri \'none\'; form-action \'none\'">'; });
+          .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, function () { return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src blob: https://cdn.mp3quran.net; connect-src data: https://cdn.mp3quran.net https://www.mp3quran.net https://nominatim.openstreetmap.org https://geocoding-api.open-meteo.com; base-uri \'none\'; form-action \'none\'">'; });
         re = 0; page = page.replace(/<link rel="stylesheet" href="[^"]+">/g, function () { return "<style>\n" + R[2][re++] + "\n</style>"; });
         var amorce = '<script type="application/json" id="nur-fichiers">' + JSON.stringify(F).replace(/</g, "\\u003c") + '</script>\n<script>\n/* Copie de NÛR en un seul fichier, version ' + N.VERSION + '. Les données (Coran, traductions, leçons) sont dans le bloc « nur-fichiers » ci-dessus, en JSON lisible. */\n(' + js(String(function () {
           window.__NUR_COPIE = 1;

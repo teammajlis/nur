@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.26.0";
+  var VERSION = "2.27.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -450,54 +450,58 @@
 
   /* ---------------------------------------------------------------- audio hors ligne (cache « nur-audio ») */
   var AUDC = "nur-audio", AUDK = "nur:audio";
+  /* { récitateur : { sourate : octets } }, s : 2 depuis le passage à mp3quran.net ; v : sourates enregistrées avant, à reprendre (les anciens fichiers, un par verset, ne servent plus). */
   function audIdx() {
-    var x; try { x = JSON.parse(localStorage.getItem(AUDK)) || {}; } catch (e) { return {}; }
-    if (!x.w) { x.w = 1; if (x[RECW]) { delete x[RECW]; audSave(x); } } // v2.19.1 : listes de fichiers établies avec la mauvaise numérotation ; les fichiers déjà là sont réutilisés
-    return x;
+    var x; try { x = JSON.parse(localStorage.getItem(AUDK)) || {}; } catch (e) { return { s: 2 }; }
+    if (x.s === 2) return x;
+    var y = { s: 2, v: [] };
+    RECITERS.forEach(function (rc) { Object.keys(x[rc[0]] || {}).forEach(function (sn) { y.v.push([rc[0], +sn]); }); });
+    audSave(y);
+    if (window.caches) caches.open(AUDC).then(function (c) { return c.keys().then(function (K) { return Promise.all(K.map(function (k) { return k.url.indexOf("https://everyayah.com/") === 0 ? c.delete(k) : 0; })); }); }).catch(function () {});
+    return y;
   }
   function audSave(x) { try { localStorage.setItem(AUDK, JSON.stringify(x)); } catch (e) {} }
   function audHas(sn, rec) { var x = audIdx(), r = x[rec || reciter()[0]]; return !!(r && r[sn]); }
-  function audUrls(sn) { return loadHafs().then(function () { var n = audMap(sn).length, out = []; for (var h = 1; h <= n; h++) out.push(plUrl(sn, h)); return out; }); }
   var audBusy = {};
-  function audDownload(sn, onp) {
+  function mo(n) { return Math.max(1, Math.round(n / 1e6)); }
+  /* Une sourate : ses minutages, puis son fichier. Au-delà de 25 Mo, l'accord est demandé avant de le recevoir. */
+  function audDownload(sn, onp, rc, sansDemande) {
     if (!window.caches) { toast("Téléchargement impossible : ce navigateur ne permet pas le stockage hors ligne."); return Promise.resolve(false); }
-    var rec = reciter()[0]; if (audBusy[sn]) return audBusy[sn];
-    audBusy[sn] = Promise.all([audUrls(sn), caches.open(AUDC)]).then(function (a) {
-      var U = a[0], c = a[1], done = 0, fail = 0, i = 0;
-      function next() {
-        if (i >= U.length) return Promise.resolve();
-        var u = U[i++];
-        return c.match(u).then(function (hit) {
-          if (hit) return;
-          return fetch(u, { mode: "cors" }).then(function (r) { if (!r.ok) throw new Error(r.status); return c.put(u, r); });
-        }).catch(function () { fail++; }).then(function () { done++; if (onp) onp(done, U.length); return next(); });
-      }
-      return Promise.all([next(), next(), next(), next()]).then(function () {
-        delete audBusy[sn];
-        if (fail) { toast("Téléchargement incomplet : vérifie la connexion et réessaie."); return false; }
-        var x = audIdx(); x[rec] = x[rec] || {}; x[rec][sn] = U.length; audSave(x); return true;
+    rc = rc || reciter(); var k = rc[0] + ":" + sn, u = plUrl(sn, rc); if (audBusy[k]) return audBusy[k];
+    audBusy[k] = caches.open(AUDC).then(function (c) {
+      return timFetch(sn, rc).then(function (t) {
+        if (!t) throw new Error("minutages");
+        return fetch(u, { mode: "cors" }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          var tot = +r.headers.get("content-length") || 0, lu = 0, vu = 0;
+          return (tot > 25e6 && !sansDemande ? askOk("Cette récitation pèse " + mo(tot) + " Mo. La télécharger ?") : Promise.resolve(true)).then(function (ok) {
+            if (!ok) { if (r.body && r.body.cancel) r.body.cancel(); return null; }
+            var rep = r;
+            if (tot && r.body && window.TransformStream && r.body.pipeThrough) rep = new Response(r.body.pipeThrough(new TransformStream({ transform: function (b, q) {
+              lu += b.byteLength; q.enqueue(b); if (onp && (lu - vu > 5e5 || lu === tot)) { vu = lu; onp(lu, tot); }
+            }, flush: function (q) { if (lu !== tot) q.error(new Error("fichier incomplet")); } })), { headers: { "content-type": "audio/mpeg", "content-length": String(tot) } });
+            return c.put(u, rep).then(function () { return c.put(timUrl(sn, rc), new Response(JSON.stringify(t), { headers: { "content-type": "application/json" } })); }).then(function () {
+              var x = audIdx(); x[rc[0]] = x[rc[0]] || {}; x[rc[0]][sn] = tot || 1; x.v = (x.v || []).filter(function (z) { return !(z[0] === rc[0] && z[1] === sn); }); audSave(x);
+              return true;
+            });
+          });
+        });
       });
-    }).catch(function () { delete audBusy[sn]; toast("Téléchargement impossible."); return false; });
-    return audBusy[sn];
+    }).catch(function () { toast("Téléchargement incomplet : vérifie la connexion et réessaie."); return false; }).then(function (ok) { delete audBusy[k]; return ok; });
+    return audBusy[k];
   }
   function audDelete(sn, rec) {
-    rec = rec || reciter()[0];
-    var x = audIdx(); if (x[rec]) delete x[rec][sn]; audSave(x);
+    var rc = RECITERS.filter(function (z) { return z[0] === rec; })[0] || reciter();
+    var x = audIdx(); if (x[rc[0]]) delete x[rc[0]][sn]; audSave(x);
     if (!window.caches) return Promise.resolve();
-    return caches.open(AUDC).then(function (c) {
-      return loadHafs().then(function () {
-        var n = audMap(sn, rec).length, P2 = [];
-        for (var h = 1; h <= n; h++) P2.push(c.delete("https://everyayah.com/data/warsh/" + rec + "/" + p3(sn) + p3(h) + ".mp3"));
-        return Promise.all(P2);
-      });
-    });
+    return caches.open(AUDC).then(function (c) { return Promise.all([c.delete(plUrl(sn, rc)), c.delete(timUrl(sn, rc))]); });
   }
   var plObj = null;
   function plSrc(u) {
     if (!window.caches) return Promise.resolve(u);
     return caches.open(AUDC).then(function (c) { return c.match(u); }).then(function (r) {
       if (!r) return u;
-      return r.blob().then(function (b) { if (plObj) URL.revokeObjectURL(plObj); plObj = URL.createObjectURL(b); return plObj; });
+      return r.blob().then(function (b) { var o = plObj; plObj = URL.createObjectURL(b); if (o) URL.revokeObjectURL(o); return plObj; });
     }).catch(function () { return u; });
   }
   function audRowHTML(sn) {
@@ -508,7 +512,7 @@
     var d = $("#auddl", r), x = $("#auddel", r);
     if (d) d.onclick = function () {
       d.disabled = true;
-      audDownload(sn, function (k, n) { var s2 = $("#audst", r); if (s2) s2.textContent = tr("Téléchargement : ") + k + " / " + n; }).then(function (ok) { if (ok) toast("Sourate disponible hors ligne."); render(); });
+      audDownload(sn, function (k, n) { var s2 = $("#audst", r); if (s2) s2.textContent = tr("Téléchargement : ") + mo(k) + " / " + mo(n) + " " + tr("Mo"); }).then(function (ok) { if (ok) toast("Sourate disponible hors ligne."); render(); });
     };
     if (x) x.onclick = function () { audDelete(sn).then(function () { toast("Récitation supprimée de l'appareil."); render(); }); };
   }
@@ -517,8 +521,20 @@
       var x = audIdx(), rows = [];
       RECITERS.forEach(function (rc) { var m = x[rc[0]] || {}; Object.keys(m).sort(function (a, b) { return a - b; }).forEach(function (sn) { var s = q.byN[+sn]; if (s) rows.push([rc, s]); }); });
       var html = '<h2>Récitations hors ligne</h2><p class="muted">Les sourates téléchargées s\'écoutent sans connexion. Pour en ajouter une, ouvre-la dans « Réciter » et touche « Télécharger ».</p>' +
+        ((x.v || []).length ? '<div class="card" id="audv"><p>La source des récitations a changé. Les sourates enregistrées auparavant sont à télécharger de nouveau : ' + x.v.length + '.</p><p class="muted" id="audvst"></p><p class="row"><button class="btn small" id="audvgo">Les télécharger</button><button class="btn alt small" id="audvno">Ne pas les reprendre</button></p></div>' : '') +
         (rows.length ? '<ul class="list">' + rows.map(function (z) { return '<li><a href="#/reciter/' + z[1].n + '"><span class="badge">' + z[1].n + '</span><span class="nm">' + esc(z[1].fr) + '<small>' + esc(z[0][1]) + '</small></span></a><button class="btn alt small" data-adel="' + z[1].n + '" data-arec="' + z[0][0] + '">Supprimer</button></li>'; }).join("") + '</ul>' : '<div class="callout">Aucune récitation téléchargée pour l\'instant.</div>');
       return { title: "Hors ligne", html: html, back: "#/reglages", bind: function (r) {
+        var vg = $("#audvgo", r), vn = $("#audvno", r);
+        if (vn) vn.onclick = function () { var y = audIdx(); y.v = []; audSave(y); render(); };
+        if (vg) vg.onclick = function () {
+          var L = audIdx().v.slice(), N = L.length; vg.disabled = vn.disabled = true;
+          (function suite(i) {
+            if (i >= N) { toast("Récitations disponibles hors ligne."); return render(); }
+            var rc = RECITERS.filter(function (z) { return z[0] === L[i][0]; })[0], e = $("#audvst", r);
+            function dit(k, n) { if (e) e.textContent = (i + 1) + " / " + N + (n ? " · " + mo(k) + " / " + mo(n) + " " + tr("Mo") : ""); }
+            dit(); audDownload(L[i][1], dit, rc, true).then(function (ok) { if (ok) suite(i + 1); else render(); });
+          })(0);
+        };
         $$("[data-adel]", r).forEach(function (b) { b.onclick = function () { audDelete(+b.dataset.adel, b.dataset.arec).then(function () { toast("Récitation supprimée de l'appareil."); render(); }); }; });
       } };
     });
@@ -526,12 +542,8 @@
 
   /* ---------------------------------------------------------------- écoute en boucle (verset répété, passage répété) */
   function playLoop(sn, a1, a2, rep, loops) {
-    return loadHafs().then(function () {
-      var A = audMap(sn); PL.sn = sn; PL.q = [];
-      A.forEach(function (fl, i) { if (fl[1] >= a1 && fl[0] <= a2) PL.q.push([i + 1, Math.max(fl[0], a1)]); });
-      PL.rep = Math.max(1, rep || 1); PL.cnt = 0; PL.loops = loops || 0; PL.loopN = 1; PL.range = [a1, a2];
-      plGo(0);
-    });
+    var q = []; for (var w = a1; w <= a2; w++) q.push(w);
+    plLance(sn, q, Math.max(1, rep || 1), loops || 0);
   }
   function loopSheet(sn, N, a0) {
     var a1 = a0 || 1, a2 = a0 || N;
@@ -627,7 +639,7 @@
     }
     return { title: "Guide", html: html, back: "#/apprendre", tab: "#/apprendre", bind: function (r) {
       $$("[data-gt]", r).forEach(function (b) { b.onclick = function () { guideTab = b.dataset.gt; if (location.hash === "#/guide?t=" + guideTab) render(); else location.hash = "#/guide?t=" + guideTab; }; });
-      var f = $("#gfat", r); if (f) f.onclick = function () { playFrom(1, 1); };
+      var f = $("#gfat", r); if (f) f.onclick = function () { playFrom(1); };
       onLeave(function () { if (location.hash.indexOf("#/guide") !== 0) plStop(); });
     } };
   });
@@ -1374,7 +1386,7 @@
       return { title: "Après la prière", html: html, back: "#/priere", tab: "#/", bind: function (r) {
         $$("[data-inv]", r).forEach(function (b) { b.onclick = function () { var i = +b.dataset.inv; aCount[i] = (aCount[i] || 0) + 1; if (navigator.vibrate) navigator.vibrate(10); render(); }; });
         $("#raz", r).onclick = function () { aCount = {}; render(); };
-        $("#akp", r).onclick = function () { playVerse(2, 254); };
+        $("#akp", r).onclick = function () { playLoop(2, 253, 254, 1, 1); };
         onLeave(function () { if (location.hash !== "#/priere/apres") plStop(); });
       } };
     });
@@ -1478,7 +1490,7 @@
     function body() {
       var b = '<div class="seg2"><button data-st="recit" aria-selected="' + (setTab === "recit") + '">Récitateur</button><button data-st="khatm" aria-selected="' + (setTab === "khatm") + '">Khatm</button></div>';
       if (setTab === "recit") b += RECITERS.map(function (x) { var on = reciter()[0] === x[0]; return '<button class="tcard" data-rec="' + x[0] + '" aria-pressed="' + on + '"><span><b>' + esc(x[1]) + '</b><small>Arabe · riwaya de Warsh · lecture guidée verset par verset</small></span>' + (on ? '<span class="pill">choisi</span>' : '') + '</button>'; }).join("") +
-        '<p class="muted">Lecture guidée : le verset récité est mis en évidence et suivi à l\'écran. Récitations : EveryAyah.com.</p>';
+        '<p class="muted">Lecture guidée : le verset récité est mis en évidence et suivi à l\'écran. Récitations : mp3quran.net.</p>';
       else b += '<button class="tcard" id="kraz"><span><b>Réinitialiser la progression du khatm</b></span>' + ICO.arrow + '</button>' +
         '<label class="tcard"><span><b>Arabe</b></span><input type="checkbox" class="sw" id="lar"' + (Lr.ar !== false ? " checked" : "") + '></label>' +
         '<label class="tcard"><span><b>Phonétique</b></span><input type="checkbox" class="sw" id="lph"' + (Lr.phon !== false ? " checked" : "") + '></label>' +
@@ -1496,7 +1508,7 @@
       if (la) la.onchange = function () { if (!la.checked && lp && !lp.checked) { la.checked = true; return toast("Garde au moins l'arabe ou la phonétique."); } Lr.ar = la.checked; save(); sheetDirty = true; };
       if (lp) lp.onchange = function () { if (!lp.checked && la && !la.checked) { lp.checked = true; return toast("Garde au moins l'arabe ou la phonétique."); } Lr.phon = lp.checked; save(); sheetDirty = true; };
       var lf = $("#lfr", w); if (lf) lf.onchange = function () { Lr.fr = lf.checked; save(); sheetDirty = true; };
-      $$("[data-rec]", w).forEach(function (b) { b.onclick = function () { S.settings.reciter = b.dataset.rec; save(); if (PL.q.length) plBar(); $(".msheet", w).lastChild.remove(); refresh(w); }; });
+      $$("[data-rec]", w).forEach(function (b) { b.onclick = function () { S.settings.reciter = b.dataset.rec; save(); if (PL.on) plGo(PL.i); else if (PL.q.length) plBar(); $(".msheet", w).lastChild.remove(); refresh(w); }; });
       $$("[data-fs]", w).forEach(function (b) { b.onclick = function () { S.settings.fs = +b.dataset.fs; save(); applyTheme(); $$("[data-fs]", w).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
     }
     function refresh(w) { var d = document.createElement("div"); d.innerHTML = body(); $(".msheet", w).appendChild(d); bind(w); i18n(d); }
@@ -1552,11 +1564,11 @@
       }
       html += '<div class="viewtog" role="group" aria-label="Affichage"><button data-view="liste" aria-pressed="' + (readView === "liste") + '" aria-label="Verset par verset">' + ICO.list + '</button><button data-view="page" aria-pressed="' + (readView === "page") + '" aria-label="Page en arabe">' + ICO.book + '</button></div>';
       html += '<div class="row between" style="margin-top:1rem">' + (sn > 1 ? '<a class="btn alt" href="#/reciter/' + (sn - 1) + '">Sourate précédente</a>' : '<span></span>') + (sn < 114 ? '<a class="btn alt" href="#/reciter/' + (sn + 1) + '">Sourate suivante</a>' : '<span></span>') + '</div>' +
-        '<p class="muted"><span>Texte : complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + NOTE_PHON + '</span> <span data-noi18n>' + noteFr() + '</span> <span>Récitation : ' + esc(reciter()[1]) + ', riwaya de Warsh, EveryAyah.com.</span></p>';
+        '<p class="muted"><span>Texte : complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ.</span> <span>' + NOTE_PHON + '</span> <span data-noi18n>' + noteFr() + '</span> <span>Récitation : ' + esc(reciter()[1]) + ', riwaya de Warsh, mp3quran.net.</span></p>';
       return { title: s.fr, html: html, back: "#/reciter", tab: "#/reciter", bind: function (r) {
         bindArSeul(r);
         var vers = $("#vers", r); if (vers) bindVers(vers);
-        $("#plays", r).onclick = function () { playFrom(sn, 1); };
+        $("#plays", r).onclick = function () { playFrom(sn); };
         $("#loopb", r).onclick = function () { loopSheet(sn, N, 0); }; bindAudRow(r, sn);
         onLeave(function () { if (!/^#\/reciter\/\d+/.test(location.hash)) plStop(); });
         if (PL.sn === sn) setTimeout(plMark, 50);
@@ -1662,7 +1674,7 @@
         regl = lc("#/priere/reglages", "Horaires de prière") + '<div class="card"><strong>Langue</strong>' + langChips() + '</div>' +
         lotsSettingsHTML() + lc("#/profils", "Profils de l\'appareil") + lc("#/reglages", "Tous les réglages"),
         prop = '<a class="lcardM" href="#" id="shapp2"><span>Partager NÛR</span>' + ICO.arrow + '</a>' +
-        '<div class="lcardM"><span>Nous contacter</span><span class="muted">en construction</span></div>' +
+        (MENT(opt) ? '<a class="lcardM" href="mailto:' + esc(MENT(opt).courriel) + '"><span>Nous contacter</span>' + ICO.arrow + '</a>' + lc("#/mentions", "Mentions légales") : '<div class="lcardM"><span>Nous contacter</span><span class="muted">en construction</span></div>') +
         lc("#/conditions", "Conditions d\'utilisation") + lc("#/confidentialite", "Politique de confidentialité") + lc("#/apropos", "Sources et licences") +
         '<a class="lcardM danger" href="#/reglages"><span>Supprimer mes données</span>' + ICO.arrow + '</a>' +
         '<p class="muted center">Version : ' + VERSION + '</p><p class="muted center appid">Identifiant d\'installation<br><code id="aid">' + esc(appId()) + '</code> <button class="btn alt" id="cpid">Copier</button></p>';
@@ -1675,24 +1687,30 @@
     });
   });
   route(/^\/conditions$/, function () {
-    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
+    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet, sauf ceux que l\'application signale comme non relus ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
     return { title: "Conditions", html: html, back: "#/profil" };
   });
-  route(/^\/confidentialite$/, function () {
-    var html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 28 décembre 2026.</p>' +
+  /* v2.25 : mentions légales, visibles seulement quand « editeur » est complet dans config.json (mentions.js) */
+  function MENT(opt) { return NurMentions.lire(opt && opt.conf); }
+  route(/^\/mentions$/, function () { return loadOpt().then(function (opt) {
+    var e = MENT(opt);
+    return { title: "Mentions légales", html: e ? NurMentions.page(e) : '<h2>Mentions légales</h2><p class="muted">en construction</p>', back: "#/profil" };
+  }); });
+  route(/^\/confidentialite$/, function () { return loadOpt().then(function (opt) {
+    var e = MENT(opt), html = '<h2>Politique de confidentialité</h2><p class="muted">Mise à jour : 29 décembre 2026.</p>' +
       '<div class="card"><h3>Ce qui reste sur ton appareil</h3><p>NÛR ne crée pas de compte et n\'a pas de serveur qui reçoit tes données. Prénoms, profils, étapes, prières cochées, lecture, mémorisation et journal sont enregistrés dans le stockage de ton navigateur, sur cet appareil seulement.</p></div>' +
       '<div class="card"><h3>Ce qui est envoyé à des services tiers</h3><ul>' +
       '<li><b>Position (OpenStreetMap Nominatim)</b> : si tu utilises « Me localiser » ou la localisation automatique, ta position arrondie à environ un kilomètre est envoyée à nominatim.openstreetmap.org pour trouver le nom de ta ville. Les heures de prière et la qibla, elles, sont calculées sur l\'appareil.</li>' +
       '<li><b>Recherche de ville (Open-Meteo)</b> : le nom que tu tapes est envoyé à geocoding-api.open-meteo.com pour proposer des villes.</li>' +
-      '<li><b>Récitations (EveryAyah)</b> : écouter ou télécharger une sourate demande le fichier audio à everyayah.com.</li>' +
+      '<li><b>Récitations (mp3quran.net)</b> : écouter ou télécharger une sourate demande le fichier audio et le repérage des versets à mp3quran.net.</li>' +
       (OPT && OPT.conf && OPT.conf.presence ? '<li><b>Compteur de présence (Supabase)</b> : pour afficher le nombre de personnes connectées, l\'application envoie à un serveur Supabase un identifiant aléatoire de connexion et l\'endroit où tu te trouves (application ou page de présentation), ainsi qu\'un identifiant aléatoire d\'installation compté une seule fois. Aucun prénom, aucune position, aucune donnée de pratique.</li>' : '') +
       '<li><b>Hébergement</b> : le serveur qui fournit les pages de NÛR reçoit, comme pour tout site, ton adresse IP. Sur teammajlis.github.io, c\'est celui de GitHub.</li>' +
       '<li><b>Transfert de ta progression</b> : pour passer d\'une adresse de NÛR à une autre, tes données voyagent dans un lien que tu ouvres ou copies toi-même. Elles y sont placées dans une partie que le navigateur n\'envoie à aucun serveur.</li>' +
       '<li><b>Liens que tu ouvres</b> : Mawaqit et WhatsApp ne sont contactés que si tu touches le lien correspondant.</li></ul>' +
       '<p>Ces services reçoivent, comme tout site, ton adresse IP et la requête. NÛR ne leur transmet ni prénom ni identifiant. Leurs propres politiques s\'appliquent : <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>.</p></div>' +
-      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Tout effacer » supprime tout ce que NÛR a gardé sur cet appareil. Les fichiers exportés et l\'historique du navigateur restent à effacer par toi-même. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>';
+      '<div class="card"><h3>Tes droits</h3><p>« Exporter mes données » (dans Réglages) te donne une copie de tout ce que NÛR a enregistré ; « Tout effacer » supprime tout ce que NÛR a gardé sur cet appareil. Les fichiers exportés et l\'historique du navigateur restent à effacer par toi-même. Aucune publicité, aucun traceur, aucune mesure d\'audience.</p></div>' + (e ? NurMentions.donnees(e) : '');
     return { title: "Confidentialité", html: html, back: "#/profil" };
-  });
+  }); });
 
   /* ---------------------------------------------------------------- Les dhikr */
   route(/^\/dhikr$/, function () {
@@ -1937,69 +1955,132 @@
   }
   var NOTE_FR = 'Traduction du sens : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.5), reproduite sans modification.';
 
-  /* ---------------------------------------------------------------- audio verset par verset (Warsh, EveryAyah.com) */
-  var RECITERS = [["warsh_ibrahim_aldosary_128kbps", "Ibrahim Al-Dosary"], ["warsh_yassin_al_jazaery_64kbps", "Yassin Al-Jazaery"], ["warsh_Abdul_Basit_128kbps", "Abdul Basit Abdul Samad"]];
+  /* ---------------------------------------------------------------- audio (Warsh, mp3quran.net) : un fichier par sourate et ses minutages, verset par verset */
+  /* clé enregistrée dans les réglages, nom, numéro de lecture et dossier chez mp3quran.net */
+  var RECITERS = [["warsh_ibrahim_aldosary_128kbps", "Ibrahim Al-Dosary", 178, "ibrahim-dosari/r1"], ["warsh_yassin_al_jazaery_64kbps", "Yassin Al-Jazaery", 14, "yassen-jazairi/r1"], ["warsh_Abdul_Basit_128kbps", "Abdul Basit Abdul Samad", 52, "abdulbasit-abdulsamad/r2"]];
   function reciter() { var k = S.settings.reciter, r = RECITERS.filter(function (x) { return x[0] === k; })[0]; return r || RECITERS[0]; }
   var HAFS = null;
   function loadHafs() { if (HAFS) return Promise.resolve(HAFS); return fetch("hafs.json").then(function (r) { return r.json(); }).then(function (j) { HAFS = j.suras; return HAFS; }); }
   function p3(n) { return String(n).padStart(3, "0"); }
-  /* v2.19.1 : chez EveryAyah, les fichiers d'Abdul Basit suivent la numérotation de Warsh, les autres celle de Ḥafṣ (contrôlé sur les 114 sourates).
-     Exceptions d'Abdul Basit : 67 suit Ḥafṣ ; dans 26, le verset 210 occupe deux fichiers. Rend, pour chaque fichier, [premier, dernier] verset de Warsh. */
-  var RECW = "warsh_Abdul_Basit_128kbps";
-  function audMap(sn, rec) {
-    var A = HAFS[sn] || [], n = 0, out = [];
-    if ((rec || reciter()[0]) !== RECW || sn === 67) return A;
-    A.forEach(function (f) { n = Math.max(n, f[1]); });
-    for (var w = 1; w <= n; w++) { out.push([w, w]); if (sn === 26 && w === 210) out.push([w, w]); }
+  function plUrl(sn, rc) { return "https://cdn.mp3quran.net/audio/" + (rc || reciter())[3] + "/" + p3(sn) + ".mp3"; }
+  function timUrl(sn, rc) { return "https://www.mp3quran.net/api/v3/ayat_timing?surah=" + sn + "&read=" + (rc || reciter())[2]; }
+  /* v2.27.0 : les minutages suivent la numérotation de Warsh (contrôlé sur les 114 sourates des trois lectures). Chez Abdul Basit, douze sourates font commencer
+     le verset 1 à zéro, basmala comprise : début réel du verset 1, en millisecondes, relevé sur le silence qui suit la basmala. */
+  var DEBUT = { 52: { 7: 7150, 11: 6450, 15: 7350, 21: 6550, 37: 6750, 46: 6850, 47: 7650, 63: 7150, 77: 7250, 78: 7150, 81: 7050, 85: 6550 } };
+  /* Rend [[début, fin], …] pour les versets 1 à N, ou null si les minutages manquent ou ne correspondent pas au texte : mieux vaut ne rien surligner qu'un faux verset. */
+  function timLis(j, N, sn, rc) {
+    if (!Array.isArray(j)) return null;
+    var L = j.filter(function (x) { return x && +x.ayah > 0; }), out = [], fin = 0, i, d, f;
+    if (L.length !== N) return null;
+    for (i = 0; i < N; i++) {
+      d = +L[i].start_time; f = +L[i].end_time;
+      if (+L[i].ayah !== i + 1 || !(d >= fin - 50) || !(f > d)) return null;
+      out.push([d, f]); fin = f;
+    }
+    d = (DEBUT[rc[2]] || {})[sn]; if (d && !out[0][0] && d < out[0][1]) out[0][0] = d;
     return out;
   }
-  function hafsCover(sn, w) { var A = audMap(sn), out = []; A.forEach(function (fl, i) { if (fl[0] <= w && w <= fl[1]) out.push(i + 1); }); return out; }
-  var PL = { a: null, sn: 0, q: [], i: 0, on: false };
-  function plUrl(sn, h) { return "https://everyayah.com/data/warsh/" + reciter()[0] + "/" + p3(sn) + p3(h) + ".mp3"; }
+  function timFetch(sn, rc) {
+    return Promise.all([loadQ(), new Promise(function (ok) { setTimeout(function () { ok(null); }, 12000); fetch(timUrl(sn, rc), { mode: "cors" }).then(function (r) { return r.ok ? r.json() : null; }).then(ok, function () { ok(null); }); })])
+      .then(function (a) { return timLis(a[1], a[0].byN[sn].v.length, sn, rc); });
+  }
+  var TIM = {};
+  function timOf(sn, rc) {
+    var k = rc[0] + ":" + sn; if (TIM[k]) return Promise.resolve(TIM[k]);
+    return (audHas(sn, rc[0]) && window.caches ? caches.open(AUDC).then(function (c) { return c.match(timUrl(sn, rc)); }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; }) : Promise.resolve(null))
+      .then(function (t) { return t || timFetch(sn, rc); }).then(function (t) { if (t) TIM[k] = t; return t; });
+  }
+  /* q : versets à lire (0 = basmala, -1 = sourate entière sans repère) ; k : source chargée ; t : ses minutages */
+  var PL = { a: null, sn: 0, q: [], i: 0, on: false, k: "", t: null };
+  function plSeg(w) {
+    var t = PL.t; if (w === -1) return [0, Infinity]; if (!t) return null;
+    if (w === 0) return t[0][0] > 1500 ? [0, t[0][0]] : null;
+    var x = t[w - 1], n = t[w]; return x ? [x[0], Math.min(x[1] + 200, n ? Math.max(n[0], x[1]) : Infinity)] : null;
+  }
   function plMark() {
     $$(".vcard.playing").forEach(function (e) { e.classList.remove("playing"); });
-    var it = PL.q[PL.i]; if (!it || !PL.on) return;
-    if (LOTS && it[1]) LOTS.verse(it[1]);
-    var el = it[1] === 0 ? document.querySelector(".vcard.bsm") : document.getElementById("v" + it[1]);
+    var w = PL.q[PL.i]; if (w === undefined || w < 0 || !PL.on) return;
+    if (LOTS && w) LOTS.verse(w);
+    var el = w === 0 ? document.querySelector(".vcard.bsm") : document.getElementById("v" + w);
     if (el) { el.classList.add("playing"); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
   }
   function plBar() {
     var b = document.getElementById("pbar");
     if (!PL.q.length) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("div"); b.id = "pbar"; b.className = "pbar"; document.body.appendChild(b); }
-    var it = PL.q[PL.i] || PL.q[0];
-    b.innerHTML = '<div class="pinfo"><b>' + esc(reciter()[1]) + '</b><span>Sourate ' + PL.sn + (it ? (it[1] ? ', verset ' + it[1] : ', basmala') : '') + ((PL.rep || 1) > 1 ? ' · ' + (PL.cnt + 1) + ' / ' + PL.rep : '') + (PL.loops !== 1 && PL.loops != null ? ' · boucle ' + PL.loopN + (PL.loops ? ' / ' + PL.loops : '') : '') + '</span></div>' +
+    var it = PL.q[PL.i];
+    b.innerHTML = '<div class="pinfo"><b>' + esc(reciter()[1]) + '</b><span>Sourate ' + PL.sn + (it > 0 ? ', verset ' + it : it === 0 ? ', basmala' : '') + ((PL.rep || 1) > 1 ? ' · ' + (PL.cnt + 1) + ' / ' + PL.rep : '') + (PL.loops !== 1 && PL.loops != null ? ' · boucle ' + PL.loopN + (PL.loops ? ' / ' + PL.loops : '') : '') + '</span></div>' +
       '<button class="ib" id="pprev" aria-label="Verset précédent">⏮</button><button class="ib big" id="pplay" aria-label="' + (PL.on ? "Pause" : "Lecture") + '">' + (PL.on ? "❚❚" : "▶") + '</button><button class="ib" id="pnext" aria-label="Verset suivant">⏭</button><button class="ib" id="pstop" aria-label="Fermer le lecteur">×</button>';
-    $("#pprev", b).onclick = function () { plGo(Math.max(0, PL.i - 1)); };
-    $("#pnext", b).onclick = function () { plGo(Math.min(PL.q.length - 1, PL.i + 1)); };
-    $("#pplay", b).onclick = function () { if (PL.on) { PL.a.pause(); PL.on = false; plBar(); plMark(); } else plGo(PL.i); };
+    $("#pprev", b).onclick = function () { PL.cnt = 0; plGo(Math.max(0, PL.i - 1)); };
+    $("#pnext", b).onclick = function () { PL.cnt = 0; plGo(Math.min(PL.q.length - 1, PL.i + 1)); };
+    $("#pplay", b).onclick = function () { if (PL.on) { PL.tok++; PL.a.pause(); PL.on = false; clearTimeout(PL.h); plBar(); plMark(); } else plGo(PL.i, true); };
     $("#pstop", b).onclick = plStop;
     i18n(b);
   }
-  function plGo(i) {
-    PL.i = i; var it = PL.q[i]; if (!it) return plStop();
-    if (!PL.a) { PL.a = new Audio(); PL.a.onended = function () {
-      if ((PL.rep || 1) > 1 && ++PL.cnt < PL.rep) return plGo(PL.i);
-      PL.cnt = 0;
-      if (PL.i + 1 < PL.q.length) plGo(PL.i + 1);
-      else if (PL.loops === 0 || (PL.loops > 1 && PL.loopN < PL.loops)) { PL.loopN++; plGo(0); }
-      else { PL.on = false; plBar(); plMark(); }
-    }; PL.a.onerror = function () { toast("Récitation indisponible : vérifie la connexion ou télécharge la sourate pour l'écoute hors ligne."); PL.on = false; plBar(); }; }
-    var tok = PL.tok = (PL.tok || 0) + 1;
-    plSrc(plUrl(PL.sn, it[0])).then(function (src) {
+  /* L'iPhone n'autorise le son que pendant le toucher : l'élément audio joue aussitôt un silence, avant d'attendre le réseau. */
+  function plPret() {
+    if (PL.a) return;
+    var a = PL.a = new Audio(); a.preload = "auto";
+    a.onended = function () { if (PL.k && PL.on) plFin(); };
+    a.ontimeupdate = a.onseeked = a.onplaying = plSuit;
+    a.onerror = function () { if (!PL.k) return; PL.k = ""; plEchec("Récitation indisponible : vérifie la connexion ou télécharge la sourate pour l'écoute hors ligne."); };
+    try {
+      var n = 800, v = new DataView(new ArrayBuffer(44 + n)), w = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+      for (var i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      a.src = URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" })); var p = a.play(); if (p) p.catch(function () {});
+    } catch (e) {}
+  }
+  function plEchec(m) { toast(m); PL.tok++; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; plBar(); plMark(); }
+  /* charge la sourate et ses minutages, une seule fois tant que ni l'une ni le récitateur ne changent */
+  function plOuvre(tok) {
+    var rc = reciter(), sn = PL.sn, k = rc[0] + ":" + sn; if (PL.k === k && (PL.t || PL.q[0] === -1)) return Promise.resolve();
+    return Promise.all([timOf(sn, rc), PL.k === k ? null : plSrc(plUrl(sn, rc))]).then(function (a) {
       if (tok !== PL.tok) return;
-      PL.a.src = src; PL.a.playbackRate = S.settings.speed || 1;
-      PL.a.play().then(function () { PL.on = true; plBar(); plMark(); }).catch(function () { PL.on = false; plBar(); });
+      PL.t = a[0]; if (a[1]) { PL.k = k; PL.a.src = a[1]; }
     });
   }
-  function plStop() { if (PL.a) PL.a.pause(); PL.on = false; PL.q = []; plBar(); plMark(); }
-  function playVerse(sn, w) { return loadHafs().then(function () { if (w === 0 && reciter()[0] === RECW) return toast("Ce récitateur n'a pas d'enregistrement séparé pour la basmala."); PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = (w === 0 ? [1] : hafsCover(sn, w)).map(function (h) { return [h, w]; }); plGo(0); }); }
-  function playFrom(sn, w) {
-    return loadHafs().then(function () {
-      var A = audMap(sn); PL.rep = 1; PL.cnt = 0; PL.loops = 1; PL.loopN = 1; PL.sn = sn; PL.q = [];
-      A.forEach(function (fl, i) { if (fl[0] >= w || (fl[1] >= w && fl[0] < w)) PL.q.push([i + 1, Math.max(fl[0], w)]); });
-      plGo(0);
-    });
+  function plGo(i, reprise) {
+    if (PL.q[i] === undefined) return plStop();
+    PL.i = i; clearTimeout(PL.h); var tok = PL.tok = (PL.tok || 0) + 1; plPret();
+    plOuvre(tok).then(function () {
+      if (tok !== PL.tok) return;
+      var a = PL.a, w = PL.q[i], g;
+      /* sans minutages, une sourate demandée en entier s'écoute quand même, sans surlignage */
+      if (!PL.t && w >= 0) { if (PL.tout) { PL.q = [-1]; PL.i = 0; w = -1; } else return plEchec("Le repérage des versets ne répond pas : vérifie la connexion et réessaie."); }
+      if (PL.t && PL.q[0] === -1) { PL.q = plTout(); PL.i = 0; w = PL.q[0]; }
+      g = plSeg(w);
+      if (!g) { if (PL.q.length > 1) { PL.q.splice(i, 1); return plGo(i); } PL.q = []; return plEchec("Ce récitateur n'a pas d'enregistrement séparé pour la basmala."); }
+      a.playbackRate = S.settings.speed || 1;
+      var p = a.currentTime * 1000, la = function () { a.onloadedmetadata = null; if (tok === PL.tok) a.currentTime = g[0] / 1000; };
+      if (a.readyState < 1) a.onloadedmetadata = la; else if (!(reprise && p >= g[0] && p < g[1] - 50)) la();
+      return a.play().then(function () { if (tok !== PL.tok) return; PL.on = true; plBar(); plMark(); plSuit(); });
+    }).catch(function () { if (tok !== PL.tok) return; PL.on = false; plBar(); plMark(); });
+  }
+  /* surveille la fin du verset : l'événement timeupdate est trop lent pour s'arrêter juste, un minuteur vise l'instant exact */
+  function plSuit() {
+    clearTimeout(PL.h); var a = PL.a; if (!PL.on || !PL.k || a.seeking || a.paused || a.readyState < 2) return;
+    var g = plSeg(PL.q[PL.i]); if (!g) return;
+    var r = g[1] - a.currentTime * 1000; if (r <= 15) return plFin();
+    PL.h = setTimeout(plSuit, Math.min(1000, Math.max(10, r / (a.playbackRate || 1))));
+  }
+  function plFin() {
+    if (PL.rep > 1 && ++PL.cnt < PL.rep) return plGo(PL.i);
+    PL.cnt = 0; var w = PL.q[PL.i], n = PL.q[PL.i + 1];
+    if (n !== undefined) {
+      if (n !== w + 1 || PL.rep > 1 || PL.a.ended) return plGo(PL.i + 1);
+      PL.i++; plBar(); plMark(); return plSuit(); // verset suivant : le fichier continue, sans coupure
+    }
+    if (PL.loops === 0 || PL.loopN < PL.loops) { PL.loopN++; return plGo(0); }
+    PL.tok++; PL.a.pause(); PL.on = false; PL.i = 0; plBar(); plMark();
+  }
+  function plStop() { PL.tok = (PL.tok || 0) + 1; clearTimeout(PL.h); if (PL.a) PL.a.pause(); PL.on = false; PL.q = []; plBar(); plMark(); }
+  function plLance(sn, q, rep, loops, tout) { PL.rep = rep; PL.cnt = 0; PL.loops = loops; PL.loopN = 1; PL.sn = sn; PL.tout = tout; PL.q = q; plGo(0); }
+  function plTout() { var q = PL.sn === 9 ? [] : [0]; for (var w = PL.tout[0]; w <= PL.tout[1]; w++) q.push(w); return q; }
+  function playVerse(sn, w) { plLance(sn, [w], 1, 1); }
+  /* la sourate entière, basmala comprise */
+  function playFrom(sn) {
+    plPret(); return loadQ().then(function (Q) { PL.sn = sn; PL.tout = [1, Q.byN[sn].v.length]; plLance(sn, plTout(), 1, 1, PL.tout); });
   }
 
   /* ---------------------------------------------------------------- hadiths sur la prière (vérifiés sur sunnah.com le 18 novembre 2026) */
@@ -2210,7 +2291,7 @@
   var DX = {};
   function loadDict() {
     var k = LK(); if (k === "fr") return Promise.resolve(); if (DX[k]) return dicoF();
-    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
+    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurMentions.TEXTES[k] || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
   }
   /* v2.23 : en arabe, une femme ou une fille lit les verbes au féminin ; seules les phrases qui changent sont dans i18n-ar-f.json */
   function dicoF() {
@@ -2774,7 +2855,7 @@
   route(/^\/apropos$/, function () {
     var html = '<h2>À propos</h2><p>NÛR (نور) est une application islamique francophone, sans publicité, sans représentation d\'être vivant, conçue pour les croyants de tous niveaux, avec une attention particulière à la diaspora africaine de rite malikite.</p>' +
       '<div class="card"><h3>Riwaya</h3><p>Le texte est celui de la riwaya de Warsh ʿan Nâfiʿ, selon les données et la police du Complexe du Roi Fahd d\'impression du Noble Coran (KFGQPC), version 0.10 (5 août 2021).</p></div>' +
-      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Boussole : écart entre le nord magnétique et le nord vrai corrigé avec le modèle mondial WMM 2025 (NOAA et British Geological Survey, domaine public).</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
+      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Boussole : écart entre le nord magnétique et le nord vrai corrigé avec le modèle mondial WMM 2025 (NOAA et British Geological Survey, domaine public).</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis mp3quran.net, qui en autorise la copie et l\'usage.</li></ul></div>' +
       '<div class="card"><h3>Points en attente</h3><ul><li>Texte Warsh, tajwid, leçons et quiz des paliers Étincelle, Flamme et Lanterne, dhikr, hadiths et phonétique : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
       '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version : ' + VERSION + '</p><p><a class="lnk" href="#/confidentialite">Politique de confidentialité</a></p>';
     return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
