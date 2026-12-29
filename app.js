@@ -13,7 +13,7 @@
   /* ------------------------------------------------------------ état persistant */
   function DEF() {
     return {
-      settings: { method: "MWL", theme: "dark", look: 20, fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant" },
+      settings: { method: "MWL", theme: "dark", look: 20, fs: 1, hijriOffset: 0, loc: null, offsets: {}, dhuhrMin: 0, customFajr: 18, customIsha: 17, pin: null, notif: false, layers: { phon: true, fr: true }, speed: 1, prayerTrack: false, dose: 5, lecture: "debutant", maroc5: 1 },
       last: null, bookmarks: [], hifz: {}, journal: [], gratitudes: [], intentions: [], stars: 0, kidStars: 0,
       tidj: { items: [], log: {} },
       days: {}, pts: { pratique: 0, prieres: 0 }, khatm: { read: {}, since: null },
@@ -53,6 +53,8 @@
     var d = merge(DEF(), o);
     var os = o.settings || {};
     if (!os.look) { d.settings.look = 20; if (!os.theme || os.theme === "light") d.settings.theme = "dark"; if (STORE.onboarded) d.settings.lookNote = 1; }
+    /* v2.24.7 : la méthode du Maroc compte elle-même cinq minutes au Dhuhr et au Maghrib ; une heure déjà ajustée à la main reste où elle était */
+    if (!os.maroc5 && d.settings.method === "MAROC") ["dhuhr", "maghrib"].forEach(function (k) { if (d.settings.offsets[k]) d.settings.offsets[k] -= 5; });
     return d;
   }
   var S = curData(), lastRaw = null;
@@ -1338,6 +1340,7 @@
     var html = '<div class="hero heroP"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
       '<div class="hpr"><span class="hdans">' + (np ? dansT(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Direction de la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
     if (L.def) html += '<div class="callout warn">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</div>';
+    html += VEI.methodeHTML(L);
     html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div>' + soirH(t0) + '</div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
     html += '<div class="plist">' + ORDER.map(function (p) {
@@ -1354,7 +1357,7 @@
       '<div class="card reco"><strong>Après la prière</strong><p>Une fois la prière du ' + nm + ' terminée, prends le temps de rester à ta place et de te souvenir de Dieu quelques instants.</p><a href="#/priere/apres">Suivre les recommandations ' + ICO.arrow + '</a></div>' +
       '<details class="card fold"><summary><strong>Hadiths sur la prière du ' + nm + '</strong></summary>' + hadithCard(HADP[k]) + hadithCard(HADP.tous) + '</details>' + more;
     html = segs("priere", [["Horaires", html], ["Comprendre", more], ["30 jours", '<div class="card" id="mt"></div>']]);
-    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) {
+    return { title: "Prière", html: html, back: "#/", tab: "#/", bind: function (r) { VEI.methodeBind(r);
       $("#dm", r).onclick = function () { dayOffP--; render(); };
       $$("[data-pk]", r).forEach(function (b) { b.onclick = function () { togglePrayer(b.dataset.pk, dayKey(t0)); render(); }; });
       $("#dp", r).onclick = function () { dayOffP++; render(); };
@@ -2679,7 +2682,7 @@
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p><p><a class="lnk" href="#/evenements">Suivre l\'annonce de ma mosquée, mois par mois</a></p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
       '<div class="card"><h3>Ma pratique</h3><p><label><input type="checkbox" id="ptk"' + ((isChild() ? st.prayerTrack : !st.prayerOff) ? " checked" : "") + '> Suivre mes cinq prières (suivi privé)</label></p><p class="muted">Tu peux l\'arrêter à tout moment. Les prières cochées restent sur cet appareil.</p><p class="row"><a class="btn alt" href="#/khatm">Lecture du jour et khatm</a><a class="btn alt" href="#/profils">Profils</a></p></div>' +
-      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"></div>' +
+      '<div class="card"><h3>Affichage</h3><label class="f" for="th">Thème</label><select id="th">' + [["dark", "Sombre"], ["light", "Clair"], ["auto", "Automatique"], ["contrast", "Contraste élevé"]].map(function (t) { return '<option value="' + t[0] + '"' + (st.theme === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select><label class="f" for="fs">Taille du texte</label><input type="range" id="fs" min="0.8" max="1.8" step="0.1" value="' + st.fs + '"><label class="tcard"><span><b>Garder l\'écran allumé</b><small>Pendant la lecture, le dhikr et la prière guidée.</small></span><input type="checkbox" class="sw" id="ecr"' + (st.ecran === false ? "" : " checked") + '></label></div>' +
       '<div class="card"><h3>Code parental</h3><p class="muted">Protège les profils enfants : sortie du profil, réglages, validation des paliers. Le code reste sur l\'appareil.</p><label class="f" for="pin">Nouveau code (4 chiffres)</label><input type="password" id="pin" inputmode="numeric" maxlength="4" pattern="[0-9]*"><p class="row"><button class="btn alt" id="pset">Enregistrer</button>' + (STORE.pin ? '<button class="btn danger" id="pclr">Supprimer le code</button>' : "") + '</p></div>' +
       '<div class="card"><h3>Mes données</h3><p class="muted">Signets, mémorisation, journal, compteurs et parcours du profil actif : stockés uniquement sur cet appareil.</p><p class="muted small">Le fichier exporté se lit sans mot de passe et contient tous les profils, journal compris : ne l\'envoie à personne.</p><div class="row"><button class="btn alt" id="exp">Exporter mes données</button><label class="btn alt" for="imp" style="margin:0">Importer</label><input type="file" id="imp" accept="application/json" hidden><button class="btn danger" id="rst">Tout effacer</button></div>' + (!TF.old || tfReady ? '<p><a class="lnk" href="#/transfert">Transférer ma progression</a></p>' : '') + '</div>' +
       VEI.etatHTML();
@@ -2708,6 +2711,7 @@
       };
       $("#ptk", r).onchange = function (e) { st.prayerTrack = e.target.checked; st.prayerOff = !e.target.checked; save(); toast(st.prayerTrack ? "Suivi des prières activé." : "Suivi des prières désactivé."); };
       $("#th", r).onchange = function (e) { st.theme = e.target.value; save(); applyTheme(); barFromTop(); setTimeout(barFromTop, 1300); };
+      $("#ecr", r).onchange = function (e) { st.ecran = e.target.checked; save(); };
       $("#fs", r).oninput = function (e) { st.fs = +e.target.value; save(); applyTheme(); };
       $("#pset", r).onclick = function () { var v = $("#pin", r).value; if (!/^\d{4}$/.test(v)) return toast("Le code doit comporter 4 chiffres."); askPin("Code parental actuel").then(function (ok) { if (!ok) return; pinHash(v).then(function (h) { STORE.pin = h; save(); toast("Code enregistré."); render(); }); }); };
       if ($("#pclr", r)) $("#pclr", r).onclick = function () {
@@ -3360,6 +3364,7 @@
       $("#tabs").hidden = !!v.bare; document.body.classList.toggle("enfant", isChild()); document.body.dataset.r = v.tab || ""; document.body.dataset.moment = moment0(); momBar(); momLine(); document.body.classList.toggle("home", v.tab === "#/" && v.title === "NÛR"); var pp = prof(); document.body.dataset.prof = pp && pp.type ? pp.type : "adulte";
       var h20 = $("h2", main); if (h20 && h20.parentNode === main && h20.textContent.trim() === v.title) h20.remove(); /* l'en-tête porte déjà ce titre */
       if (v.bind) v.bind(main);
+      VEI.ecran(path);
       $("#title").textContent = v.title === "NÛR" ? "NÛR" : tr(v.title || ""); if (v.title === "NÛR") $("#title").innerHTML = 'NÛR <span class="ar" aria-hidden="true">نور</span>';
       sayBtn(); i18n(main); i18n($("#tabs")); i18n(document.querySelector(".skip")); setTimeout(function () { i18n($("#top")); }, 60);
       main.classList.remove("fromL", "fromR", "fromB", "fromP", "fromQ");

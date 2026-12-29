@@ -108,7 +108,43 @@ window.NurVeille = function (N) {
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(dire, function () { dire(false); }); else dire(false);
   }
 
-  return { carte: carte, accueil: accueil, page: page, bind: bind, prevision: prevision, enVue: enVue, ecart: ecart, soleilHTML: soleilHTML, boussole: boussole, etatHTML: etatHTML, etatBind: etatBind };
+  /* ---------------------------------------------------------------- 4. l'écran reste allumé pendant la lecture */
+  /* Seulement sur les pages où l'on lit ou récite sans toucher l'écran, et vingt minutes au plus après le dernier geste. */
+  var LIT = /^\/(reciter\/\d|enfant\/\d|dhikr|guide|rencontre|priere\/apres|tidjaniya|revision|mediter|tafsir$|pas\/verset|parcours\/[a-z]+\/\d+\/|etoile\/\d)/;
+  var veut = false, verrou = null, dernier = 0, pris = 0;
+  function demander() {
+    if (!veut || verrou || pris || document.visibilityState !== "visible" || !navigator.wakeLock) return;
+    pris = 1;
+    navigator.wakeLock.request("screen").then(function (w) {
+      pris = 0; if (!veut) return w.release();
+      verrou = w; w.addEventListener("release", function () { if (verrou === w) verrou = null; });
+    }).catch(function () { pris = 0; });
+  }
+  function lacher() { var w = verrou; verrou = null; if (w) w.release().catch(function () {}); }
+  function ecran(path) { veut = LIT.test(path) && S().settings.ecran !== false; dernier = Date.now(); if (veut) demander(); else lacher(); }
+  if (navigator.wakeLock) {
+    document.addEventListener("visibilitychange", function () { dernier = Date.now(); demander(); });
+    ["pointerdown", "keydown", "scroll"].forEach(function (e) { document.addEventListener(e, function () { dernier = Date.now(); if (veut && !verrou) demander(); }, { capture: true, passive: true }); });
+    setInterval(function () { if (verrou && Date.now() - dernier > 12e5) lacher(); }, 60000);
+  }
+
+  /* ---------------------------------------------------------------- 5. la méthode de calcul la plus suivie dans le pays */
+  /* Une proposition, jamais un changement : seulement à qui n'a pas quitté la méthode de départ, et une seule fois par pays. */
+  var PAYS = { "Africa/Casablanca": "MAROC", "Africa/El_Aaiun": "MAROC", "Africa/Cairo": "EGYPT", "Asia/Riyadh": "MAKKAH", "Asia/Karachi": "KARACHI" };
+  "New_York Chicago Denver Los_Angeles Phoenix Anchorage Detroit Boise Toronto Montreal Vancouver Winnipeg Edmonton Halifax Regina St_Johns".split(" ").forEach(function (z) { PAYS["America/" + z] = "ISNA"; });
+  function pays() { var l = S().settings.loc; return l ? PAYS[l.tz] : undefined; } // le fuseau du lieu choisi : loc() peut lui en substituer un autre sur un téléphone ancien
+  function methodeHTML(L) {
+    var st = S().settings, k = pays(); if (!k || L.def || N.isChild() || st.method !== "MWL" || st.methodeVue === k) return "";
+    return '<div class="card" id="methP"><strong>Une autre méthode est plus suivie ici</strong><p>' + esc(N.P.METHODS[k].name) + '</p><p class="muted small">Compare avec l\'horaire de ta mosquée, puis choisis.</p><div class="row between"><button class="btn" data-meth="' + k + '">L\'utiliser</button><button class="lnk" data-meth="">Garder la mienne</button></div></div>';
+  }
+  function methodeBind(r) {
+    $$("[data-meth]", r).forEach(function (b) { b.onclick = function () {
+      var st = S().settings; st.methodeVue = pays(); if (b.dataset.meth) st.method = b.dataset.meth;
+      N.save(); N.refaire(); if (b.dataset.meth) N.toast("Méthode enregistrée.");
+    }; });
+  }
+
+  return { ecran: ecran, methodeHTML: methodeHTML, methodeBind: methodeBind, carte: carte, accueil: accueil, page: page, bind: bind, prevision: prevision, enVue: enVue, ecart: ecart, soleilHTML: soleilHTML, boussole: boussole, etatHTML: etatHTML, etatBind: etatBind };
 };
 
 (function (L) { Object.keys(L).forEach(function (k) { Object.assign(window.NurDurer.TEXTES[k] = window.NurDurer.TEXTES[k] || {}, L[k]); }); })({
@@ -161,7 +197,14 @@ window.NurVeille = function (N) {
   "Passer à un profil adulte": "Switch to an adult profile",
   "Autre devise": "Other currency",
   "Nom ou symbole de ta devise": "Name or symbol of your currency",
-  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "Conversion at the parity in force in {0}: {1} € = {2} FCFA."
+  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "Conversion at the parity in force in {0}: {1} € = {2} FCFA.",
+  "Maroc, ministère des Habous (Fajr 19°, Ichâ' 17°)": "Morocco, Ministry of Habous (Fajr 19°, ʿIshāʾ 17°)",
+  "Garder l'écran allumé": "Keep the screen on",
+  "Pendant la lecture, le dhikr et la prière guidée.": "While reading, during dhikr and guided prayer.",
+  "Une autre méthode est plus suivie ici": "Another method is more widely used here",
+  "Compare avec l'horaire de ta mosquée, puis choisis.": "Compare with your mosque's timetable, then choose.",
+  "L'utiliser": "Use it",
+  "Garder la mienne": "Keep mine"
  },
  "zh": {
   "Début du mois :": "开始于：",
@@ -212,7 +255,14 @@ window.NurVeille = function (N) {
   "Passer à un profil adulte": "切换为成人资料",
   "Autre devise": "其他货币",
   "Nom ou symbole de ta devise": "你的货币名称或符号",
-  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "按 {0} 年有效的固定汇率换算：{1} € = {2} FCFA。"
+  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "按 {0} 年有效的固定汇率换算：{1} € = {2} FCFA。",
+  "Maroc, ministère des Habous (Fajr 19°, Ichâ' 17°)": "摩洛哥宗教基金事务部（晨礼 19°，宵礼 17°）",
+  "Garder l'écran allumé": "保持屏幕常亮",
+  "Pendant la lecture, le dhikr et la prière guidée.": "在诵读、记主和礼拜引导期间。",
+  "Une autre méthode est plus suivie ici": "此地更常用另一种计算方法",
+  "Compare avec l'horaire de ta mosquée, puis choisis.": "请与你所在清真寺的时刻表对照后再选择。",
+  "L'utiliser": "使用",
+  "Garder la mienne": "保留当前方法"
  },
  "ar": {
   "Début du mois :": "بداية شهر",
@@ -263,6 +313,13 @@ window.NurVeille = function (N) {
   "Passer à un profil adulte": "الانتقال إلى ملف بالغ",
   "Autre devise": "عملة أخرى",
   "Nom ou symbole de ta devise": "اسم عملتك أو رمزها",
-  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "التحويل بسعر التعادل المعمول به في {0}: {1} € = {2} FCFA."
+  "Conversion à la parité en vigueur en {0} : {1} € = {2} FCFA.": "التحويل بسعر التعادل المعمول به في {0}: {1} € = {2} FCFA.",
+  "Maroc, ministère des Habous (Fajr 19°, Ichâ' 17°)": "المغرب، وزارة الأوقاف (الفجر 19°، العشاء 17°)",
+  "Garder l'écran allumé": "إبقاء الشاشة مضاءة",
+  "Pendant la lecture, le dhikr et la prière guidée.": "أثناء القراءة والذكر والصلاة الموجَّهة.",
+  "Une autre méthode est plus suivie ici": "هنا طريقة أخرى أكثر اتباعًا",
+  "Compare avec l'horaire de ta mosquée, puis choisis.": "قارن بمواقيت مسجدك ثم اختر.",
+  "L'utiliser": "استخدامها",
+  "Garder la mienne": "الإبقاء على طريقتي"
  }
 });

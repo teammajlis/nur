@@ -21,13 +21,15 @@
   var fixHour = function (a) { return fix(a, 24); };
 
   /* Méthodes de calcul : angles du soleil sous l'horizon (Fajr, Ichâ').
-   * ishaMin : si défini, Ichâ' = Maghrib + ishaMin minutes. */
+   * ishaMin : si défini, Ichâ' = Maghrib + ishaMin minutes.
+   * plus (v2.24.7) : minutes ajoutées au Dhuhr et au Maghrib. L'horaire publié au Maroc les place cinq minutes après le calcul
+   * (relevé sur Casablanca et Marrakech en décembre 2026, à une minute près). */
   var METHODS = {
     MWL:    { name: "Ligue islamique mondiale (Fajr 18°, Ichâ' 17°)", fajr: 18, isha: 17 },
     UOIF:   { name: "UOIF / France (Fajr 12°, Ichâ' 12°)", fajr: 12, isha: 12 },
     EGYPT:  { name: "Autorité égyptienne (Fajr 19,5°, Ichâ' 17,5°)", fajr: 19.5, isha: 17.5 },
     MAKKAH: { name: "Oumm al-Qourâ, La Mecque (Fajr 18,5°, Ichâ' 90 min après le Maghrib)", fajr: 18.5, ishaMin: 90 },
-    MAROC:  { name: "Maroc (Fajr 19°, Ichâ' 17°) — à confirmer", fajr: 19, isha: 17 },
+    MAROC:  { name: "Maroc, ministère des Habous (Fajr 19°, Ichâ' 17°)", fajr: 19, isha: 17, plus: 5 },
     ISNA:   { name: "ISNA (Fajr 15°, Ichâ' 15°)", fajr: 15, isha: 15 },
     KARACHI:{ name: "Karachi (Fajr 18°, Ichâ' 18°)", fajr: 18, isha: 18 },
     CUSTOM: { name: "Personnalisée", fajr: 18, isha: 17 }
@@ -126,6 +128,7 @@
     var m = METHODS[settings.method] || METHODS.MWL;
     var p = { fajr: m.fajr, isha: m.isha, ishaMin: m.ishaMin, asrFactor: 1, dhuhrMin: settings.dhuhrMin || 0, elevation: settings.elevation || 0 };
     if (settings.method === "CUSTOM") { p.fajr = settings.customFajr; p.isha = settings.customIsha; p.ishaMin = null; }
+    else if (m.plus) { p.dhuhrMin += m.plus; p.maghribMin = m.plus; }
     return p;
   }
 
