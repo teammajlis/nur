@@ -36,7 +36,7 @@ shell.forEach((f, i) => { need(f, "sw.js"); if (shell.indexOf(f) !== i) bad("En 
 const sums = [...block(/const SUMS = \{([\s\S]*?)\};/, "SUMS").matchAll(/"([^"]+)":\s*"([0-9a-f]+)"/g)];
 if (!sums.length) bad("La liste SUMS de sw.js est vide");
 /* Fichiers de langue et numérotation de Ḥafṣ : chargés à la demande, donc hors de SHELL (LANGF dans sw.js) */
-["en", "zh", "ar"].forEach((l) => need("i18n-" + l + ".json", "app.js"));
+["en", "zh", "ar", "ar-f"].forEach((l) => need("i18n-" + l + ".json", "app.js"));
 ["traduction-en.json", "traduction-zh.json", "tafsir-ar.json", "hafs.json"].forEach((f) => need(f, "app.js"));
 for (const [, f, want] of sums) {
   if (!files.has(f)) { bad("Fichier manquant : " + f + " (cité par SUMS dans sw.js)"); continue; }
