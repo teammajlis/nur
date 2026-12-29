@@ -148,5 +148,26 @@
     return { bearing: bearing, distanceKm: dist };
   }
 
-  return { METHODS: METHODS, compute: compute, timesUTC: timesUTC, toTimestamps: toTimestamps, paramsFrom: paramsFrom, qibla: qibla, julian: julian, sunPosition: sunPosition };
+  /* v2.24.0 : une boussole de téléphone indique le nord magnétique, la qibla se compte depuis le nord vrai. L'écart (la déclinaison) dépasse 15° à La Réunion,
+     à Madagascar ou à Montréal. Modèle magnétique mondial WMM 2025 (NOAA et British Geological Survey, domaine public) : coefficients g, h et leur variation annuelle.
+     Un nouveau modèle paraît tous les cinq ans ; au-delà de 2035 la variation n'est plus prolongée. */
+  var WMM = [-29351.8,0,12,0,-1410.8,4545.4,9.7,-21.5,-2556.6,0,-11.6,0,2951.1,-3133.6,-5.2,-27.7,1649.3,-815.1,-8,-12.1,1361,0,-1.3,0,-2404.1,-56.6,-4.2,4,1243.8,237.5,.4,-.3,453.6,-549.5,-15.6,-4.1,895,0,-1.6,0,799.5,278.6,-2.4,-1.1,55.7,-133.9,-6,4.1,-281.1,212,5.6,1.6,12.1,-375.6,-7,-4.4,-233.2,0,.6,0,368.9,45.4,1.4,-.5,187.2,220.2,0,2.2,-138.7,-122.9,.6,.4,-142,43,2.2,1.7,20.9,106.1,.9,1.9,64.4,0,-.2,0,63.8,-18.4,-.4,.3,76.9,16.8,.9,-1.6,-115.7,48.8,1.2,-.4,-40.9,-59.8,-.9,.9,14.9,10.9,.3,.7,-60.7,72.7,.9,.9,79.5,0,-0,0,-77,-48.9,-.1,.6,-8.8,-14.4,-.1,.5,59.3,-1,.5,-.8,15.8,23.4,-.1,0,2.5,-7.4,-.8,-1,-11.1,-25.1,-.8,.6,14.2,-2.3,.8,-.2,23.2,0,-.1,0,10.8,7.1,.2,-.2,-17.5,-12.6,0,.5,2,11.4,.5,-.4,-21.7,-9.7,-.1,.4,16.9,12.7,.3,-.5,15,.7,.2,-.6,-16.8,-5.2,-0,.3,.9,3.9,.2,.2,4.6,0,-0,0,7.8,-24.8,-.1,-.3,3,12.2,.1,.3,-.2,8.3,.3,-.3,-2.5,-3.3,-.3,.3,-13.1,-5.2,0,.2,2.4,7.2,.3,-.1,8.6,-.6,-.1,-.2,-8.7,.8,.1,.4,-12.9,10,-.1,.1,-1.3,0,.1,0,-6.4,3.3,0,0,.2,0,.1,-0,2,2.4,.1,-.2,-1,5.3,-0,.1,-.6,-9.1,-.3,-.1,-.9,.4,0,.1,1.5,-4.2,-.1,0,.9,-3.8,-.1,-.1,-2.7,.9,-0,.2,-3.9,-9.1,-0,-0,2.9,0,0,0,-1.5,0,-0,-0,-2.5,2.9,0,.1,2.4,-.6,0,-0,-.6,.2,0,.1,-.1,.5,-.1,-0,-.6,-.3,0,-0,-.1,-1.2,-0,.1,1.1,-1.7,-.1,-0,-1,-2.9,-.1,0,-.2,-1.8,-.1,0,2.6,-2.3,-.1,0,-2,0,0,0,-.2,-1.3,0,-0,.3,.7,-0,0,1.2,1,-0,-.1,-1.3,-1.4,-0,.1,.6,-0,-0,-0,.6,.6,.1,-0,.5,-.1,-0,-0,-.1,.8,0,0,-.4,.1,0,-0,-.2,-1,-.1,-0,-1.3,.1,-0,0,-.7,.2,-.1,-.1];
+  function declinaison(lat, lng, t) {
+    var an = Math.min(2035, Math.max(2020, 1970 + (t === undefined ? Date.now() : t) / 31556952e3)) - 2025;
+    var a = 6378.137, e2 = 0.00669437999014, f = Math.max(-89.9, Math.min(89.9, lat)) * D2R, l = lng * D2R;
+    var N = a / Math.sqrt(1 - e2 * Math.sin(f) * Math.sin(f)), px = N * Math.cos(f), pz = N * (1 - e2) * Math.sin(f), r = Math.sqrt(px * px + pz * pz), g = Math.asin(pz / r); // latitude géocentrique
+    var s = Math.sin(g), c = Math.cos(g), P = [[1]], dP = [[0]], X = 0, Y = 0, Z = 0, i = 0, n, m;
+    for (n = 1; n <= 12; n++) {
+      P[n] = []; dP[n] = [];
+      for (m = 0; m <= n; m++) { // fonctions de Legendre (quasi-normalisation de Schmidt) et dérivées selon la latitude
+        if (m === n) { var k = n === 1 ? 1 : Math.sqrt((2 * n - 1) / (2 * n)); P[n][m] = k * c * P[n - 1][m - 1]; dP[n][m] = k * (c * dP[n - 1][m - 1] - s * P[n - 1][m - 1]); }
+        else { var q = Math.sqrt(n * n - m * m), u = (2 * n - 1) / q, w = n - 1 > m ? Math.sqrt((n - 1) * (n - 1) - m * m) / q : 0; P[n][m] = u * s * P[n - 1][m] - (w ? w * P[n - 2][m] : 0); dP[n][m] = u * (s * dP[n - 1][m] + c * P[n - 1][m]) - (w ? w * dP[n - 2][m] : 0); }
+        var G = WMM[i] + an * WMM[i + 2], H = WMM[i + 1] + an * WMM[i + 3], R = Math.pow(6371.2 / r, n + 2), C = Math.cos(m * l), S = Math.sin(m * l); i += 4;
+        X -= R * (G * C + H * S) * dP[n][m]; Y += R * m * (G * S - H * C) * P[n][m] / c; Z -= R * (n + 1) * (G * C + H * S) * P[n][m];
+      }
+    }
+    return Math.atan2(Y, X * Math.cos(g - f) - Z * Math.sin(g - f)) * R2D;
+  }
+
+  return { METHODS: METHODS, compute: compute, timesUTC: timesUTC, toTimestamps: toTimestamps, paramsFrom: paramsFrom, qibla: qibla, declinaison: declinaison, julian: julian, sunPosition: sunPosition };
 });

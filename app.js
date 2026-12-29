@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.23.0";
+  var VERSION = "2.24.0";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -32,8 +32,10 @@
   var MAXP = 5;
   function loadStore() {
     var st = null, old = null;
-    try { st = JSON.parse(localStorage.getItem(KEY2)); } catch (e) { st = null; }
+    var brut = null; try { brut = localStorage.getItem(KEY2); st = JSON.parse(brut); } catch (e) { st = null; }
     if (st && st.profiles && st.data) return st;
+    /* v2.24.0 : des données illisibles ne sont plus écrasées par le premier enregistrement ; elles restent à côté, telles quelles */
+    if (brut) try { if (!localStorage.getItem(KEY2 + ":illisible")) localStorage.setItem(KEY2 + ":illisible", brut); } catch (e3) {}
     try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e2) { old = null; }
     if (old) {
       var d = merge(DEF(), old), pin = d.settings.pin || null; d.settings.pin = null;
@@ -263,12 +265,12 @@
   }
 
   /* ------------------------------------------------------------ données du Coran */
-  var Q = null, OPT = null, CHEMIN = null, PROFILS = null;
+  var Q = null, OPT = null, CHEMIN = null, PROFILS = null, OPTX = false; // OPTX : un fichier a manqué (réseau coupé), on le redemandera
   function loadOpt() {
-    if (OPT) return Promise.resolve(OPT);
+    if (OPT && !OPTX) return Promise.resolve(OPT);
     function get(f) { return fetch(f).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }); }
     return Promise.all([get("phonetique.json"), get(TRF()), Promise.resolve(null), get("parcours.json"), get("quotidien.json"), get("config.json"), get("chemin.json")]).then(function (a) {
-      OPT = { phon: a[0], fr: a[1], audio: a[2], parcours: a[3], quot: a[4], conf: a[5] || {}, chemin: a[6] }; CHEMIN.init(); return OPT;
+      OPTX = a.some(function (x, i) { return !x && i !== 2; }); OPT = { phon: a[0], fr: a[1], audio: a[2], parcours: a[3], quot: a[4], conf: a[5] || {}, chemin: a[6] }; CHEMIN.init(); return OPT;
     });
   }
   /* Nom de sourate écrit avec les conventions de la phonétique (â, î, oû, ou, ch, dj, ʿ). */
@@ -288,18 +290,21 @@
   }
 
   /* ------------------------------------------------------------ dates, lieu, prières */
-  var CITIES = [
-    ["Paris", 48.8566, 2.3522, "Europe/Paris"], ["Marseille", 43.2965, 5.3698, "Europe/Paris"], ["Lyon", 45.764, 4.8357, "Europe/Paris"],
-    ["Nantes", 47.2184, -1.5536, "Europe/Paris"], ["Lille", 50.6292, 3.0573, "Europe/Paris"], ["Bordeaux", 44.8378, -0.5792, "Europe/Paris"],
-    ["Toulouse", 43.6047, 1.4442, "Europe/Paris"], ["Strasbourg", 48.5734, 7.7521, "Europe/Paris"], ["Bruxelles", 50.8503, 4.3517, "Europe/Brussels"],
-    ["Dakar", 14.7167, -17.4677, "Africa/Dakar"], ["Abidjan", 5.36, -4.0083, "Africa/Abidjan"], ["Bamako", 12.6392, -8.0029, "Africa/Bamako"],
-    ["Conakry", 9.6412, -13.5784, "Africa/Conakry"], ["Nouakchott", 18.0735, -15.9582, "Africa/Nouakchott"], ["Niamey", 13.5117, 2.1251, "Africa/Niamey"],
-    ["Ouagadougou", 12.3714, -1.5197, "Africa/Ouagadougou"], ["Lomé", 6.1725, 1.2314, "Africa/Lome"], ["Cotonou", 6.3703, 2.3912, "Africa/Porto-Novo"],
-    ["Libreville", 0.4162, 9.4673, "Africa/Libreville"], ["Douala", 4.0511, 9.7679, "Africa/Douala"], ["Casablanca", 33.5731, -7.5898, "Africa/Casablanca"],
-    ["Rabat", 34.0209, -6.8416, "Africa/Casablanca"], ["Alger", 36.7538, 3.0588, "Africa/Algiers"], ["Tunis", 36.8065, 10.1815, "Africa/Tunis"],
-    ["Mamoudzou (Mayotte)", -12.7809, 45.2279, "Indian/Mayotte"], ["Moroni (Comores)", -11.7022, 43.2551, "Indian/Comoro"],
-    ["Saint-Denis (La Réunion)", -20.8789, 55.4481, "Indian/Reunion"], ["Antananarivo", -18.8792, 47.5079, "Indian/Antananarivo"], ["Montréal", 45.5017, -73.5673, "America/Toronto"]
-  ];
+  /* v2.24.0 : plus de cent villes, classées par région puis par nom, pour choisir son lieu sans réseau ni GPS */
+  var CITIES = (function () {
+    return [
+      ["France", "Europe/Paris", "Paris 48.8566 2.3522|Bordeaux 44.8378 -0.5792|Grenoble 45.1885 5.7245|Lille 50.6292 3.0573|Lyon 45.764 4.8357|Marseille 43.2965 5.3698|Montpellier 43.6108 3.8767|Mulhouse 47.7508 7.3359|Nantes 47.2184 -1.5536|Nice 43.7102 7.262|Orléans 47.9029 1.9093|Rennes 48.1173 -1.6778|Rouen 49.4432 1.0993|Saint-Étienne 45.4397 4.3872|Strasbourg 48.5734 7.7521|Toulouse 43.6047 1.4442"],
+      ["Outre-mer", "", "Cayenne 4.9224 -52.3135 America/Cayenne|Fort-de-France 14.6161 -61.0588 America/Martinique|Mamoudzou (Mayotte) -12.7809 45.2279 Indian/Mayotte|Nouméa -22.2758 166.458 Pacific/Noumea|Papeete -17.5516 -149.5585 Pacific/Tahiti|Pointe-à-Pitre 16.2411 -61.5331 America/Guadeloupe|Saint-Denis (La Réunion) -20.8789 55.4481 Indian/Reunion"],
+      ["Europe", "", "Amsterdam 52.3676 4.9041 Europe/Amsterdam|Barcelone 41.3874 2.1686 Europe/Madrid|Berlin 52.52 13.405 Europe/Berlin|Birmingham 52.4862 -1.8904 Europe/London|Bruxelles 50.8503 4.3517 Europe/Brussels|Cologne 50.9375 6.9603 Europe/Berlin|Copenhague 55.6761 12.5683 Europe/Copenhagen|Genève 46.2044 6.1432 Europe/Zurich|Istanbul 41.0082 28.9784 Europe/Istanbul|Liège 50.6326 5.5797 Europe/Brussels|Lisbonne 38.7223 -9.1393 Europe/Lisbon|Londres 51.5072 -0.1276 Europe/London|Luxembourg 49.6116 6.1319 Europe/Luxembourg|Madrid 40.4168 -3.7038 Europe/Madrid|Milan 45.4642 9.19 Europe/Rome|Moscou 55.7558 37.6173 Europe/Moscow|Rome 41.9028 12.4964 Europe/Rome|Sarajevo 43.8563 18.4131 Europe/Sarajevo|Stockholm 59.3293 18.0686 Europe/Stockholm|Vienne 48.2082 16.3738 Europe/Vienna|Zurich 47.3769 8.5417 Europe/Zurich"],
+      ["Afrique du Nord", "", "Agadir 30.4278 -9.5981 Africa/Casablanca|Alger 36.7538 3.0588 Africa/Algiers|Casablanca 33.5731 -7.5898 Africa/Casablanca|Constantine 36.365 6.6147 Africa/Algiers|Fès 34.0181 -5.0078 Africa/Casablanca|Le Caire 30.0444 31.2357 Africa/Cairo|Marrakech 31.6295 -7.9811 Africa/Casablanca|Nouakchott 18.0735 -15.9582 Africa/Nouakchott|Oran 35.6971 -0.6308 Africa/Algiers|Rabat 34.0209 -6.8416 Africa/Casablanca|Sfax 34.7406 10.7603 Africa/Tunis|Tanger 35.7595 -5.834 Africa/Casablanca|Tripoli 32.8872 13.1913 Africa/Tripoli|Tunis 36.8065 10.1815 Africa/Tunis"],
+      ["Afrique et océan Indien", "", "Abidjan 5.36 -4.0083 Africa/Abidjan|Accra 5.6037 -0.187 Africa/Accra|Antananarivo -18.8792 47.5079 Indian/Antananarivo|Bamako 12.6392 -8.0029 Africa/Bamako|Bangui 4.3947 18.5582 Africa/Bangui|Banjul 13.4549 -16.579 Africa/Banjul|Bissau 11.8817 -15.6178 Africa/Bissau|Bouaké 7.6906 -5.0304 Africa/Abidjan|Brazzaville -4.2634 15.2429 Africa/Brazzaville|Conakry 9.6412 -13.5784 Africa/Conakry|Cotonou 6.3703 2.3912 Africa/Porto-Novo|Dakar 14.7167 -17.4677 Africa/Dakar|Djibouti 11.5721 43.1456 Africa/Djibouti|Douala 4.0511 9.7679 Africa/Douala|Freetown 8.4657 -13.2317 Africa/Freetown|Johannesburg -26.2041 28.0473 Africa/Johannesburg|Kano 12.0022 8.592 Africa/Lagos|Khartoum 15.5007 32.5599 Africa/Khartoum|Kinshasa -4.4419 15.2663 Africa/Kinshasa|Lagos 6.5244 3.3792 Africa/Lagos|Libreville 0.4162 9.4673 Africa/Libreville|Lomé 6.1725 1.2314 Africa/Lome|Moroni (Comores) -11.7022 43.2551 Indian/Comoro|Ndjamena 12.1348 15.0557 Africa/Ndjamena|Niamey 13.5117 2.1251 Africa/Niamey|Ouagadougou 12.3714 -1.5197 Africa/Ouagadougou|Port-Louis -20.1609 57.5012 Indian/Mauritius|Touba 14.8667 -15.8833 Africa/Dakar|Yaoundé 3.848 11.5021 Africa/Douala"],
+      ["Moyen-Orient et Asie", "", "Amman 31.9539 35.9106 Asia/Amman|Bagdad 33.3152 44.3661 Asia/Baghdad|Beyrouth 33.8938 35.5018 Asia/Beirut|Damas 33.5138 36.2765 Asia/Damascus|Dacca 23.8103 90.4125 Asia/Dhaka|Doha 25.2854 51.531 Asia/Qatar|Dubaï 25.2048 55.2708 Asia/Dubai|Jakarta -6.2088 106.8456 Asia/Jakarta|Jérusalem 31.7683 35.2137 Asia/Jerusalem|Karachi 24.8607 67.0011 Asia/Karachi|Koweït 29.3759 47.9774 Asia/Kuwait|Kuala Lumpur 3.139 101.6869 Asia/Kuala_Lumpur|La Mecque 21.4225 39.8262 Asia/Riyadh|Médine 24.4672 39.6112 Asia/Riyadh|Pékin 39.9042 116.4074 Asia/Shanghai|Riyad 24.7136 46.6753 Asia/Riyadh|Singapour 1.3521 103.8198 Asia/Singapore"],
+      ["Amérique et Océanie", "", "Chicago 41.8781 -87.6298 America/Chicago|Los Angeles 34.0522 -118.2437 America/Los_Angeles|Montréal 45.5017 -73.5673 America/Toronto|New York 40.7128 -74.006 America/New_York|Ottawa 45.4215 -75.6972 America/Toronto|Québec 46.8139 -71.208 America/Toronto|Sydney -33.8688 151.2093 Australia/Sydney|Toronto 43.6532 -79.3832 America/Toronto"]
+    ].reduce(function (T, g) {
+      return T.concat(g[2].split("|").map(function (s) { var m = /^(.+?) (-?[\d.]+) (-?[\d.]+)(?: (\S+))?$/.exec(s); return [m[1], +m[2], +m[3], m[4] || g[1], g[0]]; }));
+    }, []);
+  })();
+  function optVilles() { var g = ""; return CITIES.map(function (c, i) { var h = c[4] !== g ? (g ? "</optgroup>" : "") + '<optgroup label="' + esc(tr(g = c[4])) + '">' : ""; return h + '<option value="' + i + '">' + esc(c[0]) + "</option>"; }).join("") + "</optgroup>"; }
   /* v2.19.2 : un fuseau que l'appareil ne connaît pas (téléphone ancien, nom récent) rendait tous les écrans d'horaires inutilisables */
   var TZOK = {}, TZALT = { "Europe/Kyiv": "Europe/Kiev", "America/Nuuk": "America/Godthab", "America/Ciudad_Juarez": "America/Ojinaga", "Asia/Qostanay": "Asia/Almaty", "Pacific/Kanton": "Pacific/Enderbury" };
   function tzOk(z) { if (TZOK[z] === undefined) { try { new Intl.DateTimeFormat("fr", { timeZone: z }); TZOK[z] = !!z; } catch (e) { TZOK[z] = false; } } return TZOK[z]; }
@@ -416,7 +421,7 @@
   function speak(text, lang, rate) {
     if (!window.speechSynthesis) { toast("La lecture à voix haute n'est pas disponible sur cet appareil."); return false; }
     var v = pickVoice(lang);
-    if (!v && lang.indexOf("ar") === 0) { toast("Aucune voix arabe sur cet appareil : ajoutez-la dans les réglages de synthèse vocale du téléphone ou de l'ordinateur."); return false; }
+    if (!v && lang.indexOf("ar") === 0) { toast("Aucune voix arabe sur cet appareil : ajoute-la dans les réglages de synthèse vocale du téléphone ou de l'ordinateur."); return false; }
     speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text); u.lang = v ? v.lang : lang; if (v) u.voice = v; u.rate = rate || .9;
     speechSynthesis.speak(u); return true;
@@ -705,8 +710,8 @@
 
   /* ---------------------------------------------------------------- jeûne */
   function hNum(o) { return hegDe(Date.UTC(o.y, o.m - 1, o.d + (S.settings.hijriOffset || 0), 12)); }
-  /* v2.20.1 : jours où aucun jeûne recommandé n'est proposé. Ramaḍân (déjà obligatoire), les deux Aïds, le 2 chawwâl (l'Aïd peut tomber un jour plus tard selon le croissant)
-     les 11, 12 et 13 dhoû l-ḥidjdja (tachrîq) et la fin de chaʿbân (Bukhârî 1914 : ni un ni deux jours avant le Ramaḍân ; dès le 28, le mois pouvant compter 29 jours). Toute proposition de jeûne passe par ce filtre. */
+  /* v2.20.1 : jours où aucun jeûne recommandé n'est proposé. Ramadân (déjà obligatoire), les deux Aïds, le 2 chawwâl (l'Aïd peut tomber un jour plus tard selon le croissant)
+     les 11, 12 et 13 dhoû l-ḥidjdja (tachrîq) et la fin de chaʿbân (Bukhârî 1914 : ni un ni deux jours avant le Ramadân ; dès le 28, le mois pouvant compter 29 jours). Toute proposition de jeûne passe par ce filtre. */
   function jeuneLibre(h) { return h.m !== 9 && !(h.m === 8 && h.d >= 28) && !(h.m === 10 && h.d <= 2) && !(h.m === 12 && h.d >= 10 && h.d <= 13); }
   function nextHijri(test, max) {
     var L = loc(), b = ymd(Date.now(), L.tz);
@@ -722,11 +727,11 @@
     var L = loc(), b = ymd(Date.now(), L.tz), T = timesFor(L, b), h = hNum(b), ram = h.m === 9, yk = String(h.y), R = S.jeune.r[yk] = S.jeune.r[yk] || {};
     var nR = 0; Object.keys(R).forEach(function (k) { if (R[k]) nR++; });
     var html = '<h2>Le jeûne</h2>' + ECOLE() + '<p>' + esc(J.intro) + '</p>' +
-      '<div class="card"><h3>Aujourd\'hui</h3><div class="rk"><b>' + fmtT(T.fajr, L.tz) + '</b><span>Fin du souḥoûr (heure du Fadjr)</span></div><div class="rk"><b>' + fmtT(T.maghrib, L.tz) + '</b><span>Ifṭâr (heure du Maghrib)</span></div><p class="muted small">' + esc(L.name) + '</p></div>';
-    if (ram) html += '<div class="card"><div class="row between"><h3>Ramaḍân ' + h.y + '</h3><span class="pill">' + nR + ' jours jeûnés</span></div><div class="jgrid">' +
+      '<div class="card"><h3>Aujourd\'hui</h3><div class="rk"><b>' + fmtT(T.fajr, L.tz) + '</b><span>Fin du souḥoûr (heure du Fajr)</span></div><div class="rk"><b>' + fmtT(T.maghrib, L.tz) + '</b><span>Ifṭâr (heure du Maghrib)</span></div><p class="muted small">' + esc(L.name) + '</p></div>';
+    if (ram) html += '<div class="card"><div class="row between"><h3>Ramadân ' + h.y + '</h3><span class="pill">' + nR + ' jours jeûnés</span></div><div class="jgrid">' +
       (function () { var o = ""; for (var d = 1; d <= 30; d++) o += '<button class="jd' + (R[d] ? " on" : "") + (d === h.d ? " today" : "") + '" data-jd="' + d + '" aria-pressed="' + !!R[d] + '">' + d + '</button>'; return o; })() + '</div><p class="muted small">Touche un jour pour le marquer comme jeûné.</p></div>';
-    else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramaḍân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
-    html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramaḍân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramaḍân suivant.</p></div>' +
+    else { var nx = nextHijri(function (x) { return x.m === 9 && x.d === 1; }, 400); html += '<div class="callout"><span>Prochain Ramadân :</span> <span data-noi18n>' + esc(dLabel(nx)) + '</span>' + (nx ? ' <span>(dans ' + nx.i + ' jours).</span>' : '') + '</div>'; }
+    html += '<div class="card"><h3>Jours à rattraper</h3><div class="row"><button class="btn alt" id="qm" aria-label="Retirer un jour">−</button><span class="pill big">' + (S.jeune.qada || 0) + '</span><button class="btn alt" id="qp" aria-label="Ajouter un jour">+</button></div><p class="muted small">Jours de Ramadân non jeûnés (maladie, voyage, règles…) à rattraper avant le Ramadân suivant.</p></div>' +
       '<h3>Les règles du jeûne</h3>' + J.regles.map(function (x) { return '<details class="card"><summary><strong>' + esc(x[0]) + '</strong></summary><p>' + esc(x[1]) + '</p></details>'; }).join("") +
       '<h3>À la rupture du jeûne</h3>' + formule(J.iftar[0], J.iftar[1], J.iftar[2], J.iftar[3]);
     var lun = nextHijri(function (x, o) { var wd = new Date(Date.UTC(o.y, o.m - 1, o.d)).getUTCDay(); return (wd === 1 || wd === 4) && jeuneLibre(x); }, 50),
@@ -1221,7 +1226,7 @@
       else if (iosWeb() && !TF.old && !kidP && (STORE.installSnooze || 0) < Date.now()) html += '<a class="callout warn plain-link" id="iosDef" href="#/transfert">Protège ta progression : installe NÛR sur l\'écran d\'accueil.</a>';
       if (st.lookNote) html += '<div class="card gold" id="lookN"><strong>NÛR change de visage</strong><p>Tes lectures, tes étapes et tes prières cochées sont intactes. L\'onglet « Plus » s\'appelle maintenant « Tout NÛR ».</p><div class="row between"><button class="btn" id="lookOk">Compris</button><button class="lnk" id="lookClair">Revenir au thème clair</button></div></div>';
       html += '<div class="cadran">' + cadranHTML(CAD.w || Math.min(innerWidth, 480), CAD.h || 320) + '</div>' +
-        '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp" aria-label="Prières cochées aujourd\'hui">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
+        '<div class="acces"><a href="#/priere">' + ic("mosque", 18) + '<span>Horaires</span></a><a href="#/qibla">' + ic("compass", 18) + '<span>Qibla</span></a>' + (track ? '<button type="button" id="phelp">' + ic("star", 18) + '<span id="npr">' + nPr() + ' / 5</span><span class="sr">Prières cochées aujourd\'hui</span></button>' : '') + '<a href="#/plus">' + ic("grid", 18) + '<span>Tout NÛR</span></a></div>';
       obj = '<div class="moment"><b>' + M[0] + '</b><span>' + (kidP ? MOMK[mo] : PROFILS.moment(mo, M[1])) + '</span><a class="lnk" href="' + M[2] + '">' + M[3] + '</a></div>';
       var A = activeSteps(), fp = firstPos(d), alldone = fp > A.length, SI = { verset: "doc", dhikr: "beads", hadith: "glossary", lecture: "quran" };
       var fo = A.filter(function (x) { return d.f[x[0]]; }).length, pc = Math.round(100 * fo / A.length);
@@ -1314,6 +1319,11 @@
   function hijriOf(o) {
     try { return hFmt(new Date(Date.UTC(o.y, o.m - 1, o.d, 12) + (S.settings.hijriOffset || 0) * 864e5)); } catch (e) { return ""; }
   }
+  /* v2.24.0 : le jour musulman commence au coucher du soleil ; après lui, la date du soir s'ajoute à celle du jour, comme sur l'accueil */
+  function soirH(o) {
+    var L = loc(), n = Date.now(), t = ymd(n, L.tz), m = timesFor(L, t).maghrib;
+    return dayKey(o) === dayKey(t) && m === m && n >= m ? '<div class="muted small"><span>Depuis le coucher du soleil :</span> <span data-noi18n>' + esc(hijriOf(addDays(o, 1))) + '</span></div>' : '';
+  }
   route(/^\/priere$/, function () {
     var st = stt(), L = loc(), base = ymd(Date.now(), L.tz), t0 = addDays(base, dayOffP), T = timesFor(L, t0), Tt = timesFor(L, base), np = nextPrayer();
     var dl = new Intl.DateTimeFormat(UIL(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(Date.UTC(t0.y, t0.m - 1, t0.d, 12)));
@@ -1321,7 +1331,7 @@
     var html = '<div class="hero heroP"><div><div class="hl">Prochaine prière</div><div class="hn">' + (np ? np.name : "—") + '</div><div class="hbig">' + (np ? fmtT(np.ts, np.tz) : "") + '</div></div>' +
       '<div class="hpr"><span class="hdans">' + (np ? dansT(np.ts) : "—") + '</span><a class="hchip" href="#/qibla">' + ic("compass", 18) + '<span>Direction de la qibla</span></a><a class="hchip" href="#/priere/reglages">' + ICO.gear + '<span>Réglages</span></a></div></div>' + chips3(Tt, L);
     if (L.def) html += '<div class="callout warn">Lieu par défaut. Pour des horaires exacts, indique ta position ou ta ville.</div>';
-    html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div></div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
+    html += '<div class="datenav"><button class="iconbtn" id="dm" aria-label="Jour précédent">‹</button><div><strong>' + esc(dl) + '</strong><div class="muted">' + esc(hijriOf(t0)) + '</div>' + soirH(t0) + '</div><button class="iconbtn" id="dp" aria-label="Jour suivant">›</button></div>';
     if (dayOffP < 0 && dayOffP >= -30 && (isChild() ? st.prayerTrack : !st.prayerOff)) html += '<p class="muted small">Tu as oublié de cocher une prière ce jour-là ? Coche-la ici. Ce suivi est entre toi et Dieu.</p>';
     html += '<div class="plist">' + ORDER.map(function (p) {
       var on = alertOn(p[0]), nx = dayOffP === 0 && np && np.k === p[0] && np.ts === T[p[0]];
@@ -1357,7 +1367,7 @@
           var dd = addDays(base, i), X = timesFor(L, dd);
           rows += '<tr' + (i === 0 ? ' class="today"' : "") + '><td>' + String(dd.d).padStart(2, "0") + '/' + String(dd.m).padStart(2, "0") + '</td>' + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].map(function (kk) { return '<td>' + fmtT(X[kk], L.tz) + '</td>'; }).join("") + '</tr>';
         }
-        $("#mt", r).innerHTML = '<table class="month"><thead><tr><th>Jour</th><th>Fajr</th><th>Chrq</th><th>Dhr</th><th>ʿAsr</th><th>Mgb</th><th>ʿIchâʾ</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        $("#mt", r).innerHTML = '<table class="month"><thead><tr><th>Jour</th><th>Fajr</th><th>Chrq</th><th>Dhr</th><th>ʿAsr</th><th>Mgb</th><th>ʿIshâʾ</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       if (SEG.priere === 2) mois();
       function onSeg(e) { if (e.detail.key === "priere" && e.detail.i === 2) { mois(); i18n($("#mt", r)); fitPage(); } }
@@ -1396,7 +1406,7 @@
     var st = stt(), L = loc();
     var html = '<div class="card soft"><strong>Tu as un doute sur les horaires ?</strong><p>Les horaires varient souvent d\'une mosquée à l\'autre, même dans une ville : chaque mosquée retient sa méthode de calcul et ses ajustements. NÛR calcule les horaires sur ton appareil, selon la méthode choisie ci-dessous et le ʿAsr malikite.</p><a href="#/reglages">Ajuster les minutes prière par prière ' + ICO.arrow + '</a></div>' +
       '<h3>Calcul des horaires de prière</h3><label class="f" for="meth">Méthode de calcul</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
-      '<label class="tcard"><span><b>Rappel du vendredi</b><small>Une heure avant le Dhouhr : Djoumouʿa, grand lavage, sourate Al-Kahf.</small></span><input type="checkbox" class="sw" id="rvend"' + (st.rappels.vendredi ? " checked" : "") + '></label>' +
+      '<label class="tcard"><span><b>Rappel du vendredi</b><small>Une heure avant le Dhuhr : Djoumouʿa, grand lavage, sourate Al-Kahf.</small></span><input type="checkbox" class="sw" id="rvend"' + (st.rappels.vendredi ? " checked" : "") + '></label>' +
       '<h3>Localisation</h3>' + lieuHTML() +
       '<h3>Ma mosquée sur Mawaqit</h3><div class="card"><p style="margin-top:0">Pour prier aux horaires exacts de ta mosquée, enregistre sa page Mawaqit : NÛR l\'ouvre en un geste. Les ajustements à la minute (« Tous les réglages ») alignent ensuite les horaires calculés sur ceux de la mosquée.</p>' +
       '<label class="f" for="mwq">Adresse de la page de la mosquée</label><input type="url" id="mwq" placeholder="https://mawaqit.net/fr/…" value="' + esc(st.mawaqit || "https://mawaqit.net/fr/") + '">' +
@@ -1426,17 +1436,18 @@
         '<p>Le soleil est couché. Repère le nord (étoile Polaire, plan ou boussole) : la qibla est à <b>' + b.toFixed(0) + '°</b> dans le sens des aiguilles d\'une montre depuis le nord.</p>') +
       '<p class="muted">Sur un plan orienté nord en haut, la qibla part de ta position vers ' + versC(b) + '.</p>' + qVilles() + '</div>';
     return { title: "Qibla", html: html, back: "#/priere", tab: "#/", bind: function (r) {
-      var rose = $("#rose", r), got = false;
+      var rose = $("#rose", r), got = false, dec = P.declinaison(L.lat, L.lng);
       function onOrient(e) {
         var h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
-        if (h == null) return; got = true;
+        if (h == null || e.webkitCompassAccuracy < 0) return; got = true;
+        h += dec; // du nord magnétique, que donne le téléphone, au nord vrai, d'où se compte la qibla
         rose.style.transform = "rotate(" + (-h) + "deg)";
         var off = ((b - h + 540) % 360) - 180;
         if (!$("#cs", r)) return; $("#cs", r).textContent = Math.abs(off) < 5 ? "Tu fais face à la qibla." : "Tourne de " + Math.abs(Math.round(off)) + "° vers la " + (off > 0 ? "droite" : "gauche") + ".";
       }
       function start() {
         window.addEventListener("deviceorientationabsolute", onOrient, true); window.addEventListener("deviceorientation", onOrient, true);
-        setTimeout(function () { if (!got && $("#cs", r)) $("#cs", r).textContent = "Aucune boussole détectée sur cet appareil (cas des ordinateurs) : utilisez la méthode du soleil ci-dessous, ou orientez le haut de l'écran vers le nord."; }, 3000);
+        setTimeout(function () { if (!got && $("#cs", r)) $("#cs", r).textContent = "Aucune boussole détectée sur cet appareil (cas des ordinateurs) : utilise la méthode du soleil ci-dessous, ou oriente le haut de l'écran vers le nord."; }, 3000);
       }
       $("#cb", r).onclick = function () {
         if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") DeviceOrientationEvent.requestPermission().then(function (st) { if (st === "granted") start(); else toast("Accès aux capteurs refusé."); }).catch(function () { toast("Capteur indisponible."); });
@@ -1506,8 +1517,8 @@
         (isChild() ? askPin("Code parental") : Promise.resolve(true)).then(function (ok) { if (!ok) return; S.khatm = { read: {}, since: null }; save(); toast("Progression remise à zéro."); closeSheet(); render(); });
       };
       var la = $("#lar", w), lp = $("#lph", w);
-      if (la) la.onchange = function () { if (!la.checked && lp && !lp.checked) { la.checked = true; return toast("Gardez au moins l'arabe ou la phonétique."); } Lr.ar = la.checked; save(); sheetDirty = true; };
-      if (lp) lp.onchange = function () { if (!lp.checked && la && !la.checked) { lp.checked = true; return toast("Gardez au moins l'arabe ou la phonétique."); } Lr.phon = lp.checked; save(); sheetDirty = true; };
+      if (la) la.onchange = function () { if (!la.checked && lp && !lp.checked) { la.checked = true; return toast("Garde au moins l'arabe ou la phonétique."); } Lr.ar = la.checked; save(); sheetDirty = true; };
+      if (lp) lp.onchange = function () { if (!lp.checked && la && !la.checked) { lp.checked = true; return toast("Garde au moins l'arabe ou la phonétique."); } Lr.phon = lp.checked; save(); sheetDirty = true; };
       var lf = $("#lfr", w); if (lf) lf.onchange = function () { Lr.fr = lf.checked; save(); sheetDirty = true; };
       $$("[data-rec]", w).forEach(function (b) { b.onclick = function () { S.settings.reciter = b.dataset.rec; save(); if (PL.q.length) plBar(); $(".msheet", w).lastChild.remove(); refresh(w); }; });
       $$("[data-fs]", w).forEach(function (b) { b.onclick = function () { S.settings.fs = +b.dataset.fs; save(); applyTheme(); $$("[data-fs]", w).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
@@ -1642,7 +1653,7 @@
       var html = CHEMIN.fil("#/apprendre") + '<div class="palsel" role="group" aria-label="Paliers">' + PL.map(function (p) { var on = pal && p.id === pal.id; return '<a class="chip' + (on ? " on" : "") + '" href="#/apprendre?p=' + p.id + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(p.nom) + '</a>'; }).join("") + '</div>' + (pal ? CHEMIN.cheminHTML(pal) : "") + (CHEMIN.pret() ? "" : '<div class="callout warn">Le parcours n\'a pas pu être chargé : une connexion est nécessaire au premier chargement.</div>');
       var lib = '<div class="ggrid">' + gi("#/alphabet", "glossary", "Alphabet et lecture") + gi("#/tajwid", "audio", "Tajwid") + gi("#/niveaux", "path", "Repères de mémorisation") + gi("#/revision", "refresh", "Révision du jour") +
         gi("#/guide", "drop", "Ablutions et prière") + gi("#/jeune", "moon", "Jeûne") + gi("#/zakat", "coin", "Zakât") + gi("#/glossaire", "book", "Glossaire") + gi("#/converti", "lantern", "Nouveau musulman") + gi("#/ecoles", "school", "Les 4 écoles") + gi("#/jeux", "path", "Jeux") + '</div>';
-      return { title: "Apprendre", html: segs("apprendre", [["Mon parcours", html], ["Bibliothèque", lib]]), tab: "#/apprendre" };
+      return { title: "Apprendre", html: segs("apprendre", [["Mon parcours", html], ["Bibliothèque", lib]]), tab: "#/apprendre", bind: CHEMIN.poseChemin };
     });
   });
   route(/^\/tajwid$/, function () {
@@ -1790,7 +1801,7 @@
       tafJour = choix ? "" : today();
       return loadTafM(t.f).then(function (M) {
         var html = choix ? '<p class="muted center tafq" data-noi18n>' + esc(tafQuand(t)) + '</p>' :
-          '<div class="datenav"><button class="iconbtn" id="tm" aria-label="Jour précédent">‹</button><div><strong data-noi18n>' + esc(maj1(jourFmt(o, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))) + '</strong><div class="muted" data-noi18n>' + esc(hijriOf(o)) + (t.h && t.x[4] !== "Ramadân" && LK() === "fr" ? ' · ' + esc(t.x[4]) : '') + '</div></div><button class="iconbtn" id="tp" aria-label="Jour suivant">›</button></div>';
+          '<div class="datenav"><button class="iconbtn" id="tm" aria-label="Jour précédent">‹</button><div><strong data-noi18n>' + esc(maj1(jourFmt(o, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))) + '</strong><div class="muted" data-noi18n>' + esc(hijriOf(o)) + (t.h && t.x[4] !== "Ramadân" && LK() === "fr" ? ' · ' + esc(t.x[4]) : '') + '</div>' + soirH(o) + '</div><button class="iconbtn" id="tp" aria-label="Jour suivant">›</button></div>';
         html += tafCorps(t, q, M[t.k]);
         if (autre) html += '<p class="center"><button class="lnk" id="talt">' + (autre.h ? "Revenir au sujet du calendrier musulman" : "Lire aussi le sujet du calendrier civil") + '</button></p>';
         html += '<p class="row between tafp">' + (!choix && tafOff ? '<button class="lnk" id="tj">Revenir à aujourd\'hui</button>' : '<span></span>') + '<a class="lnk" href="#/tafsir/sujets">Tous les sujets</a></p>';
@@ -2061,7 +2072,11 @@
       geoSearch(v).then(function (L2) {
         $("#gres", r).innerHTML = L2.length ? L2.map(function (l, i) { return '<li><a href="#" data-gi="' + i + '"><span class="nm">' + esc(l.name) + '<small>' + esc(l.tz) + '</small></span></a></li>'; }).join("") : '<li class="muted">Aucune ville trouvée.</li>';
         $$("[data-gi]", r).forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); st.autoLoc = false; set(L2[+a.dataset.gi]); }; });
-      }).catch(function () { $("#gres", r).innerHTML = '<li class="callout warn">Connexion nécessaire pour la recherche.</li>'; });
+      }).catch(function () { // sans réseau : les villes connues de l'application
+        var s0 = function (t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }, L3 = CITIES.filter(function (c) { return s0(c[0] + " " + tr(c[0])).indexOf(s0(v)) >= 0; });
+        $("#gres", r).innerHTML = L3.map(function (c, i) { return '<li><a href="#" data-gi="' + i + '"><span class="nm">' + esc(c[0]) + '<small data-noi18n>' + esc(c[3]) + '</small></span></a></li>'; }).join("") + '<li class="callout warn">Connexion nécessaire pour la recherche.</li>';
+        $$("[data-gi]", r).forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); var c = L3[+a.dataset.gi]; st.autoLoc = false; set({ name: c[0], lat: c[1], lng: c[2], tz: c[3] }); }; });
+      });
     }
     $("#gqb", r).onclick = search; $("#gq", r).onkeydown = function (e) { if (e.key === "Enter") search(); };
   }
@@ -2208,7 +2223,7 @@
   var DX = {};
   function loadDict() {
     var k = LK(); if (k === "fr") return Promise.resolve(); if (DX[k]) return dicoF();
-    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurProfils.TEXTES[k] || {}, j || {}); }).then(dicoF);
+    return fetch("i18n-" + k + ".json").then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j) DX[k] = Object.assign({}, (window.NurDurer && NurDurer.TEXTES[k]) || {}, NurProfils.TEXTES[k] || {}, j); }).then(dicoF); // un dictionnaire manqué est redemandé à l'écran suivant
   }
   /* v2.23 : en arabe, une femme ou une fille lit les verbes au féminin ; seules les phrases qui changent sont dans i18n-ar-f.json */
   function dicoF() {
@@ -2259,9 +2274,18 @@
     return /[A-Za-zÀ-ÿ]{2,}.*\s.*[A-Za-zÀ-ÿ]{2,}/.test(dt);
   }
   function inlineOnly2(e) { for (var c = e.firstElementChild; c; c = c.nextElementSibling) { if (!INL[c.tagName] || c.id || c.matches(SKIP)) return false; if (!inlineOnly2(c)) return false; } return true; }
+  /* v2.24.0 : espaces insécables devant ; : ! ? » et après « : un signe ne se retrouve plus seul en début de ligne quand le texte est agrandi */
+  function typo(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      var v = n.nodeValue; if (!/[;:!?»«·]/.test(v) || (n.parentNode.closest && n.parentNode.closest(".mushaf,.ar-line,script,style,textarea"))) continue;
+      var z = v.replace(/ (?=[;:!?»](?:[\s.,;:!?»)…]|$))/g, "\u00a0").replace(/« /g, "«\u00a0"); if (z !== v) n.nodeValue = z;
+    }
+  }
   function i18n(root) {
     if (!root) return;
-    var k = LK(); if (k === "fr" && !COL) { if (PROFILS.fem()) PROFILS.accords(root); return; }
+    var k = LK(); if (k === "fr" && !COL) { if (PROFILS.fem()) PROFILS.accords(root); typo(root); return; }
     var done = [];
     /* 1. phrases avec mise en forme : traduites d'un bloc */
     $$("p, li, dd, dt, td, th, h2, h3, h4, label, summary, blockquote, .callout, .sens, div.muted", root).forEach(function (e) {
@@ -2293,11 +2317,15 @@
   })();
   /* textes ajoutés après l'affichage (résultats, compteurs, boussole…) : traduits à la volée */
   var MO = null, MOO = { childList: true, subtree: true, characterData: true };
+  function frais(e) { if (!e) return; if (PROFILS.fem()) PROFILS.accords(e); typo(e); }
   function startMO() {
     if (MO || !window.MutationObserver) return;
     MO = new MutationObserver(function (ms) {
-      if (LK() === "fr" && !COL) return;
       var set = [];
+      if (LK() === "fr" && !COL) { // en français, seul ce qui vient d'arriver est relu
+        MO.disconnect(); try { ms.forEach(function (m) { if (m.type === "characterData") frais(m.target.parentNode); else m.addedNodes.forEach(function (x) { if (x.parentNode) frais(x.nodeType === 1 ? x : x.parentNode); }); }); } finally { MO.observe(document.body, MOO); }
+        return;
+      }
       ms.forEach(function (m) { var t = m.type === "characterData" ? m.target.parentNode : m.target; if (t && t.nodeType === 1 && set.indexOf(t) < 0) set.push(t); });
       MO.disconnect();
       try { set.forEach(function (e) { if (e.isConnected && !e.closest(".mushaf,.ar-line,.trfr")) i18n(e); }); } finally { MO.observe(document.body, MOO); }
@@ -2514,7 +2542,7 @@
             var s = q.byN[e.s];
             return '<li><div class="card"><div class="muted">' + esc(e.date) + ' — ' + esc(s ? s.fr : "") + ', verset ' + e.a + '</div><div>' + esc(e.text).replace(/\n/g, "<br>") + '</div><button class="btn danger" data-id="' + e.id + '" style="margin-top:.5rem">Supprimer</button></div></li>';
           }).join("") || '<li class="muted">Aucune entrée.</li>';
-          $$("button[data-id]", r).forEach(function (b) { b.onclick = function () { S.journal = S.journal.filter(function (x) { return String(x.id) !== b.dataset.id; }); save(); drawJ(); }; });
+          $$("button[data-id]", r).forEach(function (b) { b.onclick = async function () { if (!(await askOk("Supprimer cette page du journal ?"))) return; S.journal = S.journal.filter(function (x) { return String(x.id) !== b.dataset.id; }); save(); drawJ(); }; });
         }
         if (MD) CHEMIN.bindMediter(r, MD.t, function (v, s0, a0) { S.journal.push({ id: Date.now(), date: today(), s: s0, a: a0, text: v }); });
         else $("#saveNote", r).onclick = function () {
@@ -2548,7 +2576,7 @@
       CHEMIN.bindAimer(r, pe);
       function list(key, ul) {
         $(ul, r).innerHTML = S[key].slice().reverse().map(function (t, i) { return '<li><div class="card durl"><div><span data-noi18n>' + esc(txtDe(t)) + '</span>' + DUR.dateDe(t) + '</div> <button class="btn danger" data-k="' + key + '" data-i="' + (S[key].length - 1 - i) + '">Supprimer</button></div></li>'; }).join("") || '<li class="muted">Aucune entrée.</li>';
-        $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = function () { S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
+        $$('button[data-k="' + key + '"]', r).forEach(function (b) { b.onclick = async function () { if (!(await askOk("Supprimer ce texte ?"))) return; S[key].splice(+b.dataset.i, 1); save(); list(key, ul); }; });
       }
       function add(inp, key, ul) { var v = $(inp, r).value.trim(); if (!v) return; if (key === "gratitudes") addGrat(v); else { S[key].push(v); save(); } $(inp, r).value = ""; list(key, ul); CHEMIN.ecrit(key); }
       $("#ga", r).onclick = function () { add("#gi", "gratitudes", "#gl"); };
@@ -2596,7 +2624,7 @@
         }).join("") || '<p class="muted">Aucun compteur pour le moment.</p>';
         $$("[data-c]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.c; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = (S.tidj.log[today][id] || 0) + 1; prune(); save(); if (navigator.vibrate) navigator.vibrate(15); draw(); }; });
         $$("[data-u]", r).forEach(function (b) { b.onclick = function () { var id = b.dataset.u; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][id] = Math.max(0, (S.tidj.log[today][id] || 0) - 1); save(); draw(); }; });
-        $$("[data-z]", r).forEach(function (b) { b.onclick = function () { S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][b.dataset.z] = 0; save(); draw(); }; });
+        $$("[data-z]", r).forEach(function (b) { b.onclick = async function () { if (!(await askOk("Remettre ce compteur à zéro ?"))) return; S.tidj.log[today] = S.tidj.log[today] || {}; S.tidj.log[today][b.dataset.z] = 0; save(); draw(); }; });
         $$("[data-d]", r).forEach(function (b) { b.onclick = async function () { if ((await askOk("Supprimer ce compteur ?"))) { S.tidj.items = S.tidj.items.filter(function (x) { return String(x.id) !== b.dataset.d; }); save(); draw(); } }; });
       }
       function prune() { var keys = Object.keys(S.tidj.log).sort(); while (keys.length > 7) delete S.tidj.log[keys.shift()]; }
@@ -2617,10 +2645,10 @@
   function reglagesView() {
     var L = loc(), st = S.settings;
     var html = '<h2>Réglages</h2><div class="card"><h3>Lieu</h3><p><strong>' + esc(L.name) + '</strong></p><div class="row"><button class="btn" id="gps">Utiliser ma position</button></div>' +
-      '<label class="f" for="city">Ou choisir une ville</label><select id="city"><option value="">—</option>' + CITIES.map(function (c, i) { return '<option value="' + i + '">' + esc(c[0]) + '</option>'; }).join("") + '</select>' +
+      '<label class="f" for="city">Ou choisir une ville</label><select id="city"><option value="">—</option>' + optVilles() + '</select>' +
       '<details style="margin-top:.7rem"><summary>Saisie manuelle</summary><label class="f" for="mla">Latitude</label><input type="number" step="0.0001" id="mla"><label class="f" for="mln">Longitude</label><input type="number" step="0.0001" id="mln"><label class="f" for="mtz">Fuseau horaire (ex. Europe/Paris)</label><input type="text" id="mtz" value="' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone) + '"><p><button class="btn alt" id="mset">Enregistrer ce lieu</button></p></details></div>' +
-      '<div class="card"><h3>Calcul des prières</h3><label class="f" for="meth">Méthode (angles du Fajr et de l\'Ichâʾ)</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
-      '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de l\'Ichâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
+      '<div class="card"><h3>Calcul des prières</h3><label class="f" for="meth">Méthode (angles du Fajr et de ʿIshâʾ)</label><select id="meth">' + Object.keys(P.METHODS).map(function (k) { return '<option value="' + k + '"' + (st.method === k ? " selected" : "") + '>' + esc(P.METHODS[k].name) + '</option>'; }).join("") + '</select>' +
+      '<div id="cust" ' + (st.method === "CUSTOM" ? "" : "hidden") + '><label class="f" for="cf">Angle du Fajr (°)</label><input type="number" step="0.5" id="cf" value="' + st.customFajr + '"><label class="f" for="ci">Angle de ʿIshâʾ (°)</label><input type="number" step="0.5" id="ci" value="' + st.customIsha + '"></div>' +
       '<details style="margin-top:.7rem"><summary>Ajustements en minutes (pour s\'aligner sur la mosquée locale)</summary>' + [["fajr", "Fajr"], ["sunrise", "Chourouq"], ["dhuhr", "Dhuhr"], ["asr", "ʿAsr"], ["maghrib", "Maghrib"], ["isha", "ʿIshâʾ"]].map(function (p) { return '<label class="f" for="o_' + p[0] + '">' + p[1] + '</label><input type="number" step="1" id="o_' + p[0] + '" data-o="' + p[0] + '" value="' + ((st.offsets && st.offsets[p[0]]) || 0) + '">'; }).join("") + '</details>' +
       '<label class="f" for="hj">Ajustement de la date hégirienne (jours)</label><select id="hj">' + [-2, -1, 0, 1, 2].map(function (n) { return '<option value="' + n + '"' + ((st.hijriOffset || 0) === n ? " selected" : "") + '>' + (n > 0 ? "+" + n : n) + '</option>'; }).join("") + '</select><p class="muted">La date hégirienne affichée suit le calendrier civil d\'Oumm al-Qourâ ; elle peut différer d\'un jour de l\'observation locale.</p>' +
       '<p><label><input type="checkbox" id="nt"' + (notifOK() ? " checked" : "") + '> Rappels de prière (uniquement lorsque l\'application est ouverte)</label></p></div>' +
@@ -2742,7 +2770,7 @@
   route(/^\/apropos$/, function () {
     var html = '<h2>À propos</h2><p>NÛR (نور) est une application islamique francophone, sans publicité, sans représentation d\'être vivant, conçue pour les croyants de tous niveaux, avec une attention particulière à la diaspora africaine de rite malikite.</p>' +
       '<div class="card"><h3>Riwaya</h3><p>Le texte est celui de la riwaya de Warsh ʿan Nâfiʿ, selon les données et la police du Complexe du Roi Fahd d\'impression du Noble Coran (KFGQPC), version 0.10 (5 août 2021).</p></div>' +
-      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
+      '<div class="card"><h3>Sources et licences</h3><ul><li>Données du texte : KFGQPC, relayées par le dépôt public « thetruetruth/quran-data-kfgqpc » (github.com/thetruetruth/quran-data-kfgqpc).</li><li>Police « KFGQPC Warsh Uthmanic Script » : © KFGQPC. Usage, copie et distribution gratuits ; vente, modification et ingénierie inverse interdites. Licence complète : <a href="LICENCE-KFGQPC.txt">LICENCE-KFGQPC.txt</a>.</li><li>Calcul des prières : algorithme astronomique de position solaire, validé à moins d\'une minute contre une bibliothèque indépendante.</li><li>Boussole : écart entre le nord magnétique et le nord vrai corrigé avec le modèle mondial WMM 2025 (NOAA et British Geological Survey, domaine public).</li><li>Traduction française du Coran : Muhammad Hamidullah, QuranEnc.com.</li><li>Récitations audio : diffusées depuis EveryAyah.com.</li></ul></div>' +
       '<div class="card"><h3>Points en attente</h3><ul><li>Texte Warsh, tajwid, leçons et quiz des paliers Étincelle, Flamme et Lanterne, dhikr, hadiths et phonétique : validés par l\'imam garant.</li><li>Phonétique : produite automatiquement pour tout le Coran à partir du texte Warsh ; d\'éventuelles corrections s\'ajoutent dans le fichier phonetique.json (fiche d\'export ci-dessous).</li><li>Application gratuite, sans abonnement ni publicité.</li><li>Enregistrements des lettres et des leçons : à produire.</li><li>Notifications de prière : envoyées tant que l\'application est ouverte ou installée et active ; application fermée, le téléphone peut les retenir.</li></ul></div>' +
       '<p class="row"><button class="btn alt" id="expPh">Exporter la phonétique (6 214 versets)</button><button class="btn alt" id="expPc">Exporter le parcours et le quotidien</button></p><p class="muted">Version : ' + VERSION + '</p><p><a class="lnk" href="#/confidentialite">Politique de confidentialité</a></p>';
     return { title: "À propos", html: html, back: "#/profil", tab: "#/", bind: function (r) {
@@ -3271,7 +3299,7 @@
     var restore = (kind === "back" || mv === "tabR" || mv === "tabL") && NAV.mem[to] != null ? NAV.mem[to] : null;
     if (kind === "fwd" && !isTabRoot(to)) delete NAV.mem[to];
     var raw = location.hash.replace(/^#/, "") || "/", qi = raw.indexOf("?"), path = qi >= 0 ? raw.slice(0, qi) : raw, params = {};
-    if (qi >= 0) raw.slice(qi + 1).split("&").forEach(function (kv) { var p = kv.split("="); params[p[0]] = decodeURIComponent(p[1] || ""); });
+    if (qi >= 0) raw.slice(qi + 1).split("&").forEach(function (kv) { var p = kv.split("="); try { params[p[0]] = decodeURIComponent(p[1] || ""); } catch (e) { params[p[0]] = ""; } });
     if (!STORE.onboarded && path.indexOf("/bienvenue") !== 0 && path !== "/carte" && path !== "/transfert") { try { if (path !== "/") sessionStorage.setItem("nur:next", location.hash); } catch (e) {} navReplace("#/bienvenue"); return; }
     if (/^\/enfant(\/|$)/.test(path)) { if (STORE.pin && !isChild()) kidZone(true); }
     else if (kidZone()) {
@@ -3296,6 +3324,7 @@
       main.innerHTML = v.html;
       document.title = (v.title && v.title !== "NÛR" ? tr(v.title) + " — " : "") + "NÛR";
       $("#title").innerHTML = v.title === "NÛR" ? 'NÛR <span class="ar" aria-hidden="true">نور</span>' : esc(v.title);
+      $("#title").hidden = !v.title;
       var back = $("#back"); back.hidden = !v.back; back.onclick = function () {
         if (v.kid && STORE.pin && !isChild()) { askPin("Code parental").then(function (ok) { if (ok) navBack(v.back); }); }
         else if (v.title === "Espace enfant" && STORE.pin && !isChild()) { askPin("Code parental").then(function (ok) { if (ok) { kidZone(false); navBack(v.back); } }); }
@@ -3330,7 +3359,7 @@
         var oldTop = $("#main").getBoundingClientRect().top;
         NAV.after.push(function () { document.documentElement.style.setProperty("--vtdy", Math.round(oldTop - $("#main").getBoundingClientRect().top) + "px"); });
         document.documentElement.dataset.vt = mv;
-        try { var t = document.startViewTransition(apply); t.finished.finally(function () { delete document.documentElement.dataset.vt; }); }
+        try { var t = document.startViewTransition(apply); t.ready.catch(function () {}); t.finished.catch(function () {}).then(function () { delete document.documentElement.dataset.vt; }); }
         catch (e) { delete document.documentElement.dataset.vt; apply(); }
       } else apply();
     }).catch(function (e) {

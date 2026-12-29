@@ -1,5 +1,5 @@
 /* NÛR — service worker : fonctionnement hors ligne (cache de l'application, du texte et de la police). */
-const VERSION = "nur-v2.23.0";
+const VERSION = "nur-v2.24.0";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./prayer.js", "./hegire.js", "./translit.js", "./contenus.js", "./chemin.js", "./transfert.js", "./durer.js", "./profils.js", "./profils.css", "./feuille.css", "./passage.html", "./passage.js", "./presence.js", "./seuil.js", "./seuil.css", "./fonts/kufam.woff2", "./fonts/kufam-ext.woff2", "./fonts/kufam-ar.woff2", "./fonts/manrope.woff2", "./fonts/manrope-ext.woff2", "./manifest.webmanifest",
   "./tafsir/index.json", "./tafsir/01.json", "./tafsir/02.json", "./tafsir/03.json", "./tafsir/04.json", "./tafsir/05.json", "./tafsir/06.json", "./tafsir/07.json", "./tafsir/08.json", "./tafsir/09.json", "./tafsir/10.json", "./tafsir/11.json", "./tafsir/12.json", "./tafsir/hegire.json",
@@ -21,7 +21,7 @@ const MINE = /^nur-v/;
 const LANGF = /\/(i18n-(en|zh|ar|ar-f)\.json|traduction-(en|zh)\.json|tafsir-ar\.json|hafs\.json)$/;
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
-    const c = await caches.open(VERSION), old = (await caches.keys()).filter((k) => k !== VERSION && MINE.test(k));
+    const deja = await caches.has(VERSION), c = await caches.open(VERSION), old = (await caches.keys()).filter((k) => k !== VERSION && MINE.test(k));
     const extra = [];
     for (const k of old) for (const r of await (await caches.open(k)).keys()) if (LANGF.test(new URL(r.url).pathname)) extra.push(r.url);
     await Promise.all(SHELL.map(async (u) => {
@@ -29,6 +29,9 @@ self.addEventListener("install", (e) => {
       if (KEEP.test(new URL(abs).pathname)) { for (const k of old) { const hit = await (await caches.open(k)).match(abs); if (hit && await same(hit, new URL(abs).pathname)) return c.put(abs, hit); } }
       return c.add(new Request(u, { cache: "no-cache" }));
     }));
+    /* v2.24.0 : pendant une mise en ligne, le serveur peut encore donner l'ancienne application. L'installation échoue alors sans rien toucher, et reprend à la visite suivante. */
+    const app = await (await c.match(new URL("./app.js", self.registration.scope).href)).text();
+    if (!app.includes('var VERSION = "' + VERSION.slice(5) + '"')) { if (!deja) await caches.delete(VERSION); throw new Error("version en cours de mise en ligne"); }
     await Promise.all([...new Set(extra)].map((u) => c.add(new Request(u, { cache: "no-cache" })).catch(() => {})));
     await self.skipWaiting();
   })());
@@ -43,6 +46,9 @@ self.addEventListener("activate", (e) => {
    v2.11 : application et contenus servis aussitôt depuis le cache, puis rafraîchis en arrière-plan (plus d'attente du réseau au lancement).
    v2.20.5 : ce rafraîchissement est silencieux. L'étiquette (ETag) d'un fichier change à chaque dépôt sur le serveur, même à contenu égal :
    elle ne dit pas qu'une nouvelle version existe. Seul le numéro de version décide du bandeau (message « nur-version », voir app.js). */
+/* v2.24.0 : les fichiers d'une version ne sont plus redemandés au serveur à chaque ouverture (une soixantaine de requêtes, données et batterie), et une version
+   ne peut plus se mélanger à la suivante. Seuls config.json, que l'on peut régler sans nouvelle version, et les pages hors de la liste sont encore rafraîchis. */
+const FIXE = new Set(SHELL.filter((u) => u !== "./config.json").map((u) => new URL(u, self.registration.scope).pathname));
 const STABLE = /\/(quran\.json|KFGQPC-Warsh-Uthmanic\.ttf|icon-[^/]*\.png|apple-touch-icon\.png)$/;
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
@@ -56,9 +62,9 @@ self.addEventListener("fetch", (e) => {
   const key = nav ? new Request(url.origin + url.pathname) : req;
   const fresh = () => fetch(nav ? url.origin + url.pathname : req, { cache: "no-cache", credentials: "same-origin" });
   e.respondWith((async () => {
-    const hit = await caches.match(key, { ignoreSearch: true });
+    const hit = (await (await caches.open(VERSION)).match(key, { ignoreSearch: true })) || (await caches.match(key, { ignoreSearch: true }));
     if (hit) {
-      e.waitUntil(fresh().then(async (res) => {
+      if (!FIXE.has(url.pathname) && !LANGF.test(url.pathname)) e.waitUntil(fresh().then(async (res) => {
         if (!res || !res.ok || res.type === "opaque") return;
         await (await caches.open(VERSION)).put(key, res);
       }).catch(() => {}));
