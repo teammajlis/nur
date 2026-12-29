@@ -67,6 +67,13 @@ for (const f of files) {
 for (const m of index.matchAll(/<(?:script[^>]*\bsrc|link[^>]*rel="stylesheet"[^>]*\bhref)="([^":]+)"/g))
   if (!shell.includes("./" + m[1])) bad("Absent de la liste SHELL de sw.js : " + m[1]);
 
+/* Bonnes lectures de NÛR : chaque coquille citée doit exister, une seule fois, dans le texte de l'éditeur */
+if (files.has("traduction-fr.json")) {
+  const fr = JSON.parse(read("traduction-fr.json")), L = (fr.lectures_nur || {}).versets || {};
+  for (const k in L) { const [s, a] = k.split(":"), t = (fr.suras[s] || [])[a - 1] || "";
+    for (const [faux, juste] of L[k]) if (t.split(faux).length !== 2 || !juste || juste === faux) bad("Bonne lecture à revoir en " + k + " : « " + faux + " » (si l'éditeur a corrigé, la retirer de lectures_nur)"); }
+}
+
 /* 3. Un seul numéro de version partout */
 const va = (app.match(/var VERSION = "([\d.]+)"/) || [])[1], vs = (sw.match(/const VERSION = "nur-v([\d.]+)"/) || [])[1];
 if (!va || !vs) bad("Numéro de version introuvable dans app.js ou sw.js");

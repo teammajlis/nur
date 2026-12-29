@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var VERSION = "2.24.4";
+  var VERSION = "2.24.5";
   var KEY = "nur:v1", KEY2 = "nur:v2";
   var TF = window.NurTransfert, tfReady = false;
 
@@ -1778,7 +1778,7 @@
   var TAFS = { q: ["Al-Qourtoubî", "m. 671 H / 1273", "al-Jâmiʿ li-ahkâm al-Qourʾân"], j: ["Ibn Jouzayy", "m. 741 H / 1340", "at-Tashîl li-ʿouloûm at-tanzîl"], a: ["Ibn ʿÂchoûr", "m. 1973", "at-Tahrîr wa t-tanwîr"] };
   function tafCorps(t, q, tx) {
     var x = t.x, sn = x[1], s = q.byN[sn], fr = LK() === "fr", vs = s.v.filter(function (v) { return v[0] >= x[2] && v[0] <= x[3]; }), last = "";
-    var tr0 = vs.map(function (v) { return frOf(sn, v[0], q) || ""; }).filter(Boolean).map(function (x) { return "<div>" + esc(x) + "</div>"; }).join("");
+    var tr0 = vs.map(function (v) { var x = frOf(sn, v[0], q) || ""; return x ? "<div>" + esc(x) + "</div>" + lectHTML(sn, v[0], x) : ""; }).join("");
     var F = 'data-noi18n lang="fr" dir="ltr"';
     return '<h3 class="taft" ' + F + '>' + esc(x[0]) + '</h3>' +
       '<div class="card tafv"><div class="ar-line mushaf" lang="ar" dir="rtl">' + vs.map(function (v) { return esc(v[1]); }).join(" ") + '</div>' + (tr0 ? '<div class="trfr">' + tr0 + '</div>' : '') +
@@ -1944,10 +1944,18 @@
     for (var i = 0; i < s.v.length; i++) if (s.v[i][0] === a) return F[i] || "";
     return null;
   }
+  /* v2.24.5 : l'éditeur interdit de toucher à son texte. Ses coquilles restent donc en place, et la bonne lecture s'affiche à la suite, signalée comme venant de NÛR.
+     Une correction ne paraît que si la coquille est encore dans le texte : elle s'efface d'elle-même le jour où l'éditeur corrige. */
+  function frLect(sn, a, t) {
+    var L = OPT && OPT.fr && OPT.fr.lectures_nur, c = L && L.versets && L.versets[sn + ":" + a]; if (!c || !t) return "";
+    c = c.filter(function (x) { return t.indexOf(x[0]) >= 0; }); if (!c.length) return "";
+    return (c.length > 1 ? "Coquilles" : "Coquille") + " de l’éditeur. NÛR lit : " + c.map(function (x) { return "« " + x[1] + " »"; }).join(", ") + ".";
+  }
+  function lectHTML(sn, a, t) { var x = frLect(sn, a, t); return x ? '<div class="lect" lang="fr" dir="ltr" data-noi18n>' + esc(x) + '</div>' : ""; }
   function frLine(sn, a, q) {
     if (!frOn()) return "";
     var t = frOf(sn, a, q); if (t === null) return "";
-    return t ? '<div class="trfr" lang="fr">' + esc(t) + '</div>' : '<div class="trfr muted">' + esc(tr("Le sens de ce verset est donné avec le verset suivant.")) + '</div>';
+    return t ? '<div class="trfr" lang="fr">' + esc(t) + '</div>' + lectHTML(sn, a, t) : '<div class="trfr muted">' + esc(tr("Le sens de ce verset est donné avec le verset suivant.")) + '</div>';
   }
   var NOTE_FR = 'Traduction du sens : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.5), reproduite sans modification.';
 
@@ -2397,7 +2405,7 @@
       out += '<article class="vcard' + (isMem ? " done" : "") + (isRead ? " lu" : "") + '" data-a="' + v[0] + '"><div class="row between"><span class="badge">' + v[0] + '</span>' + (isRead ? '<span class="pill">lu</span>' : '') + '</div>' +
         '<div class="ar-line mushaf" lang="ar" dir="rtl">' + esc(v[1]) + '</div>';
       out += phonLine(s.n, v[0], q);
-      if (L.fr && fr && fr[i]) out += '<div class="trfr">' + esc(fr[i]) + '</div>';
+      if (L.fr && fr && fr[i]) out += '<div class="trfr">' + esc(fr[i]) + '</div>' + lectHTML(s.n, v[0], fr[i]);
       out += '<div class="row">' + (opt.audio && audioUrl(opt, "verse", s.n, v[0]) ? '<button class="btn alt" data-play="' + v[0] + '">Écouter</button>' : '') +
         '<button class="btn alt" data-rep="' + v[0] + '">Répéter <span class="rc">0</span>/3</button>' +
         '<button class="btn alt" data-read="' + v[0] + '" aria-pressed="' + isRead + '">' + (isRead ? "Lu ✓" : "Marquer lu") + '</button>' +
@@ -2557,7 +2565,7 @@
 
   /* v2.22 : ce qui doit durer (durer.js) : le merci qui revient, le carnet de transmission, NÛR sur papier, la copie qui dure */
   var DUR = window.NurDurer({ VERSION: VERSION, S: function () { return S; }, $: $, $$: $$, esc: esc, tr: tr, ic: ic, route: route, save: save, toast: toast, askOk: askOk, download: download, prof: prof, isChild: isChild, loc: loc, ymd: ymd, addDays: addDays, dayKey: dayKey,
-    fmtT: fmtT, timesFor: timesFor, hNum: hNum, hijriOf: hijriOf, loadQ: loadQ, loadOpt: loadOpt, frOf: frOf, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, ph: function (t) { return LK() === "fr" ? t : phIntl(t); }, noteFr: noteFr, UIL: UIL, i18n: i18n, txtDe: txtDe,
+    fmtT: fmtT, timesFor: timesFor, hNum: hNum, hijriOf: hijriOf, loadQ: loadQ, loadOpt: loadOpt, frOf: frOf, frLect: frLect, phonOf: function (sn, a, q) { return phonOf(OPT, sn, a, q); }, ph: function (t) { return LK() === "fr" ? t : phIntl(t); }, noteFr: noteFr, UIL: UIL, i18n: i18n, txtDe: txtDe,
     methode: function () { return tr((P.METHODS[S.settings.method] || P.METHODS.MWL).name); } });
   /* v2.20.7 : une gratitude garde désormais son jour ({ t: texte, d: "2026-12-29" }), pour pouvoir la relire des années plus tard.
      Les anciennes, de simples textes, restent telles quelles, sans date. Toute gratitude s'ajoute par addGrat. */

@@ -7,6 +7,7 @@
 .feuille .far { font-family: "KFGQPC Warsh", "Amiri", "Traditional Arabic", serif; font-size: 23pt; line-height: 2; text-align: right; }
 .feuille .fph { font-style: italic; }
 .feuille .ffr { color: #2B3A55; }
+.feuille .flect { font-size: 9pt; color: #55617A; }
 .feuille .fref, .feuille .fsrc, .feuille .fdate { font-size: 9pt; color: #43516A; }
 .feuille .flib { white-space: pre-wrap; overflow-wrap: anywhere; }
 .feuille .fde { font-size: 13pt; }
