@@ -5,7 +5,7 @@
    Ordre d'écriture : la nouvelle archive, puis relecture et comparaison, puis l'enregistrement qui la désigne, puis seulement le retrait de l'ancienne. */
 window.NurGarde = function (cle, LIM) {
   "use strict";
-  var PRE = cle + ":anciens:", LISTES = ["gratitudes", "journal", "stars"], RECENT = 300, A = null; // A : { id, p: { profil: { liste: [entrées archivées] } } }
+  var PRE = cle + ":anciens:", LISTES = ["gratitudes", "journal", "stars"], RECENT = 300, PERDU = null, A = null; // A : { id, p: { profil: { liste: [entrées archivées] } } }
   LIM = LIM || 9e5;
 
   /* compression LZW sur les octets UTF-8 ; 15 bits par caractère, à partir de U+0020 : jamais de demi-caractère isolé */
@@ -45,7 +45,7 @@ window.NurGarde = function (cle, LIM) {
     A = null; if (!st || !st.anciens) return st;
     var id = st.anciens, z = null, p = null; delete st.anciens;
     try { z = localStorage.getItem(PRE + id); p = JSON.parse(ouvrir(z)); } catch (e) { p = null; }
-    if (!p) return st; // archive perdue ou abîmée : le reste s'ouvre, et l'archive n'est jamais effacée par NÛR
+    if (!p) { PERDU = id; return st; } // archive perdue ou abîmée : le reste s'ouvre, et l'archive n'est jamais effacée par NÛR
     Object.keys(p).forEach(function (k) { var d = st.data[k]; if (!d) return; LISTES.forEach(function (l) { if (p[k][l]) d[l] = p[k][l].concat(Array.isArray(d[l]) ? d[l] : []); }); });
     A = { id: id, p: p }; return st;
   }
@@ -64,20 +64,27 @@ window.NurGarde = function (cle, LIM) {
     if (!plein) { A = null; return !!av; }
     if (av && av.id === id) id += "b";
     t = JSON.stringify(p);
-    try { var z = serrer(t); if (ouvrir(z) !== t) return false; localStorage.setItem(PRE + id, z); if (localStorage.getItem(PRE + id) !== z) throw new Error("archive"); }
-    catch (e) { try { localStorage.removeItem(PRE + id); } catch (e2) {} return false; }
-    A = { id: id, p: p }; return true;
+    var z = serrer(t), vieux = null; if (ouvrir(z) !== t) return false;
+    function range() { localStorage.setItem(PRE + id, z); if (localStorage.getItem(PRE + id) !== z) throw new Error("archive"); A = { id: id, p: p }; }
+    try { range(); return true; }
+    catch (e) {
+      try { localStorage.removeItem(PRE + id); } catch (e2) {}
+      /* mémoire presque pleine : l'archive ne tient pas à côté de l'ancien enregistrement ; on libère sa place, et on le remet tel quel au moindre refus */
+      try { vieux = localStorage.getItem(cle); if (vieux === null) return false; localStorage.removeItem(cle); range(); localStorage.setItem(cle, court(st)); return true; }
+      catch (e3) { A = av; try { localStorage.removeItem(PRE + id); if (vieux !== null) localStorage.setItem(cle, vieux); } catch (e4) {} return false; }
+    }
   }
   /* rend le texte enregistré ; lève l'erreur du navigateur si la place manque vraiment */
   function ecrire(st) {
-    var av = A, raw;
+    var av = A, raw, cite = null, m;
+    try { m = /"anciens":"(\w+)"/.exec(localStorage.getItem(cle) || ""); cite = m && m[1]; } catch (e0) {} // l'archive que désigne l'enregistrement en place
     /* une autre fenêtre de NÛR a pu refaire l'archive et retirer celle-ci : on la réécrit avant de s'y fier */
     if (A && (localStorage.getItem(PRE + A.id) === null || !intacte(st)) && !archiver(st)) A = null;
     raw = court(st);
     if (raw.length > LIM && archiver(st)) raw = court(st);
     try { localStorage.setItem(cle, raw); }
     catch (e) { if (!archiver(st)) { throw e; } raw = court(st); localStorage.setItem(cle, raw); }
-    if (av && (!A || A.id !== av.id)) try { localStorage.removeItem(PRE + av.id); } catch (e3) {}
+    [av && av.id, cite].forEach(function (id) { if (id && id !== PERDU && (!A || A.id !== id)) try { localStorage.removeItem(PRE + id); } catch (e3) {} });
     return raw;
   }
   return { ecrire: ecrire, reunir: reunir, serrer: serrer, ouvrir: ouvrir, cles: cles };
