@@ -1743,7 +1743,7 @@
     });
   });
   route(/^\/conditions$/, function () {
-    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
+    var html = '<h2>Conditions d\'utilisation</h2><div class="card"><p>NÛR est une application gratuite, sans publicité et sans abonnement, destinée à l\'apprentissage du Coran et des bases de la foi.</p><p>Le texte du Coran est celui du complexe du Roi Fahd (KFGQPC), riwaya de Warsh ʿan Nâfiʿ. Les contenus pédagogiques sont validés par l\'imam garant du projet, sauf ceux des paliers Flamme et Lanterne, en cours de validation ; la phonétique est une aide à la lecture qui ne remplace pas un enseignant.</p><p>Les horaires de prière sont calculés sur l\'appareil ; ils peuvent différer de ceux de ta mosquée.</p><p>Les profils enfants sont créés et contrôlés par un adulte responsable.</p></div>';
     return { title: "Conditions", html: html, back: "#/profil" };
   });
   route(/^\/confidentialite$/, function () {
